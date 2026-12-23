@@ -1,0 +1,22 @@
+Stormfinal
+Copyright 2026 Thang Luu
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this project except in compliance with the License.
+A copy of the License is in the LICENSE file.
+
+Third-party packages and fonts keep their own licenses.
+
+Scenery (public/scenery), made by scripts/scenery from open data and modified (cropped, rotated, colour-matched,
+simplified). The Apache License does not cover these files; the terms of the sources do:
+- Contains modified Copernicus Sentinel data 2024 (Noi Bai) and 2025 (Tokyo Bay).
+- Aerial photos of Haneda: Geospatial Information Authority of Japan (国土地理院), GSI Tiles, seamless photo,
+  https://maps.gsi.go.jp/development/ichiran.html, edited.
+- Buildings (buildings.bin, shapes.json): Overture Maps Foundation, release 2026-12-16.0, https://overturemaps.org,
+  including OpenStreetMap, Microsoft and Google data, under the Open Database License 1.0,
+  https://opendatacommons.org/licenses/odbl/1-0/. These two files are offered under the same license.
+- Aprons, taxiways, roads, tanks, towers and stands: (c) OpenStreetMap contributors, Open Database License 1.0,
+  https://www.openstreetmap.org/copyright.
+- Heights: Terrain Tiles on AWS, https://registry.opendata.aws/terrain-tiles/. SRTM and GMTED2010 courtesy of the
+  U.S. Geological Survey; ETOPO1 courtesy of the U.S. National Oceanic and Atmospheric Administration.
+- Runway positions: OurAirports, public domain.
