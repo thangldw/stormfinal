@@ -21,7 +21,7 @@ export function createRecorder() {
     finish(s, meta = {}) {
       write(s);
       const { mode, runway, mass, weather, headwind, speeds = null } = s;
-      return { version: 2, meta, head: { mode, runway, mass, weather: { ...weather }, headwind, speeds, gust: s.wind.gust }, events, data: Float32Array.from(rows) };
+      return { version: 2, meta, head: { ilsOut: Boolean(s.ilsOut), mode, runway, mass, weather: { ...weather }, headwind, speeds, gust: s.wind.gust }, events, data: Float32Array.from(rows) };
     },
   };
 }

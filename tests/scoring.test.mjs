@@ -72,6 +72,6 @@ test("a crash scores zero", () => {
   const s = createLanding({ seed: 1 }), j = createJudge({ assistLevel: "captain" }); s.crashed = "short"; s.finished = true; const r = j.result(s); assert.deepEqual([r.ok, r.score, r.stars, r.reason], [false, 0, 0, "short"]);
 });
 test("broken or blocked storage never stops the game", () => {
-  const fresh = { version: 1, best: {}, daily: null, log: emptyLog(), settings: {}, saved: true }, blocked = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
+  const fresh = { version: 1, best: {}, daily: null, ladder: 0, log: emptyLog(), settings: {}, saved: true }, blocked = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
   assert.deepEqual(loadProgress(blocked), fresh); const p = saveProgress(blocked, { ...fresh, best: { first: { score: 800, stars: 2 } } }); assert.equal(p.saved, false); assert.equal(p.best.first.score, 800);
 });

@@ -1,0 +1,46 @@
+import { RUNWAYS } from "./data/runways.js";
+import { FT, KT, DEG } from "./sim/units.js";
+import { runwayInSight } from "./sim/weather.js";
+import { stability } from "./sim/stability.js";
+
+// What the tower and the other pilot say. Works out the lines only; audio.js speaks them and the screen shows them.
+export const CALLSIGN = "Stormfinal one two";
+const DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "niner"], SIDES = { L: "left", R: "right", C: "center" };
+const digits = (n, width = 1) => String(n).padStart(width, "0").split("").map((d) => DIGITS[d]).join(" ");
+
+/** Reported wind: where it comes from, and its strength in knots. */
+export function windReport(s) {
+  const { cross, head, gust } = s.wind, speed = Math.round(Math.hypot(cross, head) / KT), from = (((Math.round((RUNWAYS[s.runway].headingMag + Math.atan2(cross, head) / DEG) / 10) * 10 - 1 + 360) % 360) + 1);
+  return speed < 2 ? { text: "wind calm", say: "wind calm" } : { text: `wind ${String(from).padStart(3, "0")}° at ${speed}${gust > 2 * KT ? `, gusting ${Math.round(speed + gust / KT)}` : ""}`, say: `wind ${digits(from, 3)} at ${speed}${gust > 2 * KT ? `, gusting ${Math.round(speed + gust / KT)}` : ""}` };
+}
+
+export function createRadio() {
+  const done = new Set(); let was = null;
+  return {
+    /** Lines that start at this moment, as { who: "tower" | "copilot", text, say }. */
+    observe(s, events = []) {
+      const out = [], rw = RUNWAYS[s.runway], once = (key, who, text, say = text) => { if (!done.has(key)) { done.add(key); out.push({ who, text, say }); } };
+      const strip = `runway ${digits(rw.number, 2)} ${SIDES[rw.side] ?? ""}`.trim(), short = `runway ${rw.number}${rw.side}`, w = windReport(s), feet = s.h / FT;
+      const cleared = (what) => { once("clear", "tower", `Stormfinal 12, ${rw.name} Tower, ${w.text}, ${short}, cleared ${what}`, `${CALLSIGN}, tower, ${w.say}, ${strip}, cleared ${what}`); };
+      if (s.mode === "landing" && !s.goAround) {
+        if (s.t > 2) cleared("to land"); if (s.t > 9) once("read", "copilot", `Cleared to land ${short}, Stormfinal 12`, `cleared to land, ${strip}, ${CALLSIGN}`);
+        if (was && !s.onGround) {
+          if (s.gearDown && !was.gearDown) once("gear", "copilot", "Gear down"); if (s.gear > 0.99 && was.gear <= 0.99) once("green", "copilot", "Three greens");
+          if (s.flaps > was.flaps) once(`flaps${s.flaps}`, "copilot", s.flaps === 4 ? "Flaps full" : `Flaps ${s.flaps}`);
+          if (s.gear > 0.99 && s.flaps === 4 && s.spoilerArmed && feet > 550) once("list", "copilot", "Landing checklist complete");
+          if (feet < 900 && feet > 230 && runwayInSight(s)) once("sight", "copilot", "Runway in sight");
+          if (was.h / FT > 520 && feet <= 520) { const bad = Object.values(stability(s)).filter((v) => !v).length; once("gate", "copilot", bad ? "Not stable" : "Stable"); }
+        }
+        if (s.onGround && s.gs < 32 && s.gs > 8) once("off", "tower", "Stormfinal 12, welcome. Vacate right, contact Ground one two one decimal seven", `${CALLSIGN}, welcome. Vacate right, contact ground, one two one decimal seven`);
+      }
+      if (s.mode === "takeoff") {
+        if (s.t > 0.8) cleared("for takeoff"); if (s.gs > 8) once("read", "copilot", "Thrust set");
+        const failed = s.engines.some((e) => e.failed); if (!s.onGround && s.vz > 2 && feet > 60) once("up", "copilot", failed ? "Positive climb, engine out" : "Positive climb");
+        if (!s.gearDown && was?.gearDown) once("gear", "copilot", "Gear up"); if (!s.onGround && feet > 700) once("away", "tower", failed ? "Stormfinal 12, we see you. Emergency services standing by" : "Stormfinal 12, contact Departure. Good flight", failed ? `${CALLSIGN}, emergency services standing by` : `${CALLSIGN}, contact departure. Good flight`);
+        if (s.onGround && was && s.gs < 25 && was.gs >= 25) once("stop", "tower", "Stormfinal 12, roger, hold position. Assistance on the way", `${CALLSIGN}, roger, hold position. Assistance is on the way`);
+      }
+      if (events.some((e) => e.type === "go-around")) { once("around", "copilot", "Going around, flaps"); once("vector", "tower", "Stormfinal 12, fly runway heading, climb 3,000 feet", `${CALLSIGN}, fly runway heading, climb three thousand feet`); }
+      was = { gearDown: s.gearDown, gear: s.gear, flaps: s.flaps, h: s.h, gs: s.gs }; return out;
+    },
+  };
+}

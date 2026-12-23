@@ -1,6 +1,6 @@
 import { A350 } from "../data/a350.js";
 import { AIM_X, RUNWAYS } from "../data/runways.js";
-import { managedSpeed } from "../sim/performance.js";
+import { managedSpeed, targetSpeed } from "../sim/performance.js";
 import { DEG, FT, KT, clamp } from "../sim/units.js";
 import { C, clip, engine, line, pfd, text } from "./instruments.js";
 
@@ -95,5 +95,5 @@ export function performance(g, s) {
 /** The windows on the flight control unit, 640 x 70. */
 export function autopilotWindows(g, s) {
   g.fillStyle = "#101418"; g.fillRect(0, 0, 640, 70); const rw = airport(s), window = (x, w, label, value) => { text(g, label, x + w / 2, 10, 11, "#c7d2da", "center"); g.fillStyle = "#050708"; g.fillRect(x, 20, w, 44); text(g, value, x + w / 2, 43, 30, "#e9f4ff", "center"); };
-  window(20, 110, "SPD", String(Math.round((s.mode === "landing" ? managedSpeed(s.mass, s.flaps, s.headwind) : s.speeds.v2) / KT)).padStart(3, "0")); window(150, 110, "HDG", String(Math.round(rw.headingMag)).padStart(3, "0")); window(330, 150, "ALT", s.mode === "landing" ? "03000" : "05000"); window(500, 120, "V/S", "-----");
+  window(20, 110, "SPD", String(Math.round((s.mode === "landing" ? targetSpeed(s) : s.speeds.v2) / KT)).padStart(3, "0")); window(150, 110, "HDG", String(Math.round(rw.headingMag)).padStart(3, "0")); window(330, 150, "ALT", s.mode === "landing" ? "03000" : "05000"); window(500, 120, "V/S", "-----");
 }

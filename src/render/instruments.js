@@ -1,7 +1,7 @@
 import { A350 } from "../data/a350.js";
 import { AIM_X, RUNWAYS } from "../data/runways.js";
 import { flightDirector, ilsDeviation } from "../sim/guidance.js";
-import { managedSpeed, vls } from "../sim/performance.js";
+import { targetSpeed, vls } from "../sim/performance.js";
 import { DEG, FPM, FT, KT, clamp } from "../sim/units.js";
 
 const C = { green: "#3ddc6d", cyan: "#4fd8f0", amber: "#ffab2e", red: "#ff4434", magenta: "#f07af0", white: "#eef2f4", grey: "#7b858d", yellow: "#ffe14a", sky: "#2f8fd6", earth: "#7d5130", tape: "#40484f" };
@@ -47,13 +47,13 @@ function pfd(g, s) {
     for (let y = sy(fast); y > 58; y -= 10) { g.fillStyle = C.red; g.fillRect(85, y - 6, 6, 6); }
     if (!s.onGround) { const low = vls(s.mass, s.flaps) / KT, stall = low / 1.23 * 1.06; line(g, C.amber, 2, 88, sy(low), 88, sy(stall)); g.fillStyle = C.red; g.fillRect(85, sy(stall), 6, 300); }
     const mark = (v, label, color) => { line(g, color, 2, 84, sy(v), 93, sy(v)); if (label) text(g, label, 95, sy(v), 12, color); };
-    if (landing) { const y = sy(managedSpeed(s.mass, s.flaps, s.headwind) / KT); g.fillStyle = C.magenta; g.beginPath(); g.moveTo(85, y); g.lineTo(98, y - 8); g.lineTo(98, y + 8); g.fill(); }
+    if (landing) { const y = sy(targetSpeed(s) / KT); g.fillStyle = C.magenta; g.beginPath(); g.moveTo(85, y); g.lineTo(98, y - 8); g.lineTo(98, y + 8); g.fill(); }
     else { mark(s.speeds.v1 / KT, "1", C.cyan); mark(s.speeds.vr / KT, "R", C.cyan); mark(s.speeds.v2 / KT, "2", C.magenta); }
     const trend = clamp((s.iasRate * 10) / KT, -38, 38);
     if (Math.abs(trend) > 2) { line(g, C.yellow, 2, 68, cy, 68, sy(kt + trend)); const d = Math.sign(trend) * 6; line(g, C.yellow, 2, 64, sy(kt + trend) + d, 68, sy(kt + trend), 72, sy(kt + trend) + d); }
   });
   g.fillStyle = C.yellow; g.beginPath(); g.moveTo(84, cy); g.lineTo(76, cy - 4); g.lineTo(76, cy + 4); g.fill(); line(g, C.yellow, 3, 28, cy, 40, cy);
-  text(g, landing ? String(Math.round(managedSpeed(s.mass, s.flaps, s.headwind) / KT)) : String(Math.round(s.speeds.v2 / KT)), 60, 47, 15, C.magenta, "center");
+  text(g, landing ? String(Math.round(targetSpeed(s) / KT)) : String(Math.round(s.speeds.v2 / KT)), 60, 47, 15, C.magenta, "center");
   text(g, String(Math.round(kt)).padStart(3, " "), 60, 255, 15, C.white, "center");
 
   // Altitude tape (height above the runway) and vertical speed
@@ -73,7 +73,8 @@ function pfd(g, s) {
   if (Math.abs(fpm) > 200) { g.fillStyle = "#05070a"; g.fillRect(364, vy - (fpm < 0 ? -3 : 17), 24, 14); text(g, String(Math.round(Math.abs(fpm) / 100)).padStart(2, "0"), 376, vy + (fpm < 0 ? 10 : -10), 13, vsColor, "center"); }
 
   // ILS scales
-  if (landing && !s.goAround) {
+  if (landing && s.ilsOut && !s.goAround) { text(g, "G/S", 279, cy, 13, C.red, "center"); text(g, "LOC", cx, 252, 13, C.red, "center"); }
+  else if (landing && !s.goAround) {
     const d = ilsDeviation(s);
     for (const q of [-2, -1, 1, 2]) { g.strokeStyle = C.white; g.lineWidth = 1.4; g.beginPath(); g.arc(279, cy + q * 32, 2.6, 0, 7); g.stroke(); g.beginPath(); g.arc(cx + q * 32, 252, 2.6, 0, 7); g.stroke(); }
     line(g, C.yellow, 2.5, 272, cy, 286, cy); line(g, C.yellow, 2.5, cx, 245, cx, 259);
@@ -89,8 +90,8 @@ function pfd(g, s) {
   // Mode line
   line(g, C.grey, 1, 110, 8, 110, 34); line(g, C.grey, 1, 206, 8, 206, 34); line(g, C.grey, 1, 288, 8, 288, 34);
   text(g, s.autothrust ? "SPEED" : s.lever > 0.98 ? "TOGA" : s.lever < 0.02 ? "IDLE" : "MAN THR", 60, 20, 13, s.autothrust ? C.green : C.white, "center");
-  text(g, s.mode === "takeoff" || s.goAround ? "SRS" : s.onGround ? "ROLL OUT" : s.h < 50 * FT ? "FLARE" : "G/S", 158, 20, 13, C.green, "center");
-  text(g, s.mode === "takeoff" ? "RWY" : s.goAround ? "GA TRK" : "LOC", 247, 20, 13, C.green, "center");
+  text(g, s.mode === "takeoff" || s.goAround ? "SRS" : s.onGround ? "ROLL OUT" : s.h < 50 * FT ? "FLARE" : s.ilsOut ? "VISUAL" : "G/S", 158, 20, 13, C.green, "center");
+  text(g, s.mode === "takeoff" ? "RWY" : s.goAround ? "GA TRK" : s.ilsOut ? "" : "LOC", 247, 20, 13, C.green, "center");
   text(g, s.assist.director !== false ? "1FD2" : "", 340, 13, 11); text(g, s.autothrust ? "A/THR" : "", 340, 27, 11);
 }
 

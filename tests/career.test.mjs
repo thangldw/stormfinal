@@ -8,7 +8,7 @@ import { createJudge } from "../src/rules/judge.js";
 import { createTakeoffJudge } from "../src/rules/takeoff-judge.js";
 import { flyLanding, flyTakeoff } from "./pilot.mjs";
 
-const fresh = () => ({ version: 1, best: {}, daily: null, log: emptyLog(), settings: {}, saved: true });
+const fresh = () => ({ version: 1, best: {}, daily: null, ladder: 0, log: emptyLog(), settings: {}, saved: true });
 const flight = (id, over = {}) => ({ id, day: "2027-01-10", at: 1, mode: "landing", runway: "HND34L", seconds: 120, ...over });
 const good = (score = 720, stars = 2, fpm = 150) => ({ ok: true, score, stars, touchdown: { fpm } });
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
@@ -16,7 +16,7 @@ const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ??
 test("stars open mission groups and raise the rank", () => {
   const best = {}; assert.deepEqual(MISSIONS.filter((m) => isOpen(best, m)).map((m) => m.number), [1, 2, 3]); assert.equal(rankOf(best), 0);
   best.first = { stars: 3, score: 900 }; best.departure = { stars: 1, score: 600 }; assert.equal(totalStars(best), 4); assert.equal(rankOf(best), 1); assert.ok(isOpen(best, MISSIONS[5])); assert.ok(!isOpen(best, MISSIONS[6]));
-  for (const m of MISSIONS) best[m.id] = { stars: 3, score: 900 }; assert.equal(rankOf(best), 4);
+  for (const m of MISSIONS) best[m.id] = { stars: 3, score: 900 }; assert.equal(rankOf(best), 6);
 });
 test("one star each is enough to reach the last mission", () => {
   let p = fresh(); for (const m of MISSIONS) { assert.ok(isOpen(p.best, m), `${m.number}`); assert.equal(nextMission(p.best), m); p = recordFlight(p, flight(m.id), good(500, 1)).progress; }

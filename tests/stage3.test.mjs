@@ -14,12 +14,12 @@ import { beginner } from "./beginner.mjs";
 const mission = (id) => MISSIONS.find((m) => m.id === id);
 const judged = (s, opts) => { const j = createTakeoffJudge({ assistLevel: "captain" }); const r = flyTakeoff(s, { ...opts, onEvents: j.observe }); return { ...r, result: j.result(s) }; };
 
-test("there are twelve missions numbered 1 to 12 with unique ids", () => {
-  assert.deepEqual(MISSIONS.map((m) => m.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); assert.equal(new Set(MISSIONS.map((m) => m.id)).size, 12);
+test("there are eighteen missions numbered 1 to 18 with unique ids", () => {
+  assert.deepEqual(MISSIONS.map((m) => m.number), Array.from({ length: 18 }, (_, i) => i + 1)); assert.equal(new Set(MISSIONS.map((m) => m.id)).size, 18);
 });
-test("the test pilot completes all twelve missions, first time and on replays", () => {
+test("the test pilot completes every mission, first time and on replays", () => {
   for (const m of MISSIONS) for (const [seed, first] of [[1, true], [2, false], [3, false], [4, false], [5, false]]) {
-    const r = flyMission(m, seed, "captain", first); assert.ok(r.result.ok && r.result.stars >= 2, `${m.number} ${m.id} seed ${seed}: ${JSON.stringify(r.result)}`);
+    const r = flyMission(m, seed, "captain", first); assert.ok(r.result.ok && r.result.stars >= (m.number > 12 ? 1 : 2), `${m.number} ${m.id} seed ${seed}: ${JSON.stringify(r.result)}`);
   }
 });
 test("missions 9 and 10 hide their failure, script it once, then vary it", () => {

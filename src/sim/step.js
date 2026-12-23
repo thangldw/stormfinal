@@ -1,14 +1,14 @@
 import { A350 } from "../data/a350.js";
 import { RUNWAYS } from "../data/runways.js";
 import { spool, thrust, yawMoment } from "./engines.js";
-import { managedSpeed } from "./performance.js";
+import { targetSpeed } from "./performance.js";
 import { DEG, DT, FPM, FT, G, KT, RHO, approach, clamp, lerp } from "./units.js";
 import { MINIMUM } from "./weather.js";
 import { shearDanger, updateWind } from "./wind.js";
 
 export const neutralControls = () => ({
   pitch: 0, roll: 0, rudder: 0, throttle: 0, lever: null, brake: 0,
-  flapsUp: false, flapsDown: false, gear: false, spoiler: false, reverse: false, toga: false,
+  flapsUp: false, flapsDown: false, gear: false, spoiler: false, reverse: false, toga: false, athr: false, speed: 0,
 });
 
 const STRUT_K = 7.7e6; // N/m, both main legs
@@ -70,6 +70,8 @@ function moveControls(s, c, events) {
     else if (s.onGround) { s.reverse = true; s.lever = 0; s.autothrust = false; }
     else events.push({ type: "refused", reason: "reverse-air" });
   }
+  if (c.speed) s.speedOffset = clamp(s.speedOffset + c.speed * KT, -5 * KT, 15 * KT);
+  if (c.athr && !s.onGround) s.autothrust = !s.autothrust;
   if (c.toga && !(s.onGround && s.mode === "landing")) {
     s.lever = 1; s.autothrust = false; s.reverse = false;
     if (s.mode === "landing" && !s.goAround) { s.goAround = true; events.push({ type: "go-around" }); }
@@ -84,7 +86,7 @@ function moveSystems(s, events) {
   s.spoiler = approach(s.spoiler, deploy ? 1 : 0, DT / 1.1);
 
   if (s.autothrust && !s.onGround) {
-    const target = managedSpeed(s.mass, s.flaps, s.headwind);
+    const target = targetSpeed(s);
     s.lever = clamp(s.lever + ((target - s.ias) * 0.03 - s.iasRate * 0.3) * DT, 0, 0.85);
   }
   const f = s.failure;

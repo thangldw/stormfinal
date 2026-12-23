@@ -18,7 +18,7 @@ export function flightDirector(s) {
     const pitch = Math.max(forSpeed, Math.min(s.theta + ((s.h < 12 ? 1 : 0.3) - s.vz) * 1.6 * DEG, 11.5 * DEG));
     return { pitch: clamp((pitch - s.theta) * 9 - s.q * 6, -1, 1), roll: clamp((clamp((clamp(-s.y * 0.04, -5, 5) - s.vy) * 1.2 * DEG, -0.2, 0.2) - s.phi) * 6 - s.p * 1.5, -1, 1) };
   }
-  if (s.h < 45 * FT) return null;
+  if (s.h < 45 * FT || s.ilsOut) return null;
   const height = (AIM_X - s.x) * Math.tan(3 * DEG) - s.h;
   const gammaWant = -3 * DEG + clamp(height * 0.0022, -0.035, 0.035);
   const drift = clamp(-s.y * 0.06, -6, 6);
@@ -65,7 +65,7 @@ export function nextAction(s) {
   if (s.flaps < 4) return "flapsFull";
   if (!s.spoilerArmed) return "armSpoiler";
   if (!s.autothrust && Math.abs(s.ias - managedSpeed(s.mass, 4, s.headwind)) > 8 * KT) return s.ias > managedSpeed(s.mass, 4, s.headwind) ? "slow" : "fast";
-  return s.h > 500 * FT ? "followBars" : "lookOut";
+  return s.h > 500 * FT && !s.ilsOut ? "followBars" : "lookOut";
 }
 
 const LATE_BELOW = { gearDown: 1200, flaps3: 1050, flapsFull: 900, armSpoiler: 700, flareIdle: 18 };

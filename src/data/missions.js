@@ -18,7 +18,17 @@ export const MISSIONS = [
   { id: "heavy-departure", number: 10, mode: "takeoff", runway: HND, mass: 285000, wind: { cross: -5 * KT, head: 4 * KT }, weather: {}, surprise: "after" },
   { id: "windshear", number: 11, mode: "landing", runway: HAN, mass: 215000, wind: { cross: 5 * KT, head: 8 * KT, gust: 4 * KT }, weather: { cloudBase: 1700 * FT, visibility: 8000, wet: true, rain: 0.5 }, shear: true },
   { id: "single-engine", number: 12, mode: "landing", runway: HND, mass: 215000, wind: { cross: 7 * KT, head: 6 * KT, gust: 3 * KT }, weather: { cloudBase: 900 * FT, visibility: 6500, wet: true, rain: 0.7, night: true }, engineOut: 0 },
+  // From here on the prompts and, in the last group, the speed assist are taken away.
+  { id: "sunset", number: 13, mode: "landing", runway: HND, mass: 215000, wind: { cross: 18 * KT, head: 7 * KT, gust: 5 * KT }, weather: { time: "dusk", visibility: 24000 }, help: "officer" },
+  { id: "visual", number: 14, mode: "landing", runway: HND, mass: 208000, wind: { cross: -8 * KT, head: 4 * KT, gust: 2 * KT }, weather: { time: "dawn", visibility: 20000 }, ilsOut: true, help: "officer" },
+  { id: "fog", number: 15, mode: "landing", runway: HND, mass: 218000, wind: { cross: 6 * KT, head: 5 * KT, gust: 2 * KT }, weather: { cloudBase: 235 * FT, visibility: 1300, wet: true, rain: 0.1, night: true }, hidden: { cloudBase: 120 * FT, visibility: 500 }, help: "officer" },
+  { id: "typhoon", number: 16, mode: "landing", runway: HND, mass: 224000, wind: { cross: -24 * KT, head: 12 * KT, gust: 10 * KT }, weather: { cloudBase: 700 * FT, visibility: 3600, wet: true, rain: 1 }, help: "captain" },
+  { id: "one-engine-storm", number: 17, mode: "landing", runway: HND, mass: 232000, wind: { cross: 16 * KT, head: 9 * KT, gust: 8 * KT }, weather: { cloudBase: 500 * FT, visibility: 3200, wet: true, rain: 0.9, time: "dusk" }, engineOut: 1, help: "captain" },
+  { id: "stormfinal", number: 18, mode: "landing", runway: HND, mass: 236000, wind: { cross: 20 * KT, head: 10 * KT, gust: 10 * KT }, weather: { cloudBase: 330 * FT, visibility: 2400, wet: true, rain: 1, night: true }, shear: true, ilsOut: true, help: "captain" },
 ];
+const HELP = ["student", "officer", "captain"];
+/** The help actually given: a hard mission can ask for less than the player chose. */
+export const helpFor = (mission, chosen) => { const most = MISSIONS.find((m) => m.id === mission)?.help; return most && HELP.indexOf(most) > HELP.indexOf(chosen) ? most : chosen; };
 
 /** Repeatable number in [0, 1) for a mission attempt. */
 const chance = (seed, salt) => ((Math.imul((seed + salt * 7919) ^ ((seed + salt) >>> 3), 2654435761) >>> 0) % 1000) / 1000;
@@ -37,6 +47,7 @@ export function missionFlight(mission, seed, approach = 1, first = true) {
   const out = { runway: mission.runway, mass: mission.mass, seed: seed + approach * 101, wind: { ...mission.wind }, weather: { ...mission.weather, ...(hide ? mission.hidden : {}) } };
   if (mission.surprise) out.failure = surprise(mission.surprise, seed, first);
   if (mission.shear && approach === 1) out.shear = { x: -2300 + 900 * chance(seed, 11), radius: 620, outflow: 11, downdraft: 4 };
+  if (mission.ilsOut) out.ilsOut = true;
   if (mission.engineOut !== undefined) out.engineOut = mission.engineOut;
   return out;
 }

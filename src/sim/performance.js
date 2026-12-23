@@ -8,6 +8,8 @@ export const vapp = (mass, headwind = 0) => vls(mass, 4) + clamp(headwind / 3, 5
 /** Speed autothrust holds for the current configuration. */
 export const managedSpeed = (mass, flaps, headwind = 0) =>
   flaps === 4 ? vapp(mass, headwind) : vls(mass, flaps) + (flaps === 3 ? 8 : 15) * KT;
+/** The managed speed plus what the pilot dialled in, m/s. */
+export const targetSpeed = (s) => managedSpeed(s.mass, s.flaps, s.headwind) + (s.speedOffset ?? 0);
 export function takeoffSpeeds(mass, flaps) {
   const vs = stallSpeed(mass, flaps);
   const vr = 1.13 * vs;

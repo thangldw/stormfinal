@@ -1,7 +1,7 @@
 import { MISSIONS } from "../data/missions.js";
 
-/** Stars needed for each rank; the first four also open the next three missions. */
-export const RANK_STARS = [0, 4, 9, 15, 30];
+/** Stars needed for each rank; all but the last also open three missions. */
+export const RANK_STARS = [0, 4, 9, 15, 23, 32, 46];
 export const RECENT = 12;
 
 export const totalStars = (best) => MISSIONS.reduce((n, m) => n + (best[m.id]?.stars ?? 0), 0);
@@ -29,18 +29,19 @@ function recordDaily(old, day, { ok, score, stars }) {
 }
 
 /** Adds one finished flight. `id` is a mission id, "daily" or null for a free flight. Never changes its input. */
-export function recordFlight(progress, { id, day, at, mode, runway, seconds, goArounds = 0 }, judged) {
+export function recordFlight(progress, { id, day, at, mode, runway, seconds, goArounds = 0, level = 0 }, judged) {
   const { ok, score, stars } = judged, log = { ...progress.log }, fpm = judged.touchdown && ok ? judged.touchdown.fpm : null;
   log.flights++; log.goArounds += goArounds; log.seconds += Math.round(seconds);
   if (!ok) log.failed++; else if (mode === "takeoff") log.takeoffs++; else log.landings++;
   if (fpm !== null) { log.fpmSum += fpm; log.softest = log.softest === null ? fpm : Math.min(log.softest, fpm); }
   log.recent = [{ id, at, mode, runway, ok, score, stars, fpm }, ...log.recent].slice(0, RECENT);
 
-  const old = id === "daily" ? (progress.daily?.day === day ? progress.daily : null) : progress.best[id];
-  const record = Boolean(id && ok && (!old || score > old.score));
-  const best = record && id !== "daily" ? { ...progress.best, [id]: { score, stars } } : progress.best;
+  const rung = id === "ladder" && ok ? level : 0;
+  const old = id === "ladder" ? { score: progress.ladder ?? 0 } : id === "daily" ? (progress.daily?.day === day ? progress.daily : null) : progress.best[id];
+  const record = Boolean(id && ok && (id === "ladder" ? rung > old.score : !old || score > old.score));
+  const best = record && id !== "daily" && id !== "ladder" ? { ...progress.best, [id]: { score, stars } } : progress.best;
   const daily = id === "daily" ? recordDaily(progress.daily, day, judged) : progress.daily;
   const opened = MISSIONS.filter((m) => isOpen(best, m) && !isOpen(progress.best, m)).map((m) => m.id);
   const rank = rankOf(best);
-  return { progress: { ...progress, best, daily, log }, record, opened, rankUp: rank > rankOf(progress.best) ? rank : null };
+  return { progress: { ...progress, best, daily, log, ladder: Math.max(progress.ladder ?? 0, rung) }, record, opened, rankUp: rank > rankOf(progress.best) ? rank : null };
 }
