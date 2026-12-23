@@ -35,28 +35,28 @@
 ### Task 1: Aircraft data and performance
 **Files:** `package.json`, `src/data/a350.js`, `src/data/runways.js`, `src/sim/units.js`, `src/sim/performance.js`, `tests/performance.test.mjs`
 **Produces:** `A350`, `RUNWAYS`, `stallSpeed(mass, flaps)`, `vls(mass, flaps)`, `vapp(mass, headwind=0)`, `takeoffSpeeds(mass, flaps) -> {v1,vr,v2}` (m/s).
-- [ ] Tests: Vapp at 236 t is 145-150 kt; Vapp = 1.23 Vs + 5 kt; stall speed scales with sqrt(mass); V1 <= VR <= V2.
-- [ ] Implement, pass, commit.
+- [x] Tests: Vapp at 236 t is 145-150 kt; Vapp = 1.23 Vs + 5 kt; stall speed scales with sqrt(mass); V1 <= VR <= V2.
+- [x] Implement, pass, commit.
 
 ### Task 2: Flight dynamics, systems, ground, wind
 **Files:** `src/sim/state.js`, `src/sim/step.js`, `src/sim/engines.js`, `src/sim/wind.js`, `tests/sim.test.mjs`, `tests/pilot.mjs`
 **Produces:** `createLanding(opts)`, `createTakeoff(opts)`, `neutralControls()`, `step(state, controls) -> events[]` (mutates state by one fixed step). Controls: `{pitch, roll, rudder, throttle, brake, flapsUp, flapsDown, gear, spoiler, reverse, toga}`; the last six are one-shot booleans. Events: `{type:'callout'|'touchdown'|'bounce'|'liftoff'|'crash'|'stopped'|'climbed', ...}`.
-- [ ] Tests: every row of the spec's check table; NaN fuzz; crash cases of Review Focus 3; determinism by seed.
-- [ ] Implement, tune constants until the table passes, commit.
+- [x] Tests: every row of the spec's check table; NaN fuzz; crash cases of Review Focus 3; determinism by seed.
+- [x] Implement, tune constants until the table passes, commit.
 
 ### Task 3: Input and loop
 **Files:** `src/input/keyboard.js`, `src/loop.js`, `tests/input-loop.test.mjs`
 **Produces:** `createKeyboard(target) -> {read(), releaseAll(), dispose()}`, `createClock() -> {steps(dtSeconds)}` capped at 0.1 s per frame.
-- [ ] Tests: one-shot keys fire once per press; releaseAll clears held keys; 5 s frame yields at most 12 steps; 30 fps and 60 fps give identical state.
-- [ ] Implement, pass, commit.
+- [x] Tests: one-shot keys fire once per press; releaseAll clears held keys; 5 s frame yields at most 12 steps; 30 fps and 60 fps give identical state.
+- [x] Implement, pass, commit.
 
 ### Task 4: View, instruments, screens
 **Files:** `src/render/world.js`, `src/render/instruments.js`, `src/App.jsx`, `src/main.jsx`, `src/ui/strings.js`, `src/styles.css`, `index.html`, `vite.config.mjs`
 **Produces:** a playable page: setup, flight, pause, result with touchdown numbers, instant restart (Enter).
-- [ ] Implement. New scenery only: sky, water, airfield, runway markings, lights, PAPI, simple skyline.
-- [ ] Commit.
+- [x] Implement. New scenery only: sky, water, airfield, runway markings, lights, PAPI, simple skyline.
+- [x] Commit.
 
 ### Task 5: Browser check
 **Files:** `scripts/smoke.mjs`, `README.md`
-- [ ] Build; fly a full landing in Chrome by driving keys from the page's exposed test hook; check pause on blur, restart, no console errors, desktop and small window screenshots.
-- [ ] Commit.
+- [x] Build; fly a full landing in Chrome by driving keys from the page's exposed test hook; check pause on blur, restart, no console errors, desktop and small window screenshots.
+- [x] Commit.

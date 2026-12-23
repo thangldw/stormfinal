@@ -43,7 +43,8 @@ function moveControls(s, c, events) {
     stick[axis] = approach(stick[axis], target, (releasing ? 5 : build) * DT);
   }
   if (c.lever !== null) { s.lever = clamp(c.lever, 0, 1); s.autothrust = false; }
-  else if (c.throttle) { s.lever = clamp(s.lever + c.throttle * 0.42 * DT, 0, 1); s.autothrust = false; }
+  else if (c.throttle && !(s.autothrust && s.h > 100 * FT)) { // the speed assist ignores stray lever keys until the flare
+    s.lever = clamp(s.lever + c.throttle * 0.42 * DT, 0, 1); s.autothrust = false; }
   s.brake = clamp(Math.max(c.brake, autobrake(s)), 0, 1);
 
   if (c.flapsDown && s.flaps < 4) {
@@ -72,7 +73,7 @@ function moveSystems(s, events) {
   s.flapPos = approach(s.flapPos, s.flaps, DT / 5);
   s.gear = approach(s.gear, s.gearDown ? 1 : 0, DT / 9);
   s.reversePos = approach(s.reversePos, s.reverse ? 1 : 0, DT / 1.4);
-  const deploy = s.spoilerArmed && s.onGround && s.lever < 0.05 && s.gs > 5 && (s.mode === "landing" || s.gs > 35 || s.spoiler > 0);
+  const deploy = (s.spoilerArmed || s.reverse) && s.onGround && s.lever < 0.05 && s.gs > 5 && (s.mode === "landing" || s.gs > 35 || s.spoiler > 0);
   s.spoiler = approach(s.spoiler, deploy ? 1 : 0, DT / 1.1);
 
   if (s.autothrust && !s.onGround) {
