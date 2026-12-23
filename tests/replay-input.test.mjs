@@ -17,6 +17,11 @@ test("a replay follows the flight closely and keeps its events", () => {
   assert.ok(track.events.some((e) => e.type === "touchdown" && e.fpm > 0)); assert.equal(sample(track, 1e9).x, sample(track, duration(track)).x); assert.ok(sample(track, -5).h > 100);
   assert.equal(sample(track, 0).flaps, 2); assert.equal(sample(track, duration(track)).onGround, true); assert.equal(profile(track).length, 240);
 });
+test("a replay moves the control surfaces, and recordings from before that still open", () => {
+  const s = createLanding({ seed: 4 }), r = createRecorder(); for (let i = 0; i < 24; i++) { s.t = i / 120; Object.assign(s.stick, { pitch: 0.5, roll: -0.25, rudder: 1 }); r.observe(s, []); } const track = r.finish(s);
+  const q = sample(track, 0.1).stick; assert.deepEqual([q.pitch, q.roll, q.rudder], [0.5, -0.25, 1]);
+  const now = 31, old = { ...track, version: 1, data: track.data.filter((_, i) => i % now < now - 3) }; assert.ok(validTrack(old)); assert.deepEqual(sample(old, 0.1).stick, { pitch: 0, roll: 0, rudder: 0 }); assert.equal(sample(old, 0.1).h, sample(track, 0.1).h);
+});
 test("a takeoff replay keeps the failed engine", () => {
   const s = createTakeoff({ failure: { engine: 1, atV1Plus: -10 * KT } }), r = createRecorder(); flyTakeoff(s, { onEvents: r.observe }); const t = r.finish(s);
   assert.equal(sample(t, 0).engines[1].failed, false); assert.equal(sample(t, duration(t)).engines[1].failed, true); assert.ok(t.head.speeds.v1 > 0);

@@ -250,7 +250,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   scene.add(dome, sea, fill, rain);
   const beam = new THREE.SpotLight("#fff2dc", 0, 900, 0.36, 0.85, 1.15); scene.add(beam, beam.target); // landing lights, night only
   const sun = new THREE.DirectionalLight("#ffe3bd", 2.6); sun.position.copy(SUN); scene.add(sun, sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 260 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08; // the aircraft shades itself
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 260 }); sun.shadow.bias = -0.0022; sun.shadow.normalBias = 0.12; // the aircraft shades itself
   // Reflections: the sky, blurred once
   const studio = new THREE.Scene(), heaven = sky(); studio.add(heaven); const pmrem = new THREE.PMREMGenerator(renderer), mirror = pmrem.fromScene(studio, 0, 0.1, 100).texture; pmrem.dispose(); heaven.geometry.dispose(); heaven.material.dispose();
   const papi = Array.from({ length: 4 }, () => [PAPI_X, 0, 0.9, "#ffffff", 1.9]);
@@ -275,6 +275,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     if (settled > 4 && pace > 1 / 40 && quality > 0.5) { quality *= 0.8; settled = 0; pace = 1 / 50; fit(); }
   }
   /** Places the camera for an outside view and returns its height. */
+  let free = null;
   function outside(s, view) {
     jet.group.localToWorld(target.set(0, 5.5, 0));
     if (view === "tower") {
@@ -284,6 +285,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       const a = s.psi + Math.PI + 0.35 - yaw * 1.6, up = clamp(0.2 + tilt * 1.4, 0.02, 1.3), d = 92;
       camera.position.copy(at(s.x + Math.cos(a) * Math.cos(up) * d, s.y + Math.sin(a) * Math.cos(up) * d, Math.max(s.h + 5.5 + Math.sin(up) * d, 2.5))); camera.fov = wide;
     }
+    if (free) { const [f, r, u, tf, tr, tu, fov] = free; camera.position.set(r, u, -f); jet.group.localToWorld(camera.position); jet.group.localToWorld(target.set(tr, tu, -tf)); camera.fov = fov; }
     camera.up.set(0, 1, 0); camera.lookAt(target); camera.updateProjectionMatrix(); return camera.position.y;
   }
 
@@ -311,6 +313,8 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     quality: () => quality,
     /** Head movement in radians; the view eases toward it. */
     look(y, t) { look.yaw = clamp(y, -limit[0], limit[0]); look.tilt = clamp(t, -limit[1], limit[1]); return look; },
+    /** A camera fixed to the aircraft, for checking the model. */
+    set free(v) { free = v; },
     looking: () => [look.yaw, look.tilt],
     jolt(strength) { if (!reducedMotion) jolt = Math.max(jolt, clamp(strength, 0, 1)); },
     resize(w, h) { width = Math.max(w, 1); height = Math.max(h, 1); fit(); seated = null; },
