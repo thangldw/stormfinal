@@ -4,6 +4,7 @@ import { RUNWAYS } from "../data/runways.js";
 import { DEG, clamp } from "../sim/units.js";
 import { visibilityAt } from "../sim/weather.js";
 import { buildAircraft } from "./aircraft.js";
+import { buildCockpit } from "./cockpit.js";
 import { buildHaneda } from "./haneda.js";
 import { buildNoibai } from "./noibai.js";
 
@@ -286,6 +287,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   const papi = Array.from({ length: 4 }, () => [PAPI_X, 0, 0.9, "#ffffff", 1.9]);
   let group = null, lightPoints = null, papiPoints = null, current = null, jolt = 0, sway = 0, ratio = 1, yaw = 0, tilt = 0;
   const look = { yaw: 0, tilt: 0 }, target = new THREE.Vector3(), jet = buildAircraft(lights); scene.add(jet.group, jet.shadow);
+  const cockpit = buildCockpit(), attitude = new THREE.Quaternion(); scene.add(cockpit.group);
   // Slow machines get fewer pixels, never slower physics.
   let quality = 1, pace = 1 / 60, settled = 0, width = 1, height = 1, wide = 48;
   const fit = () => { ratio = Math.min(window.devicePixelRatio || 1, 2) * quality; renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); };
@@ -330,13 +332,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     /** Head movement in radians; the view eases toward it. */
     look(y, t) { look.yaw = clamp(y, -limit[0], limit[0]); look.tilt = clamp(t, -limit[1], limit[1]); return look; },
     looking: () => [look.yaw, look.tilt],
-    headYaw: () => yaw,
     jolt(strength) { if (!reducedMotion) jolt = Math.max(jolt, clamp(strength, 0, 1)); },
     resize(w, h) { width = Math.max(w, 1); height = Math.max(h, 1); fit(); camera.aspect = width / height; wide = clamp(48 * Math.sqrt(1.9 / camera.aspect), 34, 66); camera.fov = wide; camera.updateProjectionMatrix(); },
     render(s, dt, view = "cockpit") {
       watchSpeed(dt);
       if (view !== shown) { shown = view; limit = view === "chase" ? [2, 0.8] : [1.35, 0.35]; look.yaw = look.tilt = yaw = tilt = 0; camera.fov = wide; camera.updateProjectionMatrix(); }
-      const inside = view === "cockpit"; jet.group.visible = jet.shadow.visible = !inside;
+      const inside = view === "cockpit"; jet.group.visible = jet.shadow.visible = !inside; cockpit.group.visible = inside;
       const ct = Math.cos(s.theta), st = Math.sin(s.theta), cp = Math.cos(s.psi), sp = Math.sin(s.psi);
       const { forward, up } = A350.eye;
       let ex = s.x + (forward * ct - up * st) * cp, ey = s.y + (forward * ct - up * st) * sp;
@@ -354,7 +355,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       eye.set(ey, eh, -ex); camera.position.copy(eye);
       yaw += (look.yaw - yaw) * clamp(dt * 9, 0, 1); tilt += (look.tilt - tilt) * clamp(dt * 9, 0, 1);
       camera.rotation.set(s.theta + shake * 0.012, -s.psi, -s.phi);
-      camera.rotateY(-yaw); camera.rotateX(tilt);
+      attitude.copy(camera.quaternion); camera.rotateY(-yaw); camera.rotateX(tilt);
       if (!inside) { jet.update(s); jet.group.updateMatrixWorld(); eh = outside(s, view); eye.copy(camera.position); }
       const w = s.weather, seen = visibilityAt(w, eh), dull = clamp((14000 - w.visibility) / 8000 + (w.cloudBase < 1500 ? 0.6 : 0), 0, 1), inCloud = clamp((eh - w.cloudBase) / 12, 0, 1);
       HAZE.copy(CLEAR_HAZE).lerp(STORM_HAZE, dull * (w.rain > 0.5 ? 1 : 0.35)).lerp(CLOUD, inCloud * 0.6);
@@ -371,6 +372,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       sea.position.set(eye.x, 0, eye.z); sea.material.uniforms.time.value = s.t;
       sea.visible = RUNWAYS[current].airport === "HND";
       group.userData.update?.(s.t, w);
+      if (inside) cockpit.update(camera.position, attitude, { night, dull: AIR.overcast.value });
       LAMP.px.value = ratio; LAMP.gain.value = night ? 1.75 : 1;
       const angle = Math.atan2(eh - 0.9, inside ? PAPI_X - ex : Math.max(PAPI_X + eye.z, 1)) / DEG;
       const col = papiPoints.geometry.attributes.color;

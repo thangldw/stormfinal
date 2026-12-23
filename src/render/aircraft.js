@@ -17,22 +17,36 @@ function surface(stations, place, material) {
 
 export function buildAircraft(lights) {
   const group = new THREE.Group(), mat = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide, ...extra });
-  const wing = mat("#c3cad0"), dark = mat("#23292e"), body = mat("#ffffff", { vertexColors: true }), fin = mat("#22303c"), accent = mat("#ffab2e"), metal = mat("#8d969d"), white = mat("#f4f5f4");
+  const wing = mat("#c3cad0"), dark = mat("#23292e"), body = mat("#ffffff"), fin = mat("#22303c"), accent = mat("#ffab2e"), metal = mat("#8d969d"), white = mat("#f4f5f4");
 
   // Fuselage: a lathe from tail to nose, bent up at the tail, painted by position
-  const outline = [[35, 0.05], [34.4, 0.75], [33.2, 1.45], [31, 2.25], [28, 2.8], [24.5, 2.98], [-14, 2.98], [-22, 2.6], [-29, 1.75], [-35, 0.85], [-38.6, 0.25], [-38.8, 0.02]];
-  const hull = new THREE.LatheGeometry(outline.map(([f, r]) => new THREE.Vector2(r, f)).reverse(), 28).rotateX(-Math.PI / 2), p = hull.attributes.position, col = [];
-  const paint = { white: new THREE.Color("#f5f6f5"), belly: new THREE.Color("#b9c1c7"), glass: new THREE.Color("#171c21") };
-  for (let i = 0; i < p.count; i++) {
-    const f = -p.getZ(i), up = p.getY(i); p.setY(i, up + 5.6 + (f < -14 ? ((f + 14) / 24.8) ** 2 * 2 : 0) - (f > 28 ? ((f - 28) / 7) ** 2 * 0.7 : 0));
-    const c = up < -1.7 ? paint.belly : paint.white; col.push(c.r, c.g, c.b);
-  }
-  hull.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); hull.computeVertexNormals(); group.add(new THREE.Mesh(hull, body));
+  const outline = [[35, 0.05], [34.75, 0.62], [34.2, 1.12], [33.4, 1.6], [32.2, 2.08], [30.6, 2.5], [28.4, 2.82], [25.5, 2.98], [-14, 2.98], [-22, 2.6], [-29, 1.75], [-35, 0.85], [-38.6, 0.25], [-38.8, 0.02]];
+  const hull = new THREE.LatheGeometry(outline.map(([f, r]) => new THREE.Vector2(r, f)).reverse(), 40).rotateX(-Math.PI / 2), p = hull.attributes.position;
+  hull.setAttribute("raw", new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => [-p.getZ(i), p.getX(i), p.getY(i)]).flat(), 3)); // forward, right, up before bending
+  for (let i = 0; i < p.count; i++) { const f = -p.getZ(i); p.setY(i, p.getY(i) + 5.6 + (f < -14 ? ((f + 14) / 24.8) ** 2 * 2 : 0) - (f > 28 ? ((f - 28) / 7) ** 2 * 0.7 : 0)); }
+  hull.computeVertexNormals();
+  // Paint: grey belly, cabin windows, and the black mask that joins the six cockpit panes and sweeps up behind them.
+  body.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 raw; varying vec3 vRaw;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRaw = raw;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec3 vRaw;
+      float within(float v, float a, float b){ float w = max(fwidth(v), 0.0005); return smoothstep(a - w, a + w, v) * (1.0 - smoothstep(b - w, b + w, v)); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+      float f = vRaw.x, side = abs(vRaw.y), u = vRaw.z;
+      vec3 paint = mix(vec3(0.46,0.52,0.56), vec3(0.90,0.91,0.90), smoothstep(-1.75, -1.65, u));
+      float row = within(u, 0.42, 0.80) * within(f, -27.0, 27.0) * step(1.0, side), blur = clamp(fwidth(f) * 2.2, 0.0, 1.0);
+      paint = mix(paint, vec3(0.03,0.04,0.05), row * mix(within(fract(f / 0.62), 0.24, 0.70), 0.45, blur));
+      float back = clamp((31.2 - f) / 2.3, 0.0, 1.0), low = 0.92 + 0.80 * back * back * back, high = 2.02 - 0.12 * back;
+      float mask = within(u, low, high) * within(f, 28.9, 34.05);
+      paint = mix(paint, vec3(0.012,0.014,0.016), mask);
+      float pane = within(u, low + 0.10, high - 0.09) * within(f, 29.35, 33.92);
+      float posts = max(1.0 - within(side, 0.055, 9.0), max(within(f + (u - 1.5) * 0.55, 31.72, 31.84), within(f + (u - 1.5) * 0.25, 30.46, 30.56)));
+      paint = mix(paint, mix(vec3(0.05,0.075,0.095), vec3(0.16,0.21,0.25), smoothstep(1.0, 2.0, u)), pane * (1.0 - posts));
+      diffuseColor.rgb = paint;`);
+  };
+  group.add(new THREE.Mesh(hull, body));
   const box = (f, r, u, l, w, h, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.copy(V(f, r, u)); group.add(b); return b; };
   for (const s of [-1, 1]) {
-    box(4, s * 2.94, 6.25, 44, 0.12, 0.34, dark); // cabin windows
-    const screen = box(31.6, s * 1.05, 7.05, 1.5, 1.9, 0.62, dark); screen.rotation.set(-0.5, s * 0.62, 0);
-
     const place = (f, span, up, z) => V(f, s * span, up + z);
     group.add(surface([{ span: 2.2, le: 12.5, te: -5.5, up: 4.1, t: 0.95 }, { span: 11, le: 5.6, te: -6.3, up: 4.9, t: 0.6 }, { span: 26, le: -5.2, te: -10.4, up: 6.5, t: 0.25 }, { span: 30, le: -8.6, te: -12.2, up: 7.3, t: 0.16 }, { span: 32, le: -11.6, te: -14.2, up: 9.2, t: 0.08 }], place, wing));
     group.add(surface([{ span: 0.4, le: -28.2, te: -35.6, up: 7.7, t: 0.35 }, { span: 9.6, le: -34.6, te: -37.9, up: 8.5, t: 0.12 }], place, wing));

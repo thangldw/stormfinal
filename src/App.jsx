@@ -56,7 +56,7 @@ function drift(s, dt) {
 const systems = (s) => ({ flaps: A350.flapNames[s.flaps], gear: s.gear > 0.99 ? "DOWN" : s.gear < 0.01 ? "UP" : "···", spoiler: s.spoiler > 0.05 ? "EXT" : s.spoilerArmed ? "ARM" : "OFF", reverse: s.reverse, wind: reported(s.wind) });
 
 export default function App() {
-  const view = useRef(null), panel = useRef(null), frameRef = useRef(null), game = useRef({});
+  const view = useRef(null), panel = useRef(null), game = useRef({});
   const [progress, setProgress] = useState(() => loadProgress(store)), progressRef = useRef(progress);
   const commit = useCallback((p) => { progressRef.current = saveProgress(store, p); setProgress(progressRef.current); }, []);
   const [lang, setLangState] = useState(() => chooseLang(progress.settings.lang, navigator.languages)), L = LANGS[lang];
@@ -169,7 +169,6 @@ export default function App() {
       if (!s) return;
       if (hub && !still) { drift(s, dt); if (!drag && !touchedView) g.world.look(0.25 + Math.sin(now / 9000) * 0.45, 0); }
       g.world.render(s, p === "paused" ? 0 : dt, from);
-      frameRef.current.style.transform = `translateX(${(g.world.headYaw() * -70).toFixed(2)}%)`;
       if (from === "cockpit") drawInstruments(panel.current, s, deviceRef.current === "touch" && p === "flying");
     };
     raf = requestAnimationFrame(frame);
@@ -210,7 +209,6 @@ export default function App() {
     <main className={`game phase-${phase}${touch ? " touching" : ""}${phase === "replay" ? ` view-${replay.view}` : ""}`}>
       <div className="windshield">
         <canvas ref={view} aria-label={ui.outside} />
-        <div className="frame" ref={frameRef}><div className="post left" /><div className="post right" /></div>
         {flying && <div className="corner"><button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? ui.unmute : ui.mute}</button><button onClick={pause}>{ui.pause}</button></div>}
         <div className="messages" aria-live="polite">
           {(flying || phase === "replay") && callout && <p className="callout">{callout}</p>}
