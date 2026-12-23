@@ -170,8 +170,8 @@ export default function App() {
       const back = p === "replay" && g.replay, s = back ? playBack(dt) : g.s, hub = p === "menu" || p === "logbook", from = back ? g.replay.view : hub ? "chase" : "cockpit";
       if (!s) return;
       if (hub && !still) { drift(s, dt); if (!drag && !touchedView) g.world.look(0.25 + Math.sin(now / 9000) * 0.45, 0); }
-      g.world.render(s, p === "paused" ? 0 : dt, from);
-      if (from === "cockpit") drawInstruments(panel.current, s, deviceRef.current === "touch" && p === "flying");
+      g.world.setDeck(deviceRef.current !== "touch"); g.world.render(s, p === "paused" ? 0 : dt, from);
+      if (from === "cockpit" && deviceRef.current === "touch") drawInstruments(panel.current, s, deviceRef.current === "touch" && p === "flying");
     };
     raf = requestAnimationFrame(frame);
     // Drag on the windshield to look around; in the cockpit the head turns back when you let go.
@@ -208,7 +208,7 @@ export default function App() {
   const touchInput = useCallback(() => game.current.inputs.touch, []);
   const nextUp = result?.judged.ok && result.mode && options.mission && options.mission !== "daily" ? nextMission(progress.best).id : null;
   return (
-    <main className={`game phase-${phase}${touch ? " touching" : ""}${phase === "replay" ? ` view-${replay.view}` : ""}`}>
+    <main className={`game phase-${phase}${touch ? " touching" : ""}${device === "touch" ? "" : " deck"}${phase === "replay" ? ` view-${replay.view}` : ""}`}>
       <div className="windshield">
         <canvas ref={view} aria-label={ui.outside} />
         {flying && <div className="corner"><button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? ui.unmute : ui.mute}</button><button onClick={pause}>{ui.pause}</button></div>}

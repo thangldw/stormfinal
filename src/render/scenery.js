@@ -98,6 +98,17 @@ export async function loadScenery({ code, group, air, glsl, at, lights, parkedJe
     const halls = new THREE.BufferGeometry(); halls.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3)); halls.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3)); halls.setAttribute("about", new THREE.Float32BufferAttribute(about, 4));
     add(new THREE.Mesh(halls, new THREE.ShaderMaterial({ uniforms, side: THREE.DoubleSide, fragmentShader: shade, vertexShader: "attribute vec4 about; varying vec3 w, nn; varying vec4 q; void main(){ w = position; nn = normal; q = about; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }" })));
 
+    // Shadows on the ground: the same shapes flattened along the sunlight. The stencil keeps overlapping ones from adding up.
+    if (!phone) {
+      const cast = (attributes, solid) => new THREE.ShaderMaterial({
+        uniforms: air, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+        vertexShader: `${attributes} uniform vec3 sun; varying float far; void main(){ ${solid} w.xz -= sun.xz / max(sun.y, 0.2) * up; w.y = floorY + 0.12; far = distance(cameraPosition, w); gl_Position = far > 7000.0 ? vec4(0.0, 0.0, -9.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+        fragmentShader: "uniform float overcast, night; varying float far; void main(){ float a = 0.42 * (1.0 - overcast) * (1.0 - night) * (1.0 - smoothstep(2500.0, 6500.0, far)); if (a < 0.01) discard; gl_FragColor = vec4(0.02, 0.035, 0.06, a); }",
+      });
+      add(new THREE.Mesh(many, cast("attribute vec4 place, size;", "float c = cos(place.w), s = sin(place.w); vec3 p = position * size.xyz; float up = max(p.y - 1.0, 0.0), floorY = place.y + 1.0; vec3 w = vec3(c * p.x - s * p.z, 0.0, s * p.x + c * p.z) + place.xyz;")), -1);
+      add(new THREE.Mesh(halls, cast("", "vec3 w = position; float up = w.y, floorY = 0.0;")), -1);
+    }
+
     // Tanks, chimneys, towers
     const rnd = seeded(5), m = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), scale = new THREE.Vector3(), tint = new THREE.Color();
     const solid = (geometry, list, put) => { if (!list.length) return; const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial(), list.length); list.forEach((it, i) => put(mesh, it, i)); add(mesh); };

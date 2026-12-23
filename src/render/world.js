@@ -239,22 +239,35 @@ function rainStreaks() {
 const TOWER = { HND34L: [1000, 820, 112], HAN11R: [1660, 660, 94] }; // eye of the outside observer
 
 export function createWorld(canvas, { reducedMotion = false } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(HAZE, 0.000052);
   const camera = new THREE.PerspectiveCamera(48, 1, 3, 60000);
   camera.rotation.order = "YXZ";
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks();
   scene.add(dome, sea, fill, rain);
   const beam = new THREE.SpotLight("#fff2dc", 0, 900, 0.36, 0.85, 1.15); scene.add(beam, beam.target); // landing lights, night only
-  const sun = new THREE.DirectionalLight("#ffe3bd", 2.6); sun.position.copy(SUN); scene.add(sun);
+  const sun = new THREE.DirectionalLight("#ffe3bd", 2.6); sun.position.copy(SUN); scene.add(sun, sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 260 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.08; // the aircraft shades itself
+  // Reflections: the sky, blurred once
+  const studio = new THREE.Scene(), heaven = sky(); studio.add(heaven); const pmrem = new THREE.PMREMGenerator(renderer), mirror = pmrem.fromScene(studio, 0, 0.1, 100).texture; pmrem.dispose(); heaven.geometry.dispose(); heaven.material.dispose();
   const papi = Array.from({ length: 4 }, () => [PAPI_X, 0, 0.9, "#ffffff", 1.9]);
   let ready = Promise.resolve(), group = null, lightPoints = null, papiPoints = null, current = null, jolt = 0, sway = 0, ratio = 1, yaw = 0, tilt = 0;
-  const look = { yaw: 0, tilt: 0 }, target = new THREE.Vector3(), jet = buildAircraft(lights); scene.add(jet.group, jet.shadow);
-  const cockpit = buildCockpit(), attitude = new THREE.Quaternion(); scene.add(cockpit.group);
+  const look = { yaw: 0, tilt: 0 }, target = new THREE.Vector3(), jet = buildAircraft(lights, { detail: Math.min(renderer.capabilities.maxTextureSize, window.matchMedia?.("(pointer: coarse)").matches ? 2048 : 4096) }); scene.add(jet.group, jet.shadow);
+  jet.group.traverse((o) => { if (o.material?.isMeshStandardMaterial) o.material.envMap = mirror; });
+  const cockpit = buildCockpit(mirror, { sharp: Math.min(2, Math.max(1.4, window.devicePixelRatio || 1)) }), attitude = new THREE.Quaternion(); renderer.autoClear = false;
   // Slow machines get fewer pixels, never slower physics.
   let quality = 1, pace = 1 / 60, settled = 0, width = 1, height = 1, wide = 48;
+  // With the 3D flight deck the windshield is the upper part of the picture and the panel the rest.
+  const PANEL = 0.42; let deck = false, seated = null;
+  const wideFor = (aspect) => clamp(48 * Math.sqrt(1.9 / aspect), 34, 66);
+  function seat(inside) {
+    const share = inside && deck ? PANEL : 0, high = height * (1 - share); if (seated === `${inside}${width}x${height}${share}`) return; seated = `${inside}${width}x${height}${share}`;
+    for (const c of [camera, cockpit.camera]) { c.aspect = width / high; wide = wideFor(c.aspect); c.fov = wide; if (share) c.setViewOffset(width, high, 0, 0, width, height); else c.clearViewOffset(); c.updateProjectionMatrix(); }
+    const slant = Math.tan((wide / 2) * DEG); cockpit.fit(slant, (slant * (height - high / 2)) / (high / 2), share > 0);
+  }
   const fit = () => { ratio = Math.min(window.devicePixelRatio || 1, 2) * quality; renderer.setPixelRatio(ratio); renderer.setSize(width, height, false); };
   function watchSpeed(dt) {
     if (dt <= 0) return;
@@ -300,11 +313,13 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     look(y, t) { look.yaw = clamp(y, -limit[0], limit[0]); look.tilt = clamp(t, -limit[1], limit[1]); return look; },
     looking: () => [look.yaw, look.tilt],
     jolt(strength) { if (!reducedMotion) jolt = Math.max(jolt, clamp(strength, 0, 1)); },
-    resize(w, h) { width = Math.max(w, 1); height = Math.max(h, 1); fit(); camera.aspect = width / height; wide = clamp(48 * Math.sqrt(1.9 / camera.aspect), 34, 66); camera.fov = wide; camera.updateProjectionMatrix(); },
+    resize(w, h) { width = Math.max(w, 1); height = Math.max(h, 1); fit(); seated = null; },
+    /** Whether the cockpit view includes the instrument panel. */
+    setDeck(on) { deck = on; },
     render(s, dt, view = "cockpit") {
       watchSpeed(dt);
-      if (view !== shown) { shown = view; limit = view === "chase" ? [2, 0.8] : [1.35, 0.35]; look.yaw = look.tilt = yaw = tilt = 0; camera.fov = wide; camera.updateProjectionMatrix(); }
-      const inside = view === "cockpit"; jet.group.visible = jet.shadow.visible = !inside; cockpit.group.visible = inside;
+      if (view !== shown) { shown = view; limit = view === "chase" ? [2, 0.8] : [1.35, 0.35]; look.yaw = look.tilt = yaw = tilt = 0; seated = null; }
+      const inside = view === "cockpit"; seat(inside); if (inside && deck) limit = [1.35, 0.75]; jet.group.visible = jet.shadow.visible = !inside; sun.castShadow = !inside;
       const ct = Math.cos(s.theta), st = Math.sin(s.theta), cp = Math.cos(s.psi), sp = Math.sin(s.psi);
       const { forward, up } = A350.eye;
       let ex = s.x + (forward * ct - up * st) * cp, ey = s.y + (forward * ct - up * st) * sp;
@@ -323,7 +338,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       yaw += (look.yaw - yaw) * clamp(dt * 9, 0, 1); tilt += (look.tilt - tilt) * clamp(dt * 9, 0, 1);
       camera.rotation.set(s.theta + shake * 0.012, -s.psi, -s.phi);
       attitude.copy(camera.quaternion); camera.rotateY(-yaw); camera.rotateX(tilt);
-      if (!inside) { jet.update(s); jet.group.updateMatrixWorld(); eh = outside(s, view); eye.copy(camera.position); }
+      if (!inside) { jet.update(s); jet.group.updateMatrixWorld(); sun.target.position.copy(jet.group.position); sun.position.copy(SUN).multiplyScalar(130).add(jet.group.position); sun.target.updateMatrixWorld(); eh = outside(s, view); eye.copy(camera.position); }
       const w = s.weather, seen = visibilityAt(w, eh), dull = clamp((14000 - w.visibility) / 8000 + (w.cloudBase < 1500 ? 0.6 : 0), 0, 1), inCloud = clamp((eh - w.cloudBase) / 12, 0, 1);
       HAZE.copy(CLEAR_HAZE).lerp(STORM_HAZE, dull * (w.rain > 0.5 ? 1 : 0.35)).lerp(CLOUD, inCloud * 0.6);
       const night = w.night ? 1 : 0; AIR.night.value = night;
@@ -331,6 +346,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       scene.fog.color.copy(HAZE); AIR.density.value = scene.fog.density = 1.73 / seen; AIR.overcast.value = Math.max(dull, inCloud);
       AIR.inside.value = inCloud; for (const o of group.children) if (o.userData.far) { o.visible = seen > 15000; o.material.color.setScalar(night ? 0.03 : 1); }
       sun.intensity = 2.6 * (1 - 0.93 * AIR.overcast.value); fill.intensity = 1.7 - 0.25 * dull;
+      const shine = night ? 0.03 : 0.6 - 0.3 * AIR.overcast.value; jet.group.traverse((o) => { if (o.material?.envMap) o.material.envMapIntensity = shine; });
       if (night) { sun.intensity = 0.06; fill.intensity = 0.2; }
       if (group.userData.lamps) group.userData.lamps.visible = Boolean(night);
       beam.intensity = night * 1500; beam.position.set(ey, eh - 3, -ex); beam.target.position.set(ey + 100 * sp, eh - 3 + 100 * Math.tan(s.theta - 5.5 * DEG), -(ex + 100 * cp)); beam.target.updateMatrixWorld();
@@ -339,14 +355,17 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       sea.position.set(eye.x, 0, eye.z); AIR.time.value = s.t;
       sea.visible = RUNWAYS[current].airport === "HND";
       group.userData.update?.(s.t, w);
-      if (inside) cockpit.update(camera.position, attitude, { night, dull: AIR.overcast.value });
       LAMP.px.value = ratio; LAMP.gain.value = night ? 1.75 : 1;
       const angle = Math.atan2(eh - 0.9, inside ? PAPI_X - ex : Math.max(PAPI_X + eye.z, 1)) / DEG;
       const col = papiPoints.geometry.attributes.color;
       [3.5, 3.17, 2.83, 2.5].forEach((limit, i) => { const c = angle > limit ? white : red; col.setXYZ(i, c.r, c.g, c.b); });
       col.needsUpdate = true;
-      renderer.render(scene, camera);
+      // Skip the part of the outside that the panel hides while looking ahead
+      const plain = inside && deck && Math.abs(yaw) < 0.03 && Math.abs(tilt) < 0.03, open = Math.ceil(height * (1 - PANEL)) + 4;
+      renderer.clear(); if (plain) { renderer.setScissorTest(true); renderer.setScissor(0, height - open, width, open); }
+      renderer.render(scene, camera); renderer.setScissorTest(false);
+      if (inside) { cockpit.update(s, attitude, SUN, { night, dull: AIR.overcast.value, yaw, tilt, shake: reducedMotion ? 0 : shake }); renderer.clearDepth(); renderer.render(cockpit.scene, cockpit.camera); }
     },
-    dispose() { release(scene); renderer.dispose(); },
+    dispose() { release(scene); release(cockpit.scene); renderer.dispose(); },
   };
 }

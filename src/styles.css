@@ -97,3 +97,7 @@ select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--edge); b
 @media (max-width: 640px) { .hub { grid-template: auto minmax(0, 1fr) minmax(0, auto) / minmax(0, 1fr); padding-inline: 10px; } .hub header { flex-wrap: wrap; gap: 8px 10px; margin-inline: -10px; padding-inline: 14px; } .hub h1 { font-size: 24px; } .hub header button, .hub select { padding: 7px 10px; } .hub h1 { margin-right: auto; } .hub .rank { order: 1; width: 100%; } .card { grid-column: 1; max-height: 52dvh; } }
 
 details.fine ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* The flight deck is part of the 3D picture; only touch screens keep the flat panel. */
+.deck :is(.panel, .glareshield) { display: none; } .deck { grid-template-rows: minmax(0, 1fr); } .deck.phase-replay { grid-template-rows: minmax(0, 1fr) 0 0 auto; }
+.deck:is(.phase-flying, .phase-paused, .view-cockpit) .messages { bottom: calc(42% + 34px); }

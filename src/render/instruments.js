@@ -7,6 +7,7 @@ import { DEG, FPM, FT, KT, clamp } from "../sim/units.js";
 const C = { green: "#3ddc6d", cyan: "#4fd8f0", amber: "#ffab2e", red: "#ff4434", magenta: "#f07af0", white: "#eef2f4", grey: "#7b858d", yellow: "#ffe14a", sky: "#2f8fd6", earth: "#7d5130", tape: "#40484f" };
 const FONT = "'B612 Mono', monospace";
 
+export { C, text, line, clip, pfd, engine };
 function text(g, str, x, y, size, color = C.white, align = "left") {
   g.font = `${size}px ${FONT}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = "middle"; g.fillText(str, x, y);
 }
