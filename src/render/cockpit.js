@@ -24,6 +24,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const deck = new THREE.Group(); scene.add(deck);
   const mat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.05, ...extra });
   const blue = mat("#5a6873"), slate = mat("#34434f"), top = mat("#20272e", { roughness: 0.95 }), black = mat("#0c0e10", { roughness: 0.55 }), rubber = mat("#15171a", { roughness: 0.95 }), knobs = mat("#c9ced1", { roughness: 0.35, metalness: 0.3 }), grey = mat("#8b98a3");
+  const bezel = new THREE.MeshLambertMaterial({ color: "#0a0b0d" }); // matt: a screen frame must not catch the sun
   const put = (geometry, material, x, y, z, parent = deck, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
   const box = (w, h, d, m, x, y, z, parent, rx, ry, rz) => put(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.22), m, x, y, z, parent, rx, ry, rz);
   const plate = (w, h, texture, x, y, z, parent, rx, ry) => put(new THREE.PlaneGeometry(w, h), mat("#ffffff", { map: texture }), x, y, z, parent, rx, ry);
@@ -36,11 +37,11 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   };
   const looks = { flight: surfaceOf(flight, 1), warning: surfaceOf(warning, 5), chart: surfaceOf(chart, 7), speeds: surfaceOf(speeds, 13), windows: surfaceOf(autopilotWindows, 11, [640, 70]) };
   const glass = new THREE.MeshPhysicalMaterial({ color: "#000000", transparent: true, opacity: 0.05, roughness: 0.08, metalness: 0 });
-  const display = (look, x, y, z, parent = deck, rx = 0, ry = 0) => { const d = new THREE.Group(); d.position.set(x, y, z); d.rotation.set(rx, ry, 0); parent.add(d); box(WIDE + 0.022, TALL + 0.022, 0.02, black, 0, 0, -0.0105, d); put(new THREE.PlaneGeometry(WIDE, TALL), looks[look], 0, 0, 0.0012, d); put(new THREE.PlaneGeometry(WIDE, TALL), glass, 0, 0, 0.0022, d); return d; };
+  const display = (look, x, y, z, parent = deck, rx = 0, ry = 0) => { const d = new THREE.Group(); d.position.set(x, y, z); d.rotation.set(rx, ry, 0); parent.add(d); box(WIDE + 0.022, TALL + 0.022, 0.02, bezel, 0, 0, -0.0105, d); put(new THREE.PlaneGeometry(WIDE, TALL), looks[look], 0, 0, 0.0012, d); put(new THREE.PlaneGeometry(WIDE, TALL), glass, 0, 0, 0.0022, d); return d; };
 
   box(2.7, 0.5, 0.02, rubber, 0.46, -0.27, -0.07); box(4, 0.02, 3.4, rubber, 0.46, -0.98, 1.2); box(4, 0.8, 0.02, rubber, 0.46, -0.62, -0.42);
   // Main panel. The origin of `deck` is the top centre of the captain's screen.
-  const row = -TALL / 2 - 0.014; box(2.05, 0.31, 0.03, blue, CENTRE, row - 0.012, -0.03);
+  const row = -TALL / 2 - 0.014; box(2.6, 0.31, 0.03, blue, CENTRE, row - 0.012, -0.03);
   display("flight", 0, row, 0); display("warning", CENTRE, row, 0); display("flight", CENTRE * 2, row, 0);
   display("chart", -0.424, row, 0.034, deck, 0, 0.17); display("chart", CENTRE * 2 + 0.424, row, 0.034, deck, 0, -0.17);
   const strip = picture(56, 260, (g) => { g.fillStyle = "#5a6873"; g.fillRect(0, 0, 56, 260); g.fillStyle = LEGEND; g.font = "7px sans-serif"; g.textAlign = "center"; g.fillText("AIR DATA", 28, 116); g.fillText("ATT HDG", 28, 176); g.fillStyle = "#3c4e5e"; for (let i = 0; i < 9; i++) g.fillRect(12, 18 + i * 9, 32, 4); });
@@ -49,7 +50,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   box(0.42, 0.03, 0.09, slate, 0, -0.298, 0.03); box(0.36, 0.006, 0.1, rubber, 0, -0.281, 0.035); // table under the screen
 
   // Glareshield: dark top, blue lip, the control unit standing up in the middle
-  box(2.56, 0.03, 0.4, top, CENTRE, -0.052, -0.17, deck, -0.4); box(2.56, 0.026, 0.02, blue, CENTRE, 0.02, 0.022);
+  box(2.56, 0.03, 0.4, top, CENTRE, -0.052, -0.17, deck, -0.4); box(2.56, 0.026, 0.02, blue, CENTRE, 0.02, 0.022); box(2.57, 0.008, 0.03, bezel, CENTRE, 0.0335, 0.0195); // matt cover on the edge
   const lip = picture(512, 32, (g, w, h) => { g.fillStyle = "#5a6873"; g.fillRect(0, 0, w, h); for (const x of [20, 60, 118, 150, 182, 270, 330, 362, 430]) { g.fillStyle = "#15191d"; g.fillRect(x, 8, 20, 15); g.fillStyle = LEGEND; g.fillRect(x + 5, 14, 10, 2); } g.fillStyle = "#c8382e"; g.fillRect(462, 7, 20, 8); g.fillStyle = "#ffb02e"; g.fillRect(462, 16, 20, 8); });
   plate(0.36, 0.0225, lip, -0.09, 0.02, 0.0325); plate(0.36, 0.0225, lip, CENTRE * 2 + 0.09, 0.02, 0.0325);
   box(0.62, 0.07, 0.13, slate, CENTRE, 0.033, -0.028, deck, -0.3); box(0.6, 0.066, 0.014, blue, CENTRE, 0.05, 0.034);
