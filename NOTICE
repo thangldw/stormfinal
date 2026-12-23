@@ -9,7 +9,7 @@ Third-party packages and fonts keep their own licenses.
 
 Scenery (public/scenery), made by scripts/scenery from open data and modified (cropped, rotated, colour-matched,
 simplified). The Apache License does not cover these files; the terms of the sources do:
-- Contains modified Copernicus Sentinel data 2024 (Noi Bai) and 2025 (Tokyo Bay).
+- Contains modified Copernicus Sentinel data 2024 (Noi Bai), 2025 (Tokyo Bay) and 2026 (Da Nang).
 - Aerial photos of Haneda: Geospatial Information Authority of Japan (国土地理院), GSI Tiles, seamless photo,
   https://maps.gsi.go.jp/development/ichiran.html, edited.
 - Buildings (buildings.bin, shapes.json): Overture Maps Foundation, release 2026-12-16.0, https://overturemaps.org,

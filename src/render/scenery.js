@@ -5,6 +5,7 @@ import * as THREE from "three";
 const LEVELS = {
   HND: [[-36000, -36000, 72000], [-12500, -10240, 20480], [-2200, -2100, 6144]],
   HAN: [[-36000, -36000, 72000], [-12500, -10240, 20480], [-1100, -2300, 6144]],
+  DAD: [[-36000, -36000, 72000], [-10000, -10240, 20480], [-1100, -2900, 6144]],
 };
 const HEIGHTS = 512, small = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
@@ -38,7 +39,7 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
   const [near, extras, map0, map1, map2, wet0, wet1, wet2, heights, far, boxes, shapes, woods] = await Promise.all([
     fine ? texture(`${base}near.webp`, true, 8192).catch(() => null) : null, NEAR[code] ? fetch(`${base}near.json`).then((r) => r.json()).catch(() => null) : null,
     ...[0, 1, 2].map((i) => texture(`${base}map${i}.webp`, true, limit)), ...[0, 1, 2].map((i) => texture(`${base}wet${i}.webp`, false, limit)),
-    numbers(`${base}ground.bin`), numbers(`${base}far.bin`), numbers(`${base}buildings.bin`), fetch(`${base}shapes.json`).then((r) => r.json()), code === "HAN" ? numbers(`${base}trees.bin`) : new Int16Array(),
+    numbers(`${base}ground.bin`), numbers(`${base}far.bin`), numbers(`${base}buildings.bin`), fetch(`${base}shapes.json`).then((r) => r.json()), code !== "HND" ? numbers(`${base}trees.bin`) : new Int16Array(),
   ]);
   const photos = { map0, map1, map2, wet0, wet1, wet2 }, levels = LEVELS[code];
   const uniforms = { ...air, ...Object.fromEntries(Object.entries(photos).map(([k, value]) => [k, { value }])), ...Object.fromEntries(levels.map((l, i) => [`l${i}`, { value: new THREE.Vector3(...l) }])) };
@@ -73,9 +74,9 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
           if (around > 0.0) { float clump = fbm(w.xz * vec2(1.1, 0.9)), blades = 0.5, grain = 0.5; if (close > 0.0) { blades = noise(w.xz * vec2(9.0, 5.0)) * 0.6 + noise(w.xz * 23.0) * 0.4; grain = noise(w.xz * 14.0) * 0.5 + noise(w.xz * 3.1) * 0.5; }
           c *= 1.0 + mix((grain - 0.5) * 0.24 * close, (clump - 0.5) * 0.55 * around + (blades - 0.5) * 0.6 * close, leafy);
           vec2 slab = abs(fract(w.xz / 7.5) - 0.5) * 7.5;  c *= 1.0 - 0.16 * pale * around * (1.0 - leafy) * clamp(smoothstep(3.75 - thin.x, 3.75, slab.x) + smoothstep(3.75 - thin.y, 3.75, slab.y), 0.0, 1.0); }
-          float day = max(dot(n, sun), 0.0) / max(sun.y, 0.24); c *= mix(mix(0.45 + 0.55 * day, 1.0, 0.25), 0.55, overcast) * 0.86; c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), ${code === "HND" ? "0.04" : "0.30"} + 0.2 * overcast); c *= mix(vec3(1.0), vec3(1.02,0.80,0.72), golden * (1.0 - overcast));
+          float day = max(dot(n, sun), 0.0) / max(sun.y, 0.24); c *= mix(mix(0.45 + 0.55 * day, 1.0, 0.25), 0.55, overcast) * 0.86; c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), ${{ HND: "0.04", HAN: "0.30", DAD: "0.16" }[code]} + 0.2 * overcast); c *= mix(vec3(1.0), vec3(1.02,0.80,0.72), golden * (1.0 - overcast));
           c *= mix(vec3(1.0), vec3(0.016, 0.019, 0.030), night); float town = smoothstep(0.05, 0.0, max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b))) * smoothstep(0.03, 0.12, g.g); if (night > 0.0) c += vec3(1.0,0.62,0.30) * town * fbm(w.xz * 0.006) * 0.035 * night * (1.0 - around);
-          float wet = smoothstep(0.50, 0.60, g.a) * step(w.y, 400.0); if (wet > 0.0) c = mix(c, waterColor(w, v, dist, ${code === "HND" ? "vec3(0.030,0.105,0.140)" : "mix(vec3(0.05,0.09,0.08), g.rgb, 0.6)"}), wet);
+          float wet = smoothstep(0.50, 0.60, g.a) * step(w.y, 400.0); if (wet > 0.0) c = mix(c, waterColor(w, v, dist, ${code !== "HAN" ? "vec3(0.030,0.105,0.140)" : "mix(vec3(0.05,0.09,0.08), g.rgb, 0.6)"}), wet);
           c = hazed(c, dist); ${TAIL} }`,
     });
     soil.userData.textures = Object.values(photos); add(new THREE.Mesh(land, soil), -9);

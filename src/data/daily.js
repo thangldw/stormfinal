@@ -18,7 +18,7 @@ const SKIES = {
 /** The flight of the day. `cross` and `gust` are in knots for display. */
 export function dailyFlight(day) {
   const r = dice(day), pick = (list) => list[Math.floor(r() * list.length)];
-  const mode = r() < 0.7 ? "landing" : "takeoff", landing = mode === "landing", runway = pick(["HND34L", "HAN11R"]);
+  const mode = r() < 0.7 ? "landing" : "takeoff", landing = mode === "landing", runway = pick(["HND34L", "HAN11R", "DAD35R"]);
   const sky = pick(landing ? Object.keys(SKIES) : ["clear", "haze", "rain", "night", "nightRain", "dawn", "dusk"]);
   const cross = Math.round(r() * 13) * (r() < 0.5 ? -1 : 1), head = Math.round(2 + r() * 8), gust = r() < 0.45 ? Math.round(2 + r() * 5) : 0;
   const mass = landing ? Math.round(196 + r() * 38) * 1000 : Math.round(256 + r() * 28) * 1000;

@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { dailyFlight, dayId } from "../data/daily.js";
 import { ladderFlight, pointsNeeded, startRung } from "../data/ladder.js";
 import { MISSIONS, helpFor } from "../data/missions.js";
-import { RANK_STARS, isOpen, rankOf, streakOn, totalStars } from "../rules/career.js";
+import { DESTINATION, RANK_STARS, isOpen, rankOf, streakOn, totalStars } from "../rules/career.js";
 import { ASSIST_FACTOR } from "../rules/judge.js";
 import { LANGS } from "./lang/index.js";
 import { CHOICES } from "../render/quality.js";
 import { Choice, Controls, Stars, number } from "./bits.jsx";
 
 // Credits these data sets ask for. Full list and links in NOTICE.
-const SOURCES = ["Contains modified Copernicus Sentinel data 2024, 2025", "Aerial photos of Haneda: 国土地理院 (GSI Japan), 全国最新写真（シームレス）, edited", "© OpenStreetMap contributors, ODbL", "Buildings: Overture Maps Foundation, with OpenStreetMap, Microsoft and Google data, ODbL", "Heights: Terrain Tiles (SRTM, GMTED2010 courtesy of USGS; ETOPO1 courtesy of NOAA)", "Runways: OurAirports"];
+const SOURCES = ["Contains modified Copernicus Sentinel data 2024, 2025, 2026", "Aerial photos of Haneda: 国土地理院 (GSI Japan), 全国最新写真（シームレス）, edited", "© OpenStreetMap contributors, ODbL", "Buildings: Overture Maps Foundation, with OpenStreetMap, Microsoft and Google data, ODbL", "Heights: Terrain Tiles (SRTM, GMTED2010 courtesy of USGS; ETOPO1 courtesy of NOAA)", "Runways: OurAirports"];
 const entries = (o) => Object.entries(o), HELP = ["student", "officer", "captain"], ALL_STARS = MISSIONS.length * 3;
 
 /** One line about the wind and sky of a rung of the storm ladder. */
@@ -46,9 +46,9 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
       </header>
       <nav className="missions" ref={list} aria-label={ui.missions}>
         {dare && row("challenge", ui.challenge)}{row("daily", ui.dailyTitle, today ?? { stars: 0 })}{row("ladder", ui.ladder)}{row(null, ui.free)}
-        {[0, 1, 2, 3, 4, 5].map((g) => { const group = MISSIONS.slice(g * 3, g * 3 + 3), locked = group.some((m) => !isOpen(best, m)); return (
+        {[0, 1, DESTINATION, 2, 3, 4, 5].map((g) => { const group = MISSIONS.slice(g * 3, g * 3 + 3), locked = group.some((m) => !isOpen(best, m)); return (
           <div key={g} role="group" aria-labelledby={`group-${g}`}>
-            <h2 id={`group-${g}`}>{L.ranks[g]}{locked && <small>{ui.locked(RANK_STARS[g])}</small>}</h2>
+            <h2 id={`group-${g}`}>{g === DESTINATION ? ui.destination : L.ranks[g]}{locked && <small>{ui.locked(g === DESTINATION ? 4 : RANK_STARS[g])}</small>}</h2>
             {group.map((m) => (isOpen(best, m) ? row(m.id, L.missions[m.id][0], best[m.id] ?? { stars: 0 }) : <button key={m.id} disabled><span>{L.missions[m.id][0]}</span></button>))}
           </div>); })}
       </nav>

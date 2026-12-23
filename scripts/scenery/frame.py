@@ -7,11 +7,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.normpath(os.path.join(HERE, "../../work/geo/raw"))
 OUT = os.path.normpath(os.path.join(HERE, "../../public/scenery"))
 AGENT = {"User-Agent": "scenery-build/1.0"}
-AIRPORTS = {"HND": ("RJTT", "34L", "16R"), "HAN": ("VVNB", "11R", "29L")}
+AIRPORTS = {"HND": ("RJTT", "34L", "16R"), "HAN": ("VVNB", "11R", "29L"), "DAD": ("VVDN", "35R", "17L")}
 # Square map levels: [x0, y0, side in metres, pixels]. Each finer level replaces the middle of the one before.
 LEVELS = {
     "HND": [(-36000, -36000, 72000, 4096), (-12500, -10240, 20480, 4096), (-2200, -2100, 6144, 4096)],
     "HAN": [(-36000, -36000, 72000, 4096), (-12500, -10240, 20480, 4096), (-1100, -2300, 6144, 4096)],
+    "DAD": [(-36000, -36000, 72000, 4096), (-10000, -10240, 20480, 4096), (-1100, -2900, 6144, 4096)],
 }
 
 
@@ -23,12 +24,13 @@ def fetch(url, name):
     return path
 
 
-SHIFT = {"HND": 0, "HAN": 100}  # the published 11R point lies 100 m before the mapped start of the runway
+# From the published threshold to the mapped start of the runway, metres forward and right
+SHIFT = {"HND": (0, 0), "HAN": (100, 0), "DAD": (-156, 37)}
 
 
 class Frame:
     def __init__(self, code):
-        self.shift = SHIFT[code]
+        self.shift, self.aside = SHIFT[code]
         icao, end, _ = AIRPORTS[code]
         with open(fetch("https://davidmegginson.github.io/ourairports-data/runways.csv", "runways.csv"), encoding="utf8") as f:
             for r in csv.DictReader(f):
@@ -43,10 +45,10 @@ class Frame:
         self.fwd = Transformer.from_crs(4326, self.crs, always_xy=True); self.inv = Transformer.from_crs(self.crs, 4326, always_xy=True)
 
     def to_xy(self, lon, lat):
-        e, n = self.fwd.transform(lon, lat); return n * self.c + e * self.s - self.shift, e * self.c - n * self.s
+        e, n = self.fwd.transform(lon, lat); return n * self.c + e * self.s - self.shift, e * self.c - n * self.s - self.aside
 
     def to_lonlat(self, x, y):
-        x = x + self.shift
+        x = x + self.shift; y = y + self.aside
         return self.inv.transform(x * self.s + y * self.c, x * self.c - y * self.s)
 
     def grid(self, x0, y0, side, n):

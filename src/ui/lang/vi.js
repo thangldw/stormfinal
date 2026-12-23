@@ -1,6 +1,6 @@
 export default {
   code: "vi", name: "Tiếng Việt", perMinute: "ft/phút", seconds: "giây",
-  runways: { HND34L: "Haneda 34L", HAN11R: "Nội Bài 11R" },
+  runways: { HND34L: "Haneda 34L", HAN11R: "Nội Bài 11R", DAD35R: "Đà Nẵng 35R" },
   ranks: ["Học viên", "Cơ phó", "Cơ phó chính", "Cơ trưởng", "Huấn luyện viên", "Phi công thử nghiệm", "Huyền thoại bão"],
   modes: { landing: "Hạ cánh", takeoff: "Cất cánh" },
   winds: { calm: "Lặng gió", cross: "Gió ngang 12 kt", gust: "Gió giật 15–25 kt", storm: "Bão 25 kt, giật mạnh" },
@@ -29,6 +29,9 @@ export default {
     typhoon: ["Rìa bão", "Hạ cánh Haneda 34L, gió ngang 24 kt giật mạnh, mưa lớn. Tự chỉnh ga, không ai nhắc."],
     "one-engine-storm": ["Một động cơ trong bão", "Hạ cánh Haneda 34L ở 232 tấn, động cơ phải đã tắt, gió giật và mưa. Tự chỉnh ga."],
     stormfinal: ["Stormfinal", "Đêm bão, mây 330 ft, ILS hỏng, nặng tối đa, có windshear. Mọi thứ bạn đã học, trong một lần hạ cánh."],
+    danang: ["Bình minh Đà Nẵng", "Hạ cánh Đà Nẵng 35R lúc mặt trời lên từ biển. Trước mặt là vịnh, đèo Hải Vân và Sơn Trà."],
+    "danang-bay": ["Ra vịnh Đà Nẵng", "Cất cánh Đà Nẵng 35R lúc hoàng hôn, gió ngang nhẹ từ biển. Qua thành phố là mặt nước."],
+    "danang-night": ["Đêm sông Hàn", "Hạ cánh Đà Nẵng 35R ban đêm, gió biển ngang 15 kt có giật. Cầu Rồng sáng bên phải, mắt vẫn phải ở đường băng."],
   },
   actions: {
     gearDown: "Thả càng", flaps3: "Flaps 3", flapsFull: "Flaps FULL", armSpoiler: "Đặt spoiler",
@@ -78,7 +81,7 @@ export default {
     ladder: "Leo bão", ladderBrief: "Hạ cánh Haneda liên tục từ 1.000 ft. Mỗi nấc gió mạnh hơn, mây thấp hơn. Trượt thì về mốc gần nhất, cứ 5 nấc có một mốc.", ladderRung: (n) => `Nấc ${n}`, ladderNeed: (n, need) => `Nấc ${n}: cần ít nhất ${need} điểm gốc.`, ladderBest: (n) => `Cao nhất: nấc ${n}`, ladderNext: (n) => `Lên nấc ${n}`, ladderShort: (need) => `Chưa đủ ${need} điểm gốc để lên nấc tiếp theo.`, ladderBack: (n) => `Bay lại từ nấc ${n}`,
     conditions: ({ cross, gust, sky, oneEngine }) => `${sky}, gió ngang ${cross} kt${gust ? `, giật thêm ${gust} kt` : ""}${oneEngine ? ", một động cơ đã tắt" : ""}.`,
     challenge: "Lời thách đấu", challengeBrief: (score, fpm) => `Có người vừa đạt ${score} điểm${fpm ? `, chạm đất ${fpm} ft/phút` : ""}. Bạn bay đúng gió và thời tiết đó, và thấy máy bay của họ bay phía trước.`, challengeSend: "Thách đấu bạn bè", challengeCopied: "Đã chép link. Dán vào tin nhắn để gửi.", challengeText: (score) => `Tôi hạ Stormfinal được ${score} điểm. Bay thử đúng chuyến này xem?`, challengeWon: (n) => `Thắng! Hơn ${n} điểm.`, challengeLost: (n) => `Thua ${n} điểm. Thử lại nhé?`, challengeTie: "Hòa! Đúng bằng điểm.", challengeBad: "Link thách đấu này bị hỏng hoặc thuộc bản khác.",
-    ghost: "Bay cùng bóng ma", ghostNote: "Lượt tốt nhất của bạn bay trước 8 giây.", voices: "Giọng cơ phó và đài chỉ huy", graphics: "Đồ họa", graphicsLevels: { auto: "Tự động", high: "Cao", medium: "Vừa", low: "Nhẹ" }, graphicsNote: "Tự động giữ hình mượt trên máy của bạn. Mức đồ họa không đổi cách máy bay bay.", helpCapped: "Chuyến này khó nên bớt trợ giúp.",
+    ghost: "Bay cùng bóng ma", ghostNote: "Lượt tốt nhất của bạn bay trước 8 giây.", voices: "Giọng cơ phó và đài chỉ huy", destination: "Điểm đến: Đà Nẵng", graphics: "Đồ họa", graphicsLevels: { auto: "Tự động", high: "Cao", medium: "Vừa", low: "Nhẹ" }, graphicsNote: "Tự động giữ hình mượt trên máy của bạn. Mức đồ họa không đổi cách máy bay bay.", helpCapped: "Chuyến này khó nên bớt trợ giúp.",
     moment: "Ảnh và clip", momentTitle: "Khoảnh khắc của bạn", saveImage: "Tải ảnh", makeClip: "Quay clip 9 giây", saveClip: "Tải clip", recording: "Đang quay, giữ nguyên trang này", share: "Chia sẻ", noClip: "Trình duyệt này không quay clip được. Ảnh vẫn tải được.",
     tower: "Đài", copilot: "Cơ phó",
     deck: { gear: "Cần càng", speedUp: "Tăng tốc độ đặt 1 kt", speedDown: "Giảm tốc độ đặt 1 kt", athr: "A/THR bật hoặc tắt" },

@@ -1,6 +1,6 @@
 export default {
   code: "en", name: "English", perMinute: "ft/min", seconds: "s",
-  runways: { HND34L: "Haneda 34L", HAN11R: "Noi Bai 11R" },
+  runways: { HND34L: "Haneda 34L", HAN11R: "Noi Bai 11R", DAD35R: "Da Nang 35R" },
   ranks: ["Cadet", "First Officer", "Senior First Officer", "Captain", "Instructor", "Test pilot", "Storm legend"],
   modes: { landing: "Landing", takeoff: "Takeoff" },
   winds: { calm: "Calm", cross: "12 kt crosswind", gust: "Gusting 15–25 kt", storm: "Storm 25 kt, strong gusts" },
@@ -29,6 +29,9 @@ export default {
     typhoon: ["Edge of the typhoon", "Land on Haneda 34L in a 24 kt crosswind, heavy gusts and rain. You set the thrust, and nobody prompts you."],
     "one-engine-storm": ["One engine in the storm", "Land on Haneda 34L at 232 tonnes with the right engine out, in gusts and rain. You set the thrust."],
     stormfinal: ["Stormfinal", "A stormy night, cloud at 330 ft, no ILS, maximum weight, and windshear about. Everything you have learned, in one landing."],
+    danang: ["Da Nang at dawn", "Land at Da Nang 35R as the sun rises from the sea. The bay, the Hai Van pass and Son Tra lie ahead."],
+    "danang-bay": ["Out over the bay", "Take off from Da Nang 35R at dusk with a light crosswind off the sea. Past the city there is only water."],
+    "danang-night": ["Night on the Han river", "Land at Da Nang 35R in the dark with a gusty 15 kt sea wind across the runway. The Dragon Bridge glows on the right; keep your eyes on the runway."],
   },
   actions: {
     gearDown: "Gear down", flaps3: "Flaps 3", flapsFull: "Flaps FULL", armSpoiler: "Arm the spoilers",
@@ -78,7 +81,7 @@ export default {
     ladder: "Storm ladder", ladderBrief: "Land at Haneda again and again from 1,000 ft. Every rung has more wind and lower cloud. If you miss, you go back to the last checkpoint, one every 5 rungs.", ladderRung: (n) => `Rung ${n}`, ladderNeed: (n, need) => `Rung ${n}: at least ${need} base points.`, ladderBest: (n) => `Highest: rung ${n}`, ladderNext: (n) => `Up to rung ${n}`, ladderShort: (need) => `The next rung needs ${need} base points.`, ladderBack: (n) => `Again from rung ${n}`,
     conditions: ({ cross, gust, sky, oneEngine }) => `${sky}, ${cross} kt crosswind${gust ? `, gusts of ${gust} kt more` : ""}${oneEngine ? ", one engine out" : ""}.`,
     challenge: "A challenge", challengeBrief: (score, fpm) => `Somebody scored ${score}${fpm ? ` and touched down at ${fpm} ft/min` : ""}. You get the same wind and weather, and see their aircraft ahead of you.`, challengeSend: "Challenge a friend", challengeCopied: "Link copied. Paste it into a message.", challengeText: (score) => `I scored ${score} in Stormfinal. Can you beat me on this very flight?`, challengeWon: (n) => `You win by ${n} points!`, challengeLost: (n) => `Beaten by ${n} points. Try again?`, challengeTie: "A tie, to the point!", challengeBad: "This challenge link is damaged or from another version.",
-    ghost: "Fly with your ghost", ghostNote: "Your best flight runs 8 seconds ahead.", voices: "Copilot and tower voices", graphics: "Graphics", graphicsLevels: { auto: "Automatic", high: "High", medium: "Medium", low: "Light" }, graphicsNote: "Automatic keeps the picture smooth on your computer. The aircraft flies the same at every level.", helpCapped: "This flight is hard, so there is less help.",
+    ghost: "Fly with your ghost", ghostNote: "Your best flight runs 8 seconds ahead.", voices: "Copilot and tower voices", destination: "Destination: Da Nang", graphics: "Graphics", graphicsLevels: { auto: "Automatic", high: "High", medium: "Medium", low: "Light" }, graphicsNote: "Automatic keeps the picture smooth on your computer. The aircraft flies the same at every level.", helpCapped: "This flight is hard, so there is less help.",
     moment: "Photo and clip", momentTitle: "Your moment", saveImage: "Save photo", makeClip: "Record a 9-second clip", saveClip: "Save clip", recording: "Recording, keep this page open", share: "Share", noClip: "This browser cannot record a clip. The photo still works.",
     tower: "Tower", copilot: "Copilot",
     deck: { gear: "Gear lever", speedUp: "Selected speed up 1 kt", speedDown: "Selected speed down 1 kt", athr: "A/THR on or off" },

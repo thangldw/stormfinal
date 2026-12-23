@@ -6,6 +6,7 @@ import { visibilityAt } from "../sim/weather.js";
 import { buildAircraft } from "./aircraft.js";
 import { buildGhost, buildSmoke } from "./effects.js";
 import { buildCockpit } from "./cockpit.js";
+import { buildDanang } from "./danang.js";
 import { buildHaneda } from "./haneda.js";
 import { buildNoibai } from "./noibai.js";
 import { buildJets } from "./parked.js";
@@ -239,7 +240,7 @@ function mainRunway(rw, group) {
 
 function airfield(rw, group) {
   const kit = { group, rw, layer, quads, groundMaterial, runwayMaterial, mainRunway, runwayMarkings, numberTexture, lights, at, buildJets, PAPI_X, seeded };
-  return rw.airport === "HND" ? buildHaneda(kit) : buildNoibai(kit);
+  return { HND: buildHaneda, HAN: buildNoibai, DAD: buildDanang }[rw.airport](kit);
 }
 
 /** Rain as short lines in a box around the pilot, stretched along the relative airflow. */
@@ -259,7 +260,7 @@ function rainStreaks() {
   return lines;
 }
 
-const TOWER = { HND34L: [1000, 820, 112], HAN11R: [1660, 660, 94] }; // eye of the outside observer
+const TOWER = { HND34L: [1000, 820, 112], HAN11R: [1660, 660, 94], DAD35R: [1867, 289, 52] }; // eye of the outside observer
 
 export function createWorld(canvas, { reducedMotion = false, graphics = "auto", tuned } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" });
@@ -414,7 +415,7 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
       rain.visible = w.rain > 0.05; if (rain.visible) rain.userData.update(eye, s, w.rain);
       smoke.update(s, touches, renderer.domElement.height);
       sea.position.set(eye.x, 0, eye.z); AIR.time.value = s.t;
-      sea.visible = RUNWAYS[current].airport === "HND";
+      sea.visible = RUNWAYS[current].airport !== "HAN"; // by the sea
       group.userData.update?.(s.t, w, camera);
       LAMP.px.value = ratio; LAMP.gain.value = light.lamp;
       const angle = Math.atan2(eh - 0.9, inside ? PAPI_X - ex : Math.max(PAPI_X + eye.z, 1)) / DEG;

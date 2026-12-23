@@ -121,7 +121,7 @@ const phone = async () => {
 // A new player: locked missions, language choice kept, daily flight, logbook, export and import, gamepad.
 const career = async () => {
   const p = await open({ width: 1280, height: 860 }, { saved: null, locale: "en-GB", init: () => { window.pad = null; navigator.getGamepads = () => [window.pad]; window.press = (i, on = true) => { window.pad ??= { connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }; } });
-  assert.equal(await p.locator(".missions button:disabled").count(), 15); await p.getByRole("button", { name: /Today/ }).click(); await p.waitForTimeout(500); await p.screenshot({ path: "work/menu-en.png" });
+  assert.equal(await p.locator(".missions button:disabled").count(), 18); await p.getByRole("button", { name: /Today/ }).click(); await p.waitForTimeout(500); await p.screenshot({ path: "work/menu-en.png" });
   await p.getByLabel("Language").selectOption("ja"); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world); assert.match(await p.locator(".hub").innerText(), /今日のチャレンジ/); assert.equal(await p.evaluate(() => document.documentElement.lang), "ja"); await p.screenshot({ path: "work/menu-ja.png" });
   await p.evaluate(() => window.press(9)); await p.waitForSelector(".phase-flying"); await p.waitForTimeout(200); await p.evaluate(() => { window.press(9, false); window.press(3); window.pad.axes[0] = 1; }); await p.waitForTimeout(400);
   const v = await p.evaluate(() => [window.stormfinal.s.gearDown, window.stormfinal.s.stick.roll]); assert.ok(v[0] && v[1] > 0.3, "gamepad flies"); await p.evaluate(() => { window.pad = null; window.stormfinal.s.h = -2; window.stormfinal.s.x = -900; });
@@ -139,7 +139,7 @@ const offline = async () => {
   await own.close(); await assert.rejects(fetch(url), "the server is gone");
   await p.close(); const q = await c.newPage(); q.on("pageerror", (e) => errors.push(e.message)); q.on("console", (m) => m.text().startsWith("Scenery") && errors.push(m.text()));
   await q.goto(`${url}#test`); await q.waitForFunction(() => window.stormfinal?.world); await q.getByRole("button", { name: "Bay tự do" }).click();
-  for (const name of [/Nội Bài/, /Haneda/]) { await q.locator(".free").getByRole("button", { name }).or(q.locator(".free label").filter({ hasText: name })).first().click(); await q.evaluate(() => window.stormfinal.world.ready()); }
+  for (const name of [/Nội Bài/, /Đà Nẵng/, /Haneda/]) { await q.locator(".free").getByRole("button", { name }).or(q.locator(".free label").filter({ hasText: name })).first().click(); await q.evaluate(() => window.stormfinal.world.ready()); }
   await q.getByRole("button", { name: "Bắt đầu bay" }).click(); await q.waitForSelector(".phase-flying"); await q.waitForTimeout(500); await q.screenshot({ path: "work/offline.png" }); await c.close(); console.log("offline ok");
 };
 // The storm ladder, then a picture and a clip of the touchdown, then the same flight as a link for a friend.

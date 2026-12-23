@@ -67,9 +67,9 @@ export function warning(g, s) {
 }
 
 /** Outer screen: the airport from above with our position, and the approach data. */
-const FIELD = { HND34L: [[0, 0, 3000, 0], [-586, 1699, 2768, 1699], [2301, -1224, 3348, 1040], [-2020, 695, -1277, 3073]], HAN11R: [[0, 0, 3800, 0], [597, -251, 3799, -251]] };
+const FIELD = { HND34L: [[0, 0, 3000, 0], [-586, 1699, 2768, 1699], [2301, -1224, 3348, 1040], [-2020, 695, -1277, 3073]], HAN11R: [[0, 0, 3800, 0], [597, -251, 3799, -251]], DAD35R: [[0, 0, 3500, 0], [152, -213, 3201, -213]] };
 export function chart(g, s) {
-  black(g); const rw = airport(s), north = -rw.headingTrue * DEG, lines = FIELD[s.runway], mid = s.runway === "HND34L" ? [900, 700] : [1900, 0], k = 0.047;
+  black(g); const rw = airport(s), north = -rw.headingTrue * DEG, lines = FIELD[s.runway], mid = s.runway === "HND34L" ? [900, 700] : [airport(s).length / 2, 0], k = 0.047;
   g.fillStyle = "#e9ecee"; g.fillRect(8, 30, 318, 299); g.fillStyle = "#1d2b3a"; g.fillRect(8, 6, 524, 20); text(g, `${rw.airport}  ${rw.name.toUpperCase()}`, 16, 16, 13, C.white); text(g, `ILS RWY ${rw.number}${rw.side}`, 524, 16, 13, C.white, "right");
   clip(g, 8, 30, 318, 299, () => {
     const put = (x, y) => { const dx = (x - mid[0]) * k, dy = (y - mid[1]) * k, c = Math.cos(-north), q = Math.sin(-north); return [167 + dy * c + dx * q, 180 - dx * c + dy * q]; };

@@ -2,6 +2,9 @@ import { MISSIONS } from "../data/missions.js";
 
 /** Stars needed for each rank; all but the last also open three missions. */
 export const RANK_STARS = [0, 4, 9, 15, 23, 32, 46];
+/** The group after the ranks holds the destinations. */
+export const DESTINATION = 6;
+const needed = (group) => (group === DESTINATION ? 4 : RANK_STARS[group]);
 export const RECENT = 12;
 
 export const totalStars = (best) => MISSIONS.reduce((n, m) => n + (best[m.id]?.stars ?? 0), 0);
@@ -10,7 +13,7 @@ export const rankOf = (best) => { const n = totalStars(best); return RANK_STARS.
 /** Open by stars, by finishing every mission of the group before, or because it was already flown. */
 export function isOpen(best, mission) {
   const group = Math.floor((mission.number - 1) / 3);
-  if (best[mission.id] || totalStars(best) >= RANK_STARS[group]) return true;
+  if (best[mission.id] || totalStars(best) >= needed(group)) return true;
   return MISSIONS.filter((m) => Math.floor((m.number - 1) / 3) === group - 1).every((m) => best[m.id]);
 }
 /** The first open mission without a result, or the first one with stars left to win. */

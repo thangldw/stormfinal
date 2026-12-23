@@ -4,7 +4,7 @@ import { FT, KT } from "../sim/units.js";
 // Titles and briefs are in src/ui/lang. Order and content follow section 7 of the design; ids are stable because best scores are stored under them.
 const RAIN = { cloudBase: 1100 * FT, visibility: 5200, wet: true, rain: 1 };
 const LOW = { cloudBase: 330 * FT, visibility: 2600, wet: true, rain: 0.15 };
-const HND = "HND34L", HAN = "HAN11R";
+const HND = "HND34L", HAN = "HAN11R", DAD = "DAD35R";
 export const MISSIONS = [
   { id: "first", number: 1, mode: "landing", runway: HND, mass: 210000, wind: {}, weather: {} },
   { id: "departure", number: 2, mode: "takeoff", runway: HND, mass: 280000, wind: { head: 4 * KT }, weather: {} },
@@ -25,6 +25,10 @@ export const MISSIONS = [
   { id: "typhoon", number: 16, mode: "landing", runway: HND, mass: 224000, wind: { cross: -24 * KT, head: 12 * KT, gust: 10 * KT }, weather: { cloudBase: 700 * FT, visibility: 3600, wet: true, rain: 1 }, help: "captain" },
   { id: "one-engine-storm", number: 17, mode: "landing", runway: HND, mass: 232000, wind: { cross: 16 * KT, head: 9 * KT, gust: 8 * KT }, weather: { cloudBase: 500 * FT, visibility: 3200, wet: true, rain: 0.9, time: "dusk" }, engineOut: 1, help: "captain" },
   { id: "stormfinal", number: 18, mode: "landing", runway: HND, mass: 236000, wind: { cross: 20 * KT, head: 10 * KT, gust: 10 * KT }, weather: { cloudBase: 330 * FT, visibility: 2400, wet: true, rain: 1, night: true }, shear: true, ilsOut: true, help: "captain" },
+  // Destinations: open early, apart from the ranks
+  { id: "danang", number: 19, mode: "landing", runway: DAD, mass: 210000, wind: { cross: 4 * KT, head: 5 * KT }, weather: { time: "dawn", visibility: 26000 } },
+  { id: "danang-bay", number: 20, mode: "takeoff", runway: DAD, mass: 278000, wind: { cross: 8 * KT, head: 5 * KT, gust: 2 * KT }, weather: { time: "dusk", visibility: 26000 } },
+  { id: "danang-night", number: 21, mode: "landing", runway: DAD, mass: 218000, wind: { cross: 15 * KT, head: 6 * KT, gust: 5 * KT }, weather: { night: true, visibility: 20000 } },
 ];
 const HELP = ["student", "officer", "captain"];
 /** The help actually given: a hard mission can ask for less than the player chose. */

@@ -1,4 +1,5 @@
 import { MISSIONS } from "./data/missions.js";
+import { RUNWAYS } from "./data/runways.js";
 import { RECENT, emptyLog } from "./rules/career.js";
 
 const KEY = "stormfinal-progress";
@@ -19,7 +20,7 @@ function clean(data) {
   out.log.softest = number(l.softest, 5000);
   if (Array.isArray(l.recent)) out.log.recent = l.recent.slice(0, RECENT).flatMap((e) => {
     const r = result(e), known = e?.id === null || e?.id === "daily" || e?.id === "ladder" || MISSIONS.some((m) => m.id === e?.id);
-    return r && known && Number.isFinite(e.at) && Math.abs(e.at) < 8e15 ? [{ id: e.id, at: e.at, mode: e.mode === "takeoff" ? "takeoff" : "landing", runway: e.runway === "HAN11R" ? "HAN11R" : "HND34L", ok: e.ok === true, ...r, fpm: number(e.fpm, 5000) }] : [];
+    return r && known && Number.isFinite(e.at) && Math.abs(e.at) < 8e15 ? [{ id: e.id, at: e.at, mode: e.mode === "takeoff" ? "takeoff" : "landing", runway: Object.hasOwn(RUNWAYS, String(e.runway)) ? e.runway : "HND34L", ok: e.ok === true, ...r, fpm: number(e.fpm, 5000) }] : [];
   });
   if (data.settings && typeof data.settings === "object" && !Array.isArray(data.settings)) out.settings = { ...data.settings };
   return out;

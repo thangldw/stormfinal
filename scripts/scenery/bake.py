@@ -1,14 +1,14 @@
-"""Turns the downloaded open data into the files the game loads. Usage: bake.py maps|shapes HND|HAN"""
+"""Turns the downloaded open data into the files the game loads. Usage: bake.py maps|shapes HND|HAN|DAD"""
 import json, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter, label, map_coordinates, zoom
+from scipy.ndimage import gaussian_filter, label, map_coordinates, maximum_filter, zoom
 from frame import Frame, LEVELS, OUT, RAW
 
 Image.MAX_IMAGE_PIXELS = None
 what, code = sys.argv[1:3]
 f = Frame(code); here = os.path.join(OUT, code); os.makedirs(here, exist_ok=True)
-ELEVATION = {"HND": 5, "HAN": 11}[code]
+ELEVATION = {"HND": 5, "HAN": 11, "DAD": 9}[code]
 
 
 def mercator_sample(name, lon, lat, order=1):
@@ -106,7 +106,7 @@ else:
     # Ground heights over level 0, level with the runway around the airport because the simulated ground is flat there
     x0, y0, side, _ = LEVELS[code][0]; n = 512; k = np.arange(n) / (n - 1) * side; y, x = np.meshgrid(y0 + k, x0 + side - k)
     h = height_at((f"{code}-dem", ".png"), *f.to_lonlat(x, y)) - ELEVATION
-    away = np.maximum(np.maximum(np.maximum(-9000 - x, x - 6500), np.abs(y - (300 if code == "HAN" else 600)) - 2600), 0); near = np.clip(away / 3500, 0, 1); near = near * near * (3 - 2 * near)
+    away = np.maximum(np.maximum(np.maximum(-9000 - x, x - 6500), np.abs(y - (600 if code == "HND" else 300)) - 2600), 0); near = np.clip(away / 3500, 0, 1); near = near * near * (3 - 2 * near)
     ground = np.clip(h, 0, 4000) * near; ground.round().astype("<i2").tofile(os.path.join(here, "ground.bin"))
     # Mountains beyond the map: 720 directions x 48 distances
     a, r = np.meshgrid(np.arange(2160) / 2160 * 2 * math.pi, 33000 + np.clip((np.arange(192) - 1.5) / 4 / 47, 0, None) ** 1.4 * 125000); far = height_at((f"{code}-demfar", ".png"), *f.to_lonlat(np.cos(a) * r, np.sin(a) * r)).reshape(48, 4, 720, 3).max((1, 3))  # highest nearby, so summits survive
@@ -119,7 +119,7 @@ else:
     unknown = tall < 2.5; tall = np.where(unknown, np.where(area > 2500, 9 + guess * 9, np.where(area > 500, 9 + guess * 16, 5 + guess ** 2 * 9)), tall)
     weight = np.maximum(np.sqrt(area), tall * 1.6) / (1500 + dist); keep = (area > 35) & (np.abs(cx) < 21000) & (np.abs(cy) < 21000); weight[~keep | (tall > 330)] = 0  # Tokyo Tower and Skytree are drawn on their own
     # Nothing stands beside a runway: drop wrong outlines there
-    strips = {"HND": [((0, 0), (3000, 0)), ((-586, 1699), (2768, 1699)), ((2301, -1224), (3348, 1040)), ((-2020, 695), (-1277, 3073))], "HAN": [((0, 0), (3800, 0)), ((597, -251), (3799, -251))]}[code]
+    strips = {"HND": [((0, 0), (3000, 0)), ((-586, 1699), (2768, 1699)), ((2301, -1224), (3348, 1040)), ((-2020, 695), (-1277, 3073))], "HAN": [((0, 0), (3800, 0)), ((597, -251), (3799, -251))], "DAD": [((0, 0), (3500, 0)), ((152, -213), (3201, -213))]}[code]
     reach = np.sqrt(area) / 2
     for (ax, ay), (bx, by) in strips:
         L = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L, (by - ay) / L; along = (cx - ax) * ux + (cy - ay) * uy; across = np.abs((cy - ay) * ux - (cx - ax) * uy); bad = (along > -500) & (along < L + 500) & (across - reach < 125); print("dropped beside runway", (bad & (weight > 0)).sum()); weight[bad] = 0
@@ -150,9 +150,10 @@ else:
         things.append([{"tower": 0, "chimney": 1, "storage_tank": 2}[kind], round(float((x.max() + x.min()) / 2)), round(float((y.max() + y.min()) / 2)), round(r or 3, 1), round(hh or (60 if kind == "chimney" else min(20, 8 + r * 0.3)), 1)])
     # Trees where the satellite sees dark green
     trees = []
-    if code == "HAN":
+    if code != "HND":
         s = np.asarray(Image.open(os.path.join(RAW, f"{code}-sat1.jpg"))).astype(float); X0, Y0, S, _ = LEVELS[code][1]; px = S / s.shape[0]; green = (s[..., 1] > s[..., 0] * 1.12) & (s.sum(-1) < 215)
-        rr, cc = np.nonzero(green); tx, ty = X0 + S - (rr + rng.random(len(rr))) * px, Y0 + (cc + rng.random(len(cc))) * px; field = (tx > -350) & (tx < 4300) & (ty > -450) & (ty < 480)
+        damp = np.asarray(Image.open(os.path.join(RAW, f"{code}-wet1.png"))); green &= maximum_filter(damp, 3) < 120  # dark water looks like forest
+        rr, cc = np.nonzero(green); tx, ty = X0 + S - (rr + rng.random(len(rr))) * px, Y0 + (cc + rng.random(len(cc))) * px; field = (tx > -350) & (tx < 4300) & (ty > (-450 if code == "HAN" else -700)) & (ty < (480 if code == "HAN" else 620))
         ok = ~field & (np.abs(ty) < 4000) & (tx > -9000) & (tx < 9000) & ((np.abs(ty) > 160) | (tx > 4300)); w = ok / (300 + np.abs(ty) + np.maximum(0, np.abs(tx - 500) - 3500)); pick = rng.choice(len(tx), min(26000, int(ok.sum())), replace=False, p=w / w.sum())
         np.stack([tx[pick] * 1.5, ty[pick] * 1.5], -1).round().astype("<i2").tofile(os.path.join(here, "trees.bin")); trees = pick
     # Parked aircraft: stands are drawn as lines that end at the nose wheel
@@ -163,6 +164,9 @@ else:
         (xa, ya), (xb, yb) = (f.to_xy(p["lon"], p["lat"]) for p in g[-2:]); 
         if jets and min(math.hypot(xb - j[0], yb - j[1]) for j in jets) < 62: continue
         if rng.random() < 0.72: jets.append([round(float(xb), 1), round(float(yb), 1), round(math.atan2(yb - ya, xb - xa), 3)])
+    if code == "DAD":  # few stands are mapped: aircraft nose-in along both terminals
+        for x in range(2395, 2990, 62):
+            if min((math.hypot(x - j[0], 328 - j[1]) for j in jets), default=99) > 60 and rng.random() < 0.85: jets.append([x, 328, 1.571])
     for e in OSM:
         if e.get("tags", {}).get("aeroway") == "control_tower" or e.get("tags", {}).get("tower:type") == "airport_control": q = (e.get("geometry") or [e])[0]; print("tower", [round(float(v)) for v in f.to_xy(q["lon"], q["lat"])], e["tags"].get("height"))
     # Street lamps along main roads, for the night

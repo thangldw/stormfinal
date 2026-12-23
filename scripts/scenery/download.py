@@ -1,4 +1,4 @@
-"""Downloads the open data the scenery is made from into work/geo/raw. Usage: download.py photos|sentinel|heights|buildings|airport HND|HAN"""
+"""Downloads the open data the scenery is made from into work/geo/raw. Usage: download.py photos|sentinel|heights|buildings|airport HND|HAN|DAD"""
 import concurrent.futures as cf, io, json, math, os, sys, urllib.parse, urllib.request
 import numpy as np
 from PIL import Image
@@ -40,7 +40,7 @@ elif what == "heights":
 elif what == "sentinel":
     import rasterio
     from rasterio.vrt import WarpedVRT
-    scenes = {"HND": ["S2B_54SUE_20250322_0_L2A", "S2B_54SVE_20250322_0_L2A"], "HAN": ["S2A_48QWJ_20240427_0_L2A"]}[code]
+    scenes = {"HND": ["S2B_54SUE_20250322_0_L2A", "S2B_54SVE_20250322_0_L2A"], "HAN": ["S2A_48QWJ_20240427_0_L2A"], "DAD": ["S2B_49PBT_20260406_0_L2A", "S2B_48PZC_20260406_0_L2A", "S2B_49QBU_20260406_0_L2A", "S2B_48QZD_20260406_0_L2A"]}[code]
     from pyproj import Transformer
     from scipy.ndimage import map_coordinates
     levels = [0, 1]; grids = [f.grid(*LEVELS[code][k][:3], LEVELS[code][k][3] // (2 if k else 1)) for k in levels]

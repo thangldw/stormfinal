@@ -25,7 +25,7 @@ test("a flight updates best, log, rank and unlocks without changing the old prog
   const p = fresh(), r = recordFlight(p, flight("first", { goArounds: 1 }), good(900, 3, 90)); assert.deepEqual(p, fresh());
   assert.ok(r.record); assert.equal(r.progress.log.landings, 1); assert.equal(r.progress.log.goArounds, 1); assert.equal(r.progress.log.softest, 90);
   const w = recordFlight(r.progress, flight("first"), good(500, 1, 300)); assert.ok(!w.record); assert.equal(w.progress.best.first.score, 900); assert.equal(w.progress.log.fpmSum, 390);
-  const up = recordFlight(w.progress, flight("heavy"), good(710, 2)); assert.equal(up.rankUp, 1); assert.deepEqual(up.opened, ["crosswind", "night", "rain-departure"]);
+  const up = recordFlight(w.progress, flight("heavy"), good(710, 2)); assert.equal(up.rankUp, 1); assert.deepEqual(up.opened, ["crosswind", "night", "rain-departure", "danang", "danang-bay", "danang-night"]);
   const bad = recordFlight(p, flight("first"), { ok: false, score: 0, stars: 0, touchdown: { fpm: 1200 } }); assert.equal(bad.progress.log.failed, 1); assert.equal(bad.progress.log.softest, null); assert.deepEqual(bad.progress.best, {});
 });
 test("the daily streak grows by day, survives until tomorrow, and a missed day restarts it", () => {
