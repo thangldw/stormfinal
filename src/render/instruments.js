@@ -79,6 +79,7 @@ function pfd(g, s) {
     if (!s.onGround && s.x < AIM_X - 200) diamond(g, 279, cy - clamp(d.glide, -2.3, 2.3) * 32, 6, C.magenta);
     diamond(g, cx + clamp(d.loc, -2.3, 2.3) * 32, 252, 6, C.magenta);
   }
+  if (s.windshear) text(g, "WINDSHEAR", cx, cy + 52, 17, C.red, "center");
   // Heading
   const hdg = RUNWAYS[s.runway].headingMag + s.psi / DEG;
   clip(g, cx - 78, 268, 156, 32, () => { g.fillStyle = C.tape; g.fillRect(cx - 78, 268, 156, 32); for (let h = Math.floor(hdg - 18); h < hdg + 18; h++) { if (h % 5) continue; const x = cx + (h - hdg) * 4.6; line(g, C.white, 1.4, x, 268, x, 268 + (h % 10 ? 5 : 9)); if (h % 10 === 0) text(g, String(((h + 360) % 360) / 10).padStart(2, "0"), x, 286, 12, C.white, "center"); }
@@ -105,13 +106,14 @@ function engine(g, s) {
     if (s.reversePos > 0.02 && !bad) { g.fillStyle = "#05070a"; g.fillRect(x - 20, y - 26, 40, 18); text(g, "REV", x, y - 17, 14, s.reversePos > 0.95 ? C.green : C.amber, "center"); }
   });
   text(g, "N1", 150, 72, 13, C.white, "center"); text(g, "%", 150, 88, 11, C.cyan, "center");
+  const dead = s.engines.findIndex((e) => e.failed); if (dead >= 0) text(g, `ENG ${dead + 1} FAIL`, 150, 124, 14, C.amber, "center");
   line(g, C.grey, 1, 12, 136, 288, 136);
   text(g, "FLAPS", 20, 158, 12, C.grey); const moving = Math.abs(s.flapPos - s.flaps) > 0.02;
   A350.flapNames.forEach((n, i) => { const x = 92 + i * 44; g.fillStyle = i <= s.flapPos + 0.02 ? C.green : "#2b3238"; g.fillRect(x - 15, 166, 30, 4); text(g, n, x, 154, 13, i === s.flaps ? (moving ? C.cyan : C.green) : C.grey, "center"); });
   const row = (label, value, color, y) => { text(g, label, 20, y, 12, C.grey); text(g, value, 280, y, 14, color, "right"); };
   row("L/G", s.gear > 0.99 ? "▼ ▼ ▼  DOWN" : s.gear < 0.01 ? "UP" : "IN TRANSIT", s.gear > 0.99 ? C.green : s.gear < 0.01 ? C.white : C.amber, 194);
   row("SPOILER", s.spoiler > 0.05 ? "EXTENDED" : s.spoilerArmed ? "ARMED" : "RETRACTED", s.spoiler > 0.05 || s.spoilerArmed ? C.green : C.white, 216);
-  row("BRAKE", s.brake > 0.02 ? `${s.assist.autobrake ? "AUTO " : ""}${"▮".repeat(Math.ceil(s.brake * 5))}` : s.assist.autobrake ? "AUTO MED" : "MANUAL", s.brake > 0.02 ? C.green : C.white, 238);
+  row("BRAKE", s.brake > 0.02 ? `${s.assist.autobrake ? "AUTO " : ""}${"▮".repeat(Math.ceil(s.brake * 5))}` : s.assist.autobrake ? (s.mode === "takeoff" ? "RTO" : "AUTO MED") : "MANUAL", s.brake > 0.02 ? C.green : C.white, 238);
   row("GW", `${Math.round(s.mass / 1000)} T`, C.white, 260);
   const cross = Math.round(Math.abs(s.wind.y) / KT), head = Math.round(-s.wind.x / KT);
   row("WIND", `${head >= 0 ? "HEAD" : "TAIL"} ${Math.abs(head)}  ${s.wind.y > 0 ? "L" : "R"} ${cross}`, C.green, 282);

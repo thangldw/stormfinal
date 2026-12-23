@@ -12,10 +12,10 @@ export const A350 = {
   // Game values from here on.
   flapNames: ["0", "1", "2", "3", "FULL"],
   clMax: [1.35, 1.7, 1.98, 2.15, 2.28],
-  cl0: [0.1, 0.3, 0.58, 0.66, 0.83],
+  cl0: [0.1, 0.3, 0.63, 0.68, 0.83],
   clAlpha: 5.5, // per rad
   cd0: 0.018,
-  cdFlaps: [0, 0.008, 0.02, 0.035, 0.06],
+  cdFlaps: [0, 0.008, 0.015, 0.035, 0.06],
   cdGear: 0.02,
   cdSpoiler: 0.07,
   inducedK: 0.044,

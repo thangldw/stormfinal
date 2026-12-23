@@ -1,6 +1,9 @@
 import { A350 } from "../data/a350.js";
 import { clamp } from "./units.js";
 
+/** Yaw acceleration from uneven thrust; the left engine pushes the nose right. */
+export const yawMoment = ([left, right]) => (A350.engineArm * (left - right)) / A350.yawInertia;
+
 export const createEngine = (n1) => ({ n1, failed: false });
 
 /** Spool N1 toward the lever. Slow near idle, faster once the core is spinning. */

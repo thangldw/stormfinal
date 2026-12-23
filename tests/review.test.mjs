@@ -28,6 +28,6 @@ test("takeoff prompts flap retraction before the flap limit speed", () => {
 });
 test("every ending produces a readable result", () => {
   for (const reason of Object.keys(CRASH)) { const r = landingSummary({ ok: false, reason }); assert.ok(r.title && r.tip && !r.ok); }
-  assert.ok(takeoffSummary(createTakeoff(), [{ type: "stopped" }]).title);
+  for (const reason of Object.keys(CRASH)) assert.ok(takeoffSummary({ ok: false, reason }).tip);
   for (const [, text] of Object.values(ACTIONS)) assert.ok(text);
 });

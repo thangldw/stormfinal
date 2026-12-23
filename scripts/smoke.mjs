@@ -52,13 +52,34 @@ const landing = async () => {
   await p.getByRole("button", { name: "Bay tiếp" }).click(); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => window.stormfinal.s.stick.pitch) < 0.05, "key released on blur");
   const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 1500 ? requestAnimationFrame(f) : r(n / 1.5); }; f(); })); console.log("fps:", Math.round(fps));
 };
+const start = async (p, name) => { await p.getByRole("button", { name }).click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(400); };
+// Free takeoff at Nội Bài: full power, rotate, gear up, climb thrust, then the scored result.
 const takeoff = async () => {
   const p = await open({ width: 1440, height: 860 });
   await p.getByRole("button", { name: "Bay tự do" }).click(); await p.getByText("Cất cánh", { exact: true }).click(); await p.getByText("Nội Bài 11R").click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click();
-  await p.waitForTimeout(400); await p.screenshot({ path: "work/takeoff.png" }); await p.keyboard.down("w");
-  await p.waitForFunction(() => window.stormfinal.s.ias > window.stormfinal.s.speeds.vr, null, { timeout: 60000 }); await p.keyboard.down("ArrowUp");
-  await p.waitForFunction(() => window.stormfinal.s.theta > 0.17 || window.stormfinal.s.finished, null, { timeout: 20000 }); await p.keyboard.up("ArrowUp"); await p.waitForTimeout(3000); await p.screenshot({ path: "work/climb.png" });
-  const v = await p.evaluate(() => ({ h: window.stormfinal.s.h, crashed: window.stormfinal.s.crashed })); console.log("takeoff:", JSON.stringify(v)); assert.ok(!v.crashed && v.h > 1);
+  await p.waitForTimeout(400); await p.screenshot({ path: "work/takeoff.png" }); await p.keyboard.down("w"); await p.waitForTimeout(3000); await p.evaluate(() => { window.stormfinal.s.vx = 50; });
+  await p.waitForFunction(() => window.stormfinal.s.ias > window.stormfinal.s.speeds.vr, null, { timeout: 60000 }); await p.keyboard.up("w"); await p.keyboard.down("ArrowUp");
+  await p.waitForFunction(() => window.stormfinal.s.theta > 0.17 || window.stormfinal.s.finished, null, { timeout: 20000 }); await p.keyboard.up("ArrowUp"); await p.waitForFunction(() => window.stormfinal.s.h > 10, null, { timeout: 20000 }); await p.keyboard.press("g"); await p.screenshot({ path: "work/climb.png" }); await p.evaluate(() => { window.stormfinal.s.h = 200; });
+  await p.waitForFunction(() => window.stormfinal.s.h > 300, null, { timeout: 40000 }); await p.keyboard.down("s"); await p.waitForTimeout(500); await p.keyboard.up("s");
+  await p.waitForSelector(".result", { timeout: 40000 }); await p.screenshot({ path: "work/takeoff-result.png" }); console.log("takeoff:", (await p.locator(".result").innerText()).replace(/\n+/g, " | ")); assert.ok(await p.locator(".result.ok").count()); assert.equal(await p.locator(".bars li").count(), 5);
+};
+// Mission 9: the engine fails before V1; the prompt says to stop, and stopping is scored and saved.
+const reject = async () => {
+  const p = await open({ width: 1280, height: 760 }); await start(p, /Chuyến sớm/); await p.keyboard.down("w");
+  await p.evaluate(() => { window.stormfinal.s.vx = 45; }); // skip the slow part of the roll
+  const steer = setInterval(async () => { try { const a = await p.evaluate(() => window.stormfinal.s.y + window.stormfinal.s.vy * 2.5); await p.keyboard[a > 1.5 ? "down" : "up"]("ArrowLeft"); await p.keyboard[a < -1.5 ? "down" : "up"]("ArrowRight"); } catch { /* page closed */ } }, 80);
+  await p.waitForFunction(() => window.stormfinal.s.failedBeforeV1, null, { timeout: 60000 }); await p.waitForTimeout(250); assert.match(await p.locator(".hint").innerText(), /hủy cất cánh/); await p.screenshot({ path: "work/engine-fail.png" });
+  await p.keyboard.up("w"); await p.keyboard.down("s"); await p.keyboard.down("Space"); await p.waitForFunction(() => window.stormfinal.s.lever < 0.05); await p.keyboard.press("r");
+  await p.waitForSelector(".result", { timeout: 40000 }); clearInterval(steer); await p.screenshot({ path: "work/reject-result.png" }); console.log("reject:", (await p.locator(".result").innerText()).replace(/\n+/g, " | "));
+  assert.match(await p.locator(".result").innerText(), /Đã dừng/); assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem("stormfinal-progress")).best.early.score > 0));
+};
+const night = async () => {
+  const p = await open({ width: 1280, height: 760 });
+  const join = (h) => p.evaluate((h) => { const s = window.stormfinal.s; s.h = h; s.x = 291 - h / 0.0524; }, h);
+  await start(p, /về đêm/); await join(300); await p.waitForTimeout(600); await p.screenshot({ path: "work/night-far.png" }); await join(60); await p.waitForTimeout(600); await p.screenshot({ path: "work/night-near.png" });
+  await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Về menu" }).click(); await start(p, /Một động cơ/); await join(180); await p.waitForTimeout(600); await p.screenshot({ path: "work/night-haneda.png" });
+  await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Về menu" }).click(); await start(p, "Windshear"); await p.evaluate(() => { const s = window.stormfinal.s; s.x = s.shear.x - s.shear.radius; s.h = (291 - s.x) * 0.0524; });
+  await p.waitForFunction(() => window.stormfinal.s.windshear, null, { timeout: 15000 }); await p.waitForTimeout(200); assert.match(await p.locator(".hint").innerText(), /WINDSHEAR/); await p.screenshot({ path: "work/windshear.png" }); await p.keyboard.press("t"); await p.waitForTimeout(300); assert.match(await p.locator(".hint").innerText(), /Giữ mũi cao/); console.log("windshear ok");
 };
 const small = async () => {
   const p = await open({ width: 900, height: 560 }); await p.getByRole("button", { name: /Gió giật, đường ướt/ }).click(); await p.getByText("Cơ trưởng", { exact: true }).click(); await p.screenshot({ path: "work/small-menu.png" });
@@ -74,5 +95,5 @@ const clouds = async () => {
   await p.evaluate(() => { window.stormfinal.s.h = 456; window.stormfinal.s.vz = 10; }); await p.waitForFunction(() => window.stormfinal.approach === 2); assert.match(await p.locator(".messages").innerText(), /đúng lúc/); console.log("go-around ok");
   await p.evaluate(() => { const s = window.stormfinal.s; Object.assign(s.weather, { cloudBase: 9000, visibility: 33000, rain: 0 }); s.h = 150; s.x = 291 - 150 / 0.0524; }); await p.mouse.move(500, 200); await p.mouse.down(); await p.mouse.move(760, 200, { steps: 4 }); await p.waitForTimeout(700); await p.screenshot({ path: "work/look.png" }); await p.mouse.up();
 };
-try { await Promise.all([landing(), takeoff(), small(), clouds()]); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
+try { await Promise.all([landing(), takeoff(), small(), clouds(), reject(), night()]); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
 finally { await browser.close(); await server.close(); }

@@ -1,15 +1,15 @@
 import { A350 } from "../data/a350.js";
 import { AIM_X, RUNWAYS } from "../data/runways.js";
-import { createEngine } from "./engines.js";
+import { createEngine, thrust, yawMoment } from "./engines.js";
 import { managedSpeed, takeoffSpeeds } from "./performance.js";
 import { DEG, FT, G, RHO, clamp } from "./units.js";
 import { CLEAR } from "./weather.js";
 import { updateWind } from "./wind.js";
 
-function base({ mass, runway = "HND34L", seed = 1, wind = {}, weather = {}, wet = Boolean(weather.wet), assist = {}, failure = null }) {
+function base({ mass, runway = "HND34L", seed = 1, wind = {}, weather = {}, wet = Boolean(weather.wet), assist = {}, failure = null, shear = null }) {
   if (!RUNWAYS[runway]) throw new Error(`Unknown runway ${runway}`);
   return {
-    t: 0, weather: { ...CLEAR, ...weather }, mass, runway, wet, rng: seed >>> 0, failure,
+    t: 0, weather: { ...CLEAR, ...weather }, mass, runway, wet, rng: seed >>> 0, failure, shear, windshear: false, yawTrim: 0, failedBeforeV1: false,
     assist: { autothrust: false, groundSteer: false, autobrake: false, ...assist },
     wind: { cross: 0, head: 0, gust: 0, ...wind, gx: 0, gy: 0, gz: 0, x: 0, y: 0, z: 0 },
     x: 0, y: 0, h: 0, vx: 0, vy: 0, vz: 0,
@@ -32,7 +32,7 @@ export function trimAlpha(mass, flaps, speed, n = 1) {
   return (cl - A350.cl0[flaps]) / A350.clAlpha;
 }
 
-export function createLanding({ mass = 215000, configured = false, crab = true, ...rest } = {}) {
+export function createLanding({ mass = 215000, configured = false, crab = true, engineOut = null, ...rest } = {}) {
   const s = base({ mass, ...rest });
   const flaps = configured ? 4 : 2;
   const gamma = -3 * DEG;
@@ -57,6 +57,13 @@ export function createLanding({ mass = 215000, configured = false, crab = true, 
   s.lever = configured ? 0.33 : 0.14;
   const idle = configured ? 28 : 22;
   for (const e of s.engines) e.n1 = idle + (100 - idle) * s.lever;
+  if (engineOut !== null) {
+    // Joined with the failure already handled: one engine carries the load and the rudder is trimmed.
+    s.engines[engineOut] = { n1: 8, failed: true };
+    s.lever = Math.min(s.lever * 1.6 + 0.12, 1);
+    const live = s.engines[1 - engineOut]; live.n1 = idle + (100 - idle) * s.lever;
+    s.yawTrim = -yawMoment(s.engines.map((e) => thrust(e, v)));
+  }
   s.autothrust = s.assist.autothrust;
   return s;
 }

@@ -7,7 +7,7 @@ export const ASSIST_FACTOR = { student: 0.7, officer: 0.85, captain: 1 };
 export const MAX_POINTS = { soft: 300, zone: 200, centre: 150, speed: 150, stable: 150, procedure: 50 };
 
 /** 1 inside [fullLow, fullHigh], falling in a straight line to 0 at zeroLow and zeroHigh. */
-function band(v, zeroLow, fullLow, fullHigh, zeroHigh) {
+export function band(v, zeroLow, fullLow, fullHigh, zeroHigh) {
   if (v < fullLow) return clamp((v - zeroLow) / (fullLow - zeroLow), 0, 1);
   return v > fullHigh ? clamp((zeroHigh - v) / (zeroHigh - fullHigh), 0, 1) : 1;
 }
@@ -30,7 +30,7 @@ export const starsFor = (ok, score) => (!ok ? 0 : score >= 880 ? 3 : score >= 70
 export function createJudge({ assistLevel }) {
   let credit = false; // earned by a justified go-around
   let a;
-  const reset = () => { a = { time: 0, met: 0, touchdown: null, speedError: 0, armed: false, reversed: false, blind: false, speedSeen: false, before: null, justified: false, bounces: 0, tail: false, flapsFull: false, gear: false }; };
+  const reset = () => { a = { time: 0, met: 0, touchdown: null, speedError: 0, armed: false, reversed: false, blind: false, warned: false, speedSeen: false, before: null, justified: false, bounces: 0, tail: false, flapsFull: false, gear: false }; };
   reset();
   return {
     observe(s, events) {
@@ -40,13 +40,14 @@ export function createJudge({ assistLevel }) {
         if (s.h <= MINIMUM && s.h > 100 * FT && s.h < MINIMUM - 12 && !runwayInSight(s)) a.blind = true;
         if (!a.speedSeen && s.h <= 50 * FT) { a.speedSeen = true; a.speedError = s.ias - vapp(s.mass, s.headwind); }
         // What the pilot saw just before deciding; the go-around itself upsets these numbers.
-        a.before = { unstable: s.h < 1000 * FT && Object.values(q).some((v) => !v), blind: s.h <= MINIMUM + 15 && !runwayInSight(s) };
+        if (s.windshear) a.warned = true;
+        a.before = { shear: s.windshear, unstable: s.h < 1000 * FT && Object.values(q).some((v) => !v), blind: s.h <= MINIMUM + 15 && !runwayInSight(s) };
       }
       for (const e of events) {
         if (e.type === "touchdown") { a.touchdown = e; a.armed = s.spoilerArmed; a.flapsFull = s.flaps === 4; a.gear = s.gear > 0.99; }
         if (e.type === "bounce") a.bounces++;
         if (e.type === "tail-strike") a.tail = true;
-        if (e.type === "go-around") a.justified = Boolean(a.before?.unstable || a.before?.blind);
+        if (e.type === "go-around") a.justified = Boolean(a.before?.unstable || a.before?.blind || a.before?.shear);
       }
       if (s.reversePos > 0.9) a.reversed = true;
     },
@@ -59,7 +60,7 @@ export function createJudge({ assistLevel }) {
       if (a.tail) return fail("tail");
       if (a.blind) return fail("no-sight");
       const t = a.touchdown;
-      const parts = scoreParts({ fpm: t.fpm, x: t.x, y: t.y, speedError: a.speedError, stable: credit ? 1 : a.time ? a.met / a.time : 0, procedure: [a.gear, a.flapsFull, a.armed, a.reversed].filter(Boolean).length });
+      const parts = scoreParts({ fpm: t.fpm, x: t.x, y: t.y, speedError: a.speedError, stable: a.warned ? 0 : credit ? 1 : a.time ? a.met / a.time : 0, procedure: [a.gear, a.flapsFull, a.armed, a.reversed].filter(Boolean).length });
       const raw = Object.values(parts).reduce((p, q) => p + q, 0), score = Math.round(raw * ASSIST_FACTOR[assistLevel]);
       return { ok: true, score, raw, stars: starsFor(true, score), parts, touchdown: t, speedError: a.speedError, bounces: a.bounces, credit, reason: null };
     },

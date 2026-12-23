@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createAudio } from "./audio.js";
-import { MISSIONS, missionFlight } from "./data/missions.js";
+import { MISSIONS, createMission } from "./data/missions.js";
 import { createKeyboard } from "./input/keyboard.js";
 import { createClock } from "./loop.js";
 import { drawInstruments } from "./render/instruments.js";
 import { createWorld } from "./render/world.js";
 import { ASSIST_FACTOR, createJudge } from "./rules/judge.js";
+import { createTakeoffJudge } from "./rules/takeoff-judge.js";
 import { nextAction, overdue } from "./sim/guidance.js";
 import { createLanding, createTakeoff } from "./sim/state.js";
 import { step } from "./sim/step.js";
@@ -17,16 +18,16 @@ import { ACTIONS, REFUSED } from "./ui/strings.js";
 const MODES = [["landing", "Hạ cánh"], ["takeoff", "Cất cánh"]];
 const RUNWAY_OPTIONS = [["HND34L", "Haneda 34L"], ["HAN11R", "Nội Bài 11R"]];
 const WINDS = [["calm", "Lặng gió", {}], ["cross", "Gió ngang 12 kt", { cross: 12 * KT, head: 6 * KT }], ["gust", "Gió giật 15–25 kt", { cross: 13 * KT, head: 9 * KT, gust: 9 * KT }]];
-const SKIES = [["clear", "Trời đẹp", {}], ["rain", "Mưa", { cloudBase: 1100 * FT, visibility: 5200, wet: true, rain: 0.8 }], ["low", "Mây thấp", { cloudBase: 330 * FT, visibility: 2600, wet: true, rain: 0.1 }]];
+const SKIES = [["clear", "Trời đẹp", {}], ["rain", "Mưa", { cloudBase: 1100 * FT, visibility: 5200, wet: true, rain: 0.8 }], ["low", "Mây thấp", { cloudBase: 330 * FT, visibility: 2600, wet: true, rain: 0.1 }], ["night", "Đêm", { night: true, visibility: 18000 }]];
 const HELP = [["student", "Học viên", "Tự giữ tốc độ, vạch dẫn đường và nhắc từng bước."], ["officer", "Cơ phó", "Tự giữ tốc độ, chỉ nhắc khi trễ."], ["captain", "Cơ trưởng", "Tự chỉnh ga, không nhắc. Đủ điểm để đạt 3 sao."]];
 const pick = (list, id) => list.find(([k]) => k === id)[2];
 const store = { getItem: (k) => window.localStorage.getItem(k), setItem: (k, v) => window.localStorage.setItem(k, v) };
 
 /** Builds the aircraft state for the chosen flight; `approach` counts from 1 after each go-around. */
-function create(o, seed, approach) {
+function create(o, seed, approach, first = true) {
   const assist = { autothrust: o.help !== "captain", autobrake: true, groundSteer: true, director: o.help === "student" };
-  if (o.mission) return createLanding({ ...missionFlight(MISSIONS.find((m) => m.id === o.mission), seed, approach), assist });
-  const common = { runway: o.runway, seed: seed + approach, wind: pick(WINDS, o.wind), weather: pick(SKIES, o.sky), assist: { ...assist, autobrake: o.mode === "landing" } };
+  if (o.mission) return createMission(MISSIONS.find((m) => m.id === o.mission), seed, approach, first, assist);
+  const common = { runway: o.runway, seed: seed + approach, wind: pick(WINDS, o.wind), weather: pick(SKIES, o.sky), assist };
   return o.mode === "takeoff" ? createTakeoff(common) : createLanding(common);
 }
 
@@ -51,25 +52,22 @@ export default function App() {
 
   const start = useCallback((o = options) => {
     const g = game.current;
-    g.options = o; g.seed = Math.floor(Math.random() * 1e6); g.approach = 1; g.judge = createJudge({ assistLevel: o.help });
-    g.s = create(o, g.seed, 1); g.events = []; g.clock = createClock(); g.world.load(g.s.runway);
+    g.options = o; g.seed = Math.floor(Math.random() * 1e6); g.approach = 1; g.first = !progress.best[o.mission];
+    g.s = create(o, g.seed, 1, g.first); g.judge = (g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.events = []; g.clock = createClock(); g.world.load(g.s.runway);
     g.audio.setMuted(o.muted); g.audio.start();
     g.keys?.dispose(); g.keys = createKeyboard(window, { invertPitch: o.invert });
     document.activeElement?.blur?.();
     setResult(null); setCallout(null); setNotice(null); setPhase("flying");
-  }, [options]);
+  }, [options, progress]);
   const startRef = useRef(start); startRef.current = start;
   const remember = (o) => setProgress((p) => saveProgress(store, { ...p, settings: { help: o.help, invert: o.invert, muted: o.muted } }));
   const mute = () => { const o = { ...options, muted: !options.muted }; setOptions(o); remember(o); game.current.audio.setMuted(o.muted); };
   const muteRef = useRef(mute); muteRef.current = mute;
   const finish = (s) => {
     const g = game.current; g.keys.releaseAll();
-    if (s.mode === "takeoff") setResult(takeoffSummary(s, g.events));
-    else {
-      const judged = g.judge.result(s), { mission } = g.options, old = mission && progress.best[mission];
-      setResult({ ...landingSummary(judged), judged: true, record: Boolean(mission && judged.ok && (!old || judged.score > old.score)) });
-      if (mission && judged.ok) setProgress((p) => saveBest(store, p, mission, judged));
-    }
+    const judged = g.judge.result(s), { mission } = g.options, old = mission && progress.best[mission];
+    setResult({ ...(s.mode === "takeoff" ? takeoffSummary : landingSummary)(judged), record: Boolean(mission && judged.ok && (!old || judged.score > old.score)) });
+    if (mission && judged.ok) setProgress((p) => saveBest(store, p, mission, judged));
     setPhase("result");
   };
   const finishRef = useRef(finish); finishRef.current = finish;
@@ -105,7 +103,7 @@ export default function App() {
         g.audio.update(s);
         if (s.finished && s.goAround && !s.crashed) {
           const good = g.judge.nextApproach(); g.approach++;
-          g.s = create(g.options, g.seed, g.approach); g.keys.releaseAll();
+          g.s = create(g.options, g.seed, g.approach, g.first); g.keys.releaseAll();
           flash("note", setNotice, { calm: true, text: good ? "Bay lại đúng lúc, giữ trọn điểm ổn định. Bắt đầu lần tiếp cận mới." : "Bắt đầu lần tiếp cận mới." }, 4500);
         } else if (s.finished) finishRef.current(s);
         const a = nextAction(g.s), isLate = Boolean(a && overdue(g.s, a)), key = `${a}${isLate}`;
@@ -159,7 +157,7 @@ export default function App() {
       {phase === "menu" && (
         <section className="sheet menu">
           <h1>Stormfinal</h1>
-          <p className="lead">Tự tay đưa chiếc A350-1000 xuống đường băng.</p>
+          <p className="lead">Tự tay cất cánh và hạ cánh chiếc A350-1000.</p>
           <div className="missions" role="group" aria-label="Nhiệm vụ">
             {MISSIONS.map((m) => { const b = progress.best[m.id]; return (
               <button key={m.id} aria-pressed={options.mission === m.id} onClick={() => set("mission")(m.id)}><span>{m.title}</span><Stars n={b?.stars ?? 0} />{b && <small>{b.score}</small>}</button>); })}
@@ -183,11 +181,10 @@ export default function App() {
       {phase === "paused" && <section className="sheet"><h2>Đang tạm dừng</h2><Keys /><button className="go" autoFocus onClick={() => setPhase("flying")}>Bay tiếp</button><div className="row"><button onClick={() => start()}>Bay lại từ đầu</button><button onClick={() => setPhase("menu")}>Về menu</button></div></section>}
       {phase === "result" && result && (
         <section className={`sheet result ${result.ok ? "ok" : "bad"}`}>
-          {result.judged && <div className="total"><strong>{result.score}</strong><Stars n={result.stars} />{result.record && <em>Kỷ lục mới</em>}</div>}
+          <div className="total"><strong>{result.score}</strong><Stars n={result.stars} />{result.record && <em>Kỷ lục mới</em>}</div>
           <h2>{result.title}</h2><p className="lead">{result.tip}</p>
           {result.bars.length > 0 && <ul className="bars">{result.bars.map((b) => <li key={b.key}><span>{b.name}</span><span>{b.detail}</span><meter min="0" max={b.max} low={b.max * 0.5} high={b.max * 0.8} optimum={b.max} value={b.points} /><b>{b.points}</b></li>)}</ul>}
-          {result.judged && result.ok && result.raw !== result.score && <p className="note">Điểm gốc {result.raw}, nhân {String(ASSIST_FACTOR[options.help]).replace(".", ",")} vì có trợ giúp.</p>}
-          {result.rows?.length > 0 && <dl>{result.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+          {result.ok && result.raw !== result.score && <p className="note">Điểm gốc {result.raw}, nhân {String(ASSIST_FACTOR[options.help]).replace(".", ",")} vì có trợ giúp.</p>}
           <button className="go" onClick={() => start()}>Bay lại <kbd>Enter</kbd></button>
           <div className="row"><button onClick={() => setPhase("menu")}>Đổi chuyến bay</button></div>
         </section>
@@ -201,6 +198,6 @@ function Stars({ n }) {
 }
 
 function Keys() {
-  const rows = [["↑ ↓", "Nâng / hạ mũi"], ["← →", "Nghiêng trái / phải"], ["Q E", "Rudder"], ["W S", "Tăng / giảm ga"], ["F V", "Flaps ra / vào"], ["G", "Càng"], ["B", "Đặt spoiler"], ["R", "Reverse"], ["Space", "Phanh"], ["T", "Bay lại (TOGA)"], ["M", "Bật / tắt tiếng"], ["Chuột", "Kéo để nhìn quanh"], ["Esc", "Tạm dừng"]];
+  const rows = [["↑ ↓", "Nâng / hạ mũi"], ["← →", "Nghiêng trái / phải"], ["Q E", "Rudder"], ["W S", "Tăng / giảm ga"], ["F V", "Flaps ra / vào"], ["G", "Càng"], ["B", "Đặt spoiler"], ["R", "Reverse"], ["Space", "Phanh"], ["T", "Bay lại, thoát windshear"], ["M", "Bật / tắt tiếng"], ["Chuột", "Kéo để nhìn quanh"], ["Esc", "Tạm dừng"]];
   return <ul className="keys">{rows.map(([k, v]) => <li key={k}><kbd>{k}</kbd>{v}</li>)}</ul>;
 }

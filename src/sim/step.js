@@ -1,10 +1,10 @@
 import { A350 } from "../data/a350.js";
 import { RUNWAYS } from "../data/runways.js";
-import { spool, thrust } from "./engines.js";
+import { spool, thrust, yawMoment } from "./engines.js";
 import { managedSpeed } from "./performance.js";
 import { DEG, DT, FPM, FT, G, KT, RHO, approach, clamp, lerp } from "./units.js";
 import { MINIMUM } from "./weather.js";
-import { updateWind } from "./wind.js";
+import { shearDanger, updateWind } from "./wind.js";
 
 export const neutralControls = () => ({
   pitch: 0, roll: 0, rudder: 0, throttle: 0, lever: null, brake: 0,
@@ -29,14 +29,19 @@ function liftCoefficient(s, alpha) {
 
 /** Medium autobrake: aims for 2.6 m/s2 once the spoilers are out. */
 function autobrake(s) {
-  if (!s.assist.autobrake || s.mode !== "landing" || !s.onGround || s.spoiler < 0.5) return 0;
-  return clamp(s.brake + (2.6 - s.decel) * 0.6 * DT, 0, 0.8);
+  if (!s.assist.autobrake || !s.onGround || s.spoiler < 0.5) return 0;
+  const target = s.mode === "landing" ? 2.6 : 5; // rejected takeoff uses everything
+  return clamp(s.brake + (target - s.decel) * 0.6 * DT, 0, s.mode === "landing" ? 0.8 : 1);
 }
 
 function moveControls(s, c, events) {
   const stick = s.stick;
   // Assist: on the ground the roll keys also steer, so a beginner needs one hand.
-  if (s.assist.groundSteer && s.onGround && c.roll && !c.rudder) c = { ...c, rudder: c.roll, roll: 0 };
+  // A held key turns the nose to a small angle instead of spinning it ever further, and never steers against the key.
+  if (s.assist.groundSteer && s.onGround && c.roll && !c.rudder) {
+    const dir = Math.sign(c.roll), most = lerp(14, 2.6, clamp(s.gs / 45, 0, 1)) * DEG;
+    c = { ...c, roll: 0, rudder: dir * clamp((most - dir * s.psi) * 22 - dir * s.r * 14, 0, Math.abs(c.roll)) };
+  }
   // Deflection builds with time held and recentres faster, so taps on a key are small inputs.
   for (const [axis, build] of [["pitch", 1.9], ["roll", 2.4], ["rudder", 1.8]]) {
     const target = clamp(c[axis], -1, 1);
@@ -84,6 +89,8 @@ function moveSystems(s, events) {
   const f = s.failure;
   if (f && !s.engines[f.engine].failed && s.mode === "takeoff" && s.ias >= s.speeds.v1 + f.atV1Plus) {
     s.engines[f.engine].failed = true;
+    s.failedBeforeV1 = s.ias < s.speeds.v1;
+    events.push({ type: "callout", text: "ENGINE FAIL" });
     events.push({ type: "engine-failure", engine: f.engine });
   }
   const idle = !s.onGround && s.flaps >= 3 ? 28 : 22;
@@ -131,7 +138,10 @@ function attitude(s, qbar, weightOnWheels) {
 
 function yaw(s, qbar, thrusts, weightOnWheels, wetFactor) {
   const k = qbar / 3445;
-  const moment = (A350.engineArm * (thrusts[0] - thrusts[1])) / A350.yawInertia; // left engine pushes the nose right
+  const uneven = yawMoment(thrusts);
+  // In the air the flight computers trim out most of an engine failure within a few seconds; on the ground the pilot does it.
+  s.yawTrim += ((s.onGround ? 0 : -0.94 * uneven) - s.yawTrim) * clamp(DT / (s.onGround ? 1.2 : 2.6), 0, 1);
+  const moment = uneven + s.yawTrim;
   const coordinated = s.onGround ? 0 : (G * Math.tan(s.phi)) / Math.max(s.tas, 40);
   const airGrip = s.onGround ? 1 - 0.7 * weightOnWheels : 1;
   let rDot = 0.5 * k * s.beta * airGrip + 0.1 * k * s.stick.rudder + moment - 0.85 * (s.tas / 75) * (s.r - coordinated) * airGrip;
@@ -151,6 +161,8 @@ export function step(s, c) {
   const rw = RUNWAYS[s.runway];
   s.t += DT;
   updateWind(s, DT);
+  if (s.shear && !s.windshear && !s.onGround && shearDanger(s)) { s.windshear = true; events.push({ type: "windshear" }, { type: "callout", text: "WINDSHEAR" }); }
+  if (s.windshear && s.x > s.shear.x + s.shear.radius * 2.2) s.windshear = false;
   moveControls(s, c, events);
   moveSystems(s, events);
 

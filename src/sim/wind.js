@@ -26,4 +26,17 @@ export function updateWind(state, dt) {
   w.x = -w.head * shear + w.gx;
   w.y = -w.cross * shear + w.gy;
   w.z = w.gz * nearGround;
+  if (state.shear) { const m = microburst(state); w.x += m.along; w.z += m.down; }
+}
+
+/** Outflow under a storm cell: headwind first, then sinking air, then a tailwind that takes the speed away. */
+function microburst({ shear, x, h }) {
+  const d = (x - shear.x) / shear.radius;
+  return { along: shear.outflow * d * Math.exp(0.5 - 0.5 * d * d), down: -shear.downdraft * Math.exp(-d * d) * clamp(h / 90, 0, 1) };
+}
+
+/** The reactive warning: the wind is turning against the aircraft faster than it can afford. */
+export function shearDanger(state) {
+  const d = (state.x - state.shear.x) / state.shear.radius;
+  return d > -0.75 && d < 1.2;
 }

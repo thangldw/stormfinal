@@ -1,7 +1,7 @@
 import { clamp } from "./sim/units.js";
 
 // Everything is synthesised; height calls use the browser's own English voice when it has one.
-const SPOKEN = { 1000: "one thousand", 500: "five hundred", 100: "one hundred", 50: "fifty", 40: "forty", 30: "thirty", 20: "twenty", 10: "ten", MINIMUM: "minimum", RETARD: "retard", V1: "vee one", ROTATE: "rotate", SPOILERS: "spoilers", "REVERSE GREEN": "reverse green", "SEVENTY KNOTS": "seventy knots", "ONE HUNDRED": "one hundred", "POSITIVE CLIMB": "positive climb" };
+const SPOKEN = { 1000: "one thousand", 500: "five hundred", 100: "one hundred", 50: "fifty", 40: "forty", 30: "thirty", 20: "twenty", 10: "ten", MINIMUM: "minimum", RETARD: "retard", V1: "vee one", ROTATE: "rotate", SPOILERS: "spoilers", "REVERSE GREEN": "reverse green", "SEVENTY KNOTS": "seventy knots", "ONE HUNDRED": "one hundred", "POSITIVE CLIMB": "positive climb", WINDSHEAR: "windshear, windshear, windshear" };
 
 export function createAudio() {
   const Context = window.AudioContext || window.webkitAudioContext;
@@ -69,10 +69,11 @@ export function createAudio() {
     event(e) {
       if (!n || muted) return;
       safely(() => {
-        if (e.type === "callout") say(e.text);
+        if (e.type === "callout" && e.text !== "ENGINE FAIL") say(e.text);
         if (e.type === "touchdown" || e.type === "bounce") { if (ctx.currentTime - lastTouch < 0.15) return; lastTouch = ctx.currentTime; const k = clamp(e.fpm / 450, 0.18, 1.3); burst(95, 0.55, 2.4 * k); burst(1900, 0.24, 0.35 + 0.3 * k, "bandpass"); }
         if (e.type === "crash") { burst(140, 1.6, 3); burst(900, 0.9, 1); }
         if (e.type === "refused") chime([520]);
+        if (e.type === "windshear") chime([740, 740], 0.3);
         if (e.type === "engine-failure" || e.type === "tail-strike") chime([990, 990, 990], 0.22);
       });
     },

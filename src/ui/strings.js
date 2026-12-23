@@ -6,6 +6,8 @@ export const ACTIONS = {
   idle: ["S", "Giảm hết ga"], reverse: ["R", "Bung reverse"], brake: ["Space", "Phanh"], keepCentre: ["← →", "Giữ tim đường"],
   goAround: ["T", "Chưa đủ điều kiện hạ cánh, bay lại!"], goAroundPitch: ["↑", "Nâng mũi lên khoảng 12°"],
   setThrust: ["W", "Đẩy hết ga"], rotate: ["↑", "Nâng mũi lên khoảng 12°"], holdPitch: ["↑", "Giữ mũi, leo lên"], gearUp: ["G", "Thu càng"], flapsUp: ["V", "Thu bớt flaps"], climb: ["", "Leo ổn định"],
+  climbThrust: ["S", "Giảm ga một chút về mức leo"], reject: ["S + Space", "Hỏng trước V1: hủy cất cánh, giảm hết ga, phanh, R để bung reverse"],
+  windshear: ["T", "WINDSHEAR! Bay lại ngay"], escape: ["↑", "Giữ mũi cao, ga tối đa, đừng thu càng hay flaps"],
   engineOutGround: ["← →", "Hỏng động cơ, giữ thẳng hướng và tiếp tục cất cánh"],
 };
 export const REFUSED = {
@@ -26,3 +28,4 @@ export const CRASH = {
 };
 
 export const PART_NAMES = { soft: "Độ êm", zone: "Điểm chạm", centre: "Tim đường", speed: "Tốc độ", stable: "Tiếp cận ổn định", procedure: "Quy trình" };
+export const TAKEOFF_NAMES = { centre: "Tim đường", rotate: "Nâng mũi", climb: "Tốc độ leo", reaction: "Phản ứng", margin: "Đường băng còn lại", steps: "Quy trình", decision: "Quyết định" };

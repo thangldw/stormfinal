@@ -1,6 +1,7 @@
 import { MAX_POINTS } from "../rules/judge.js";
-import { DEG, KT } from "../sim/units.js";
-import { CRASH, PART_NAMES } from "./strings.js";
+import { REJECT_POINTS, TAKEOFF_POINTS } from "../rules/takeoff-judge.js";
+import { KT } from "../sim/units.js";
+import { CRASH, PART_NAMES, TAKEOFF_NAMES } from "./strings.js";
 
 const TIPS = {
   soft: (r) => (r.touchdown.fpm > 180 ? "Chạm đất hơi mạnh. Bắt đầu kéo mũi ở khoảng 30 ft và giữ đến khi chạm." : "Rất êm, nhưng máy bay lướt lâu. Để nó chạm dứt khoát hơn một chút."),
@@ -27,14 +28,32 @@ export function landingSummary(r) {
   };
 }
 
-/** Takeoffs are not scored yet; report how it went. */
-export function takeoffSummary(s, events) {
-  if (s.crashed) { const [title, tip] = CRASH[s.crashed]; return { ok: false, title, tip, bars: [], rows: [] }; }
-  if (events.at(-1)?.type === "stopped") return { ok: true, title: "Đã dừng trong đường băng", tip: "Hủy cất cánh an toàn.", bars: [], rows: [] };
-  const lift = events.find((e) => e.type === "liftoff");
+const TAKEOFF_TIPS = {
+  centre: (m) => `Có lúc lệch tim đường ${m.deviation.toFixed(0)} m. Sửa bằng những lần nhấn ngắn, sớm hơn.`,
+  rotate: (m) => (m.rotateError > 7 * KT ? "Nâng mũi muộn. Kéo ngay khi nghe ROTATE." : m.rotateError < -4 * KT ? "Nâng mũi quá sớm. Chờ ROTATE rồi mới kéo." : m.rotateRate > 4.2 ? "Nâng mũi hơi gắt, dễ quệt đuôi. Kéo đều khoảng 3° mỗi giây." : "Nâng mũi hơi chậm. Giữ đều khoảng 3° mỗi giây."),
+  climb: () => "Tốc độ leo chưa ổn. Nhanh quá thì nâng mũi, chậm quá thì hạ mũi.",
+  reaction: () => "Giảm ga hơi chậm. Hỏng trước V1 thì kéo hết ga về ngay.",
+  margin: () => "Dừng khá sát cuối đường băng. Quyết định và phanh sớm hơn.",
+  steps: (m) => (m.rejected ? "Thiếu bước khi hủy cất cánh: spoiler, reverse, phanh." : "Thiếu bước: thu càng trước 600 ft, giảm về ga leo sau 800 ft, không để quá tốc flaps."),
+};
+
+/** Title, tip and point breakdown for a judged takeoff, flown or rejected. */
+export function takeoffSummary(r) {
+  if (!r.ok) {
+    const [title, tip] = r.reason === "tail" ? ["Đuôi chạm đường băng", "Nâng mũi chậm hơn và dừng ở khoảng 9° cho tới khi rời đất."] : r.reason === "overrun" ? ["Lao khỏi cuối đường băng", "Trước V1 thì dừng ngay, sau V1 thì phải bay tiếp."] : CRASH[r.reason];
+    return { ok: false, title, tip, stars: 0, score: 0, bars: [] };
+  }
+  const m = r.measured, points = m.rejected ? REJECT_POINTS : TAKEOFF_POINTS;
+  const lost = Object.keys(points).filter((k) => TAKEOFF_TIPS[k]).map((k) => [k, points[k] - r.parts[k]]).sort((a, b) => b[1] - a[1])[0];
+  const kt = Math.round((m.rotateError ?? 0) / KT), detail = {
+    centre: `lệch ${m.deviation.toFixed(1)} m`, rotate: `VR ${kt >= 0 ? "+" : "−"}${Math.abs(kt)} kt, ${(m.rotateRate ?? 0).toFixed(1)}°/giây`, climb: `${Math.round((m.climb ?? 0) * 100)}%`,
+    reaction: m.reaction < 60 ? `${m.reaction.toFixed(1)} giây` : "không có hỏng hóc", margin: `${Math.round(m.margin ?? 0)} m`, steps: `${m.steps}/3 bước`, decision: m.decision ? "đúng" : "sai",
+  };
+  const wrong = m.rejected ? (r.failed ? "Hỏng sau V1 thì phải bay tiếp. Lần này còn đủ đường để dừng là nhờ may." : "Máy bay không hỏng gì. Chỉ hủy cất cánh khi có lý do rõ ràng.") : "Hỏng trước V1 thì phải dừng. Lần này bay tiếp được, nhưng biên an toàn rất mỏng.";
   return {
-    ok: !s.tailStrike, bars: [], title: s.tailStrike ? "Đuôi chạm đường băng" : "Cất cánh an toàn",
-    tip: s.tailStrike ? "Nâng mũi chậm hơn và dừng ở khoảng 10° cho tới khi rời đất." : "Nâng mũi đều tay ngay khi thấy ROTATE.",
-    rows: [["Tốc độ rời đất", `${Math.round(lift.ias / KT)} kt`], ["Góc mũi lúc rời đất", `${(lift.theta / DEG).toFixed(1)}°`], ["Quãng chạy", `${Math.round(lift.x)} m`]],
+    ok: true, stars: r.stars, score: r.score, raw: r.raw,
+    title: m.rejected ? "Đã dừng trong đường băng" : r.failed ? "Cất cánh với một động cơ" : "Cất cánh an toàn",
+    tip: !m.decision ? wrong : lost[1] < 12 ? "Gần như hoàn hảo." : TAKEOFF_TIPS[lost[0]](m),
+    bars: Object.keys(points).map((k) => ({ key: k, name: TAKEOFF_NAMES[k], points: r.parts[k], max: points[k], detail: detail[k] })),
   };
 }

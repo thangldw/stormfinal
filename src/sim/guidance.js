@@ -8,7 +8,17 @@ import { DEG, FT, KT, clamp } from "./units.js";
 
 /** Flight director: the stick deflection that would bring the aircraft back onto the beam. */
 export function flightDirector(s) {
-  if (s.onGround || s.goAround || s.mode !== "landing" || s.h < 45 * FT) return null;
+  if (s.onGround) return null;
+  if (s.goAround || s.mode === "takeoff") {
+    // Hold the climb speed with pitch; keep the wings level and drift back to the centreline.
+    const target = s.mode === "takeoff" ? s.speeds.v2 + 12 * KT : managedSpeed(s.mass, 4, s.headwind) + 15 * KT;
+    const most = s.engines.some((e) => e.failed) ? 12.5 : 17.5;
+    const forSpeed = clamp(12.5 + (s.ias - target) / KT * 0.5 + s.iasRate / KT * 1.2, 4, s.windshear ? 17.5 : most) * DEG;
+    // Never trade the last few metres for speed: a slow climb comes first.
+    const pitch = Math.max(forSpeed, Math.min(s.theta + ((s.h < 12 ? 1 : 0.3) - s.vz) * 1.6 * DEG, 11.5 * DEG));
+    return { pitch: clamp((pitch - s.theta) * 9 - s.q * 6, -1, 1), roll: clamp((clamp((clamp(-s.y * 0.04, -5, 5) - s.vy) * 1.2 * DEG, -0.2, 0.2) - s.phi) * 6 - s.p * 1.5, -1, 1) };
+  }
+  if (s.h < 45 * FT) return null;
   const height = (AIM_X - s.x) * Math.tan(3 * DEG) - s.h;
   const gammaWant = -3 * DEG + clamp(height * 0.0022, -0.035, 0.035);
   const drift = clamp(-s.y * 0.06, -6, 6);
@@ -23,14 +33,19 @@ export function flightDirector(s) {
 export function nextAction(s) {
   if (s.finished) return null;
   if (s.mode === "takeoff") {
-    if (s.engines.some((e) => e.failed) && s.onGround) return "engineOutGround";
+    const failed = s.engines.some((e) => e.failed);
     if (s.onGround) {
-      if (s.lever < 0.9) return "setThrust";
+      if (s.failedBeforeV1 && !s.lifted) return "reject";
+      if (failed && s.ias < s.speeds.vr - 1) return "engineOutGround";
+      if (s.lever < 0.99) return "setThrust";
       return s.ias < s.speeds.vr - 1 ? "keepCentre" : "rotate";
     }
+    if (failed && s.lever < 0.99) return "setThrust";
     if (s.gearDown) return s.h > 8 ? "gearUp" : "holdPitch";
-    return s.flaps > 0 && s.h > 120 && s.ias > A350.vfe[s.flaps] - 15 * KT ? "flapsUp" : "climb";
+    if (!failed && s.h > 800 * FT && s.lever > 0.9) return "climbThrust";
+    return s.flaps > 0 && s.h > 60 && s.ias > A350.vfe[s.flaps] - 15 * KT ? "flapsUp" : "climb";
   }
+  if (s.windshear) return s.goAround ? "escape" : "windshear";
   if (s.goAround) {
     if (s.theta < 11 * DEG && s.h < 400) return "goAroundPitch";
     if (s.flaps === 4 || (s.flaps > 0 && s.ias > A350.vfe[s.flaps] - 15 * KT)) return "flapsUp";
@@ -57,5 +72,5 @@ const LATE_BELOW = { gearDown: 1200, flaps3: 1050, flapsFull: 900, armSpoiler: 7
 /** For pilots who only want a reminder when something is late. */
 export function overdue(s, action) {
   if (action in LATE_BELOW) return s.h < LATE_BELOW[action] * FT;
-  return ["goAround", "goAroundPitch", "slow", "fast", "flapsUp", "idle", "engineOutGround"].includes(action);
+  return ["goAround", "windshear", "escape", "reject", "climbThrust", "gearUp", "goAroundPitch", "slow", "fast", "flapsUp", "idle", "engineOutGround"].includes(action);
 }

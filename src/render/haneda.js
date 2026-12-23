@@ -48,6 +48,7 @@ export function buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMar
 
   // Buildings
   const mat = (color) => new THREE.MeshLambertMaterial({ color }), wall = mat("#d3d6d6"), roof = mat("#eceeed"), glass = mat("#4f6b80"), steel = mat("#8a9196"), rust = mat("#c8552f"), white = mat("#f0f1ef");
+  glass.emissive.set("#ffcf8f"); glass.emissiveIntensity = 0;
   const box = (x, y, l, w, h, m, z = 0, turn = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.copy(at(x, y, z + h / 2)); b.rotation.y = turn; group.add(b); return b; };
   const terminal = (x, y, l, side) => {
     box(x, y, l, 90, 16, glass); box(x, y, l + 12, 104, 3, roof, 16); box(x, y - side * 20, l * 0.62, 54, 9, wall, 19); box(x, y - side * 20, l * 0.64, 60, 2, roof, 28);
@@ -92,9 +93,11 @@ export function buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMar
   const side = lights(pts); group.add(side);
   const beacon = lights([[1000, 820, 113, "#ffffff", 2.4]]); group.add(beacon);
 
+  const glow = group.userData.glow = [];
+  for (const [x0, x1, y] of [[1000, 1720, 480], [1360, 2050, 1190], [1360, 1940, -620]]) for (let x = x0; x < x1; x += 90) glow.push([x, y, 24, "#fff1d6", 2.4]);
   const dry = new THREE.Color("#54585c"), wet = new THREE.Color("#2f3438");
   group.userData.update = (t, weather) => {
     for (const { s, x, y, v } of ships) s.position.copy(at(x, y + v * t));
-    beacon.visible = t % 1.6 < 0.16; asphalt.color.copy(weather.wet ? wet : dry);
+    beacon.visible = t % 1.6 < 0.16; asphalt.color.copy(weather.wet ? wet : dry); glass.emissiveIntensity = weather.night ? 0.28 : 0;
   };
 }
