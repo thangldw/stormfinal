@@ -49,13 +49,34 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const gearLever = new THREE.Group(); gearLever.position.set(0.69, row - 0.03, -0.005); deck.add(gearLever); box(0.007, 0.07, 0.012, grey, 0, 0.028, 0.012, gearLever); put(new THREE.CylinderGeometry(0.015, 0.015, 0.012, 20).rotateZ(Math.PI / 2), knobs, 0, 0.066, 0.022, gearLever); knob(0.69, row - 0.09, -0.004);
   box(0.42, 0.03, 0.09, slate, 0, -0.298, 0.03); box(0.36, 0.006, 0.1, rubber, 0, -0.281, 0.035); // table under the screen
 
-  // Glareshield: dark top, blue lip, the control unit standing up in the middle
-  box(2.56, 0.03, 0.4, top, CENTRE, -0.052, -0.17, deck, -0.4); box(2.56, 0.026, 0.02, blue, CENTRE, 0.02, 0.022); box(2.57, 0.008, 0.03, bezel, CENTRE, 0.0335, 0.0195); // matt cover on the edge
-  const lip = picture(512, 32, (g, w, h) => { g.fillStyle = "#5a6873"; g.fillRect(0, 0, w, h); for (const x of [20, 60, 118, 150, 182, 270, 330, 362, 430]) { g.fillStyle = "#15191d"; g.fillRect(x, 8, 20, 15); g.fillStyle = LEGEND; g.fillRect(x + 5, 14, 10, 2); } g.fillStyle = "#c8382e"; g.fillRect(462, 7, 20, 8); g.fillStyle = "#ffb02e"; g.fillRect(462, 16, 20, 8); });
-  plate(0.36, 0.0225, lip, -0.09, 0.02, 0.0325); plate(0.36, 0.0225, lip, CENTRE * 2 + 0.09, 0.02, 0.0325);
-  box(0.62, 0.07, 0.13, slate, CENTRE, 0.033, -0.028, deck, -0.3); box(0.6, 0.066, 0.014, blue, CENTRE, 0.05, 0.034);
-  put(new THREE.PlaneGeometry(0.3, 0.0328), looks.windows, CENTRE, 0.062, 0.0418); for (const x of [-0.115, -0.05, 0.055, 0.115]) knob(CENTRE + x, 0.03, 0.05, 0.008);
-  const efis = picture(240, 128, buttons(6, 3)); for (const s of [-1, 1]) { plate(0.115, 0.034, efis, CENTRE + s * 0.225, 0.062, 0.0418); knob(CENTRE + s * 0.255, 0.03, 0.05, 0.008); knob(CENTRE + s * 0.2, 0.03, 0.05, 0.008); }
+  // Glareshield: dark top with a padded edge, a blue front for each pilot, the control unit standing up in the middle
+  const trim = new THREE.MeshLambertMaterial({ color: "#161a1f" }), HALF = 0.3, reachOut = 0.98; box(2.56, 0.03, 0.4, top, CENTRE, -0.052, -0.17, deck, -0.4); box(2.56, 0.026, 0.02, blue, CENTRE, 0.02, 0.022);
+  for (const s of [-1, 1]) box(reachOut, 0.006, 0.03, trim, CENTRE + s * (HALF - 0.02 + reachOut / 2), 0.0352, 0.0175);
+  const PX = 5600, face = (w, h, draw) => picture(Math.round(w * PX), Math.round(h * PX), (g, W, H) => { g.fillStyle = "#5a6873"; g.fillRect(0, 0, W, H); g.textAlign = "center"; g.textBaseline = "middle"; draw({ // metres from the middle, up is positive
+    key(x, y, words, kw = 0.0145, kh = 0.0098, color = "#e4ecf1") { const [a, b] = [W / 2 + x * PX, H / 2 - y * PX], lines = words.split(" "); g.fillStyle = "#12161a"; g.beginPath(); g.roundRect(a - (kw * PX) / 2, b - (kh * PX) / 2, kw * PX, kh * PX, 7); g.fill(); g.strokeStyle = "#37424c"; g.lineWidth = 2; g.stroke(); g.fillStyle = color; g.font = `600 ${lines.length > 1 ? 19 : 22}px "Be Vietnam Pro", sans-serif`; lines.forEach((l, n) => g.fillText(l, a, b + (n - (lines.length - 1) / 2) * 20 + 1, kw * PX - 8)); },
+    text(x, y, words, size = 17, color = LEGEND) { g.fillStyle = color; g.font = `600 ${size}px "Be Vietnam Pro", sans-serif`; g.fillText(words, W / 2 + x * PX, H / 2 - y * PX); },
+    dial(x, y, words, r = 0.0125) { words.forEach((l, n) => { const a = (-60 + (120 * n) / (words.length - 1)) * Math.PI / 180; this.text(x + Math.sin(a) * r * 1.25, y + Math.cos(a) * r, l, 15); }); },
+    window(x, y, words) { g.fillStyle = "#050708"; g.fillRect(W / 2 + (x - 0.0155) * PX, H / 2 - (y + 0.006) * PX, 0.031 * PX, 0.012 * PX); this.text(x, y, words, 46, "#e9f4ff"); },
+  }); });
+  const small = (x, y, z) => { put(new THREE.CylinderGeometry(0.0098, 0.0104, 0.005, 32).rotateX(Math.PI / 2), black, x, y, z - 0.003); put(new THREE.CylinderGeometry(0.0066, 0.0076, 0.012, 32).rotateX(Math.PI / 2), grey, x, y, z + 0.004); put(new THREE.BoxGeometry(0.0013, 0.0105, 0.001), new THREE.MeshLambertMaterial({ color: "#eef3f6" }), x, y, z + 0.0103); };
+  const bar = (x, y, z, color, w = 0.009, h = 0.0014) => put(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, toneMapped: false }), x, y, z);
+
+  // Each pilot's side: attention lights right in front of the eyes, dark until something is wrong
+  const lit = (x, y, color, word) => put(new THREE.PlaneGeometry(0.0225, 0.0074), new THREE.MeshBasicMaterial({ toneMapped: false, map: picture(225, 74, (g) => { g.fillStyle = color; g.fillRect(0, 0, 225, 74); g.fillStyle = "#160c04"; g.font = '700 30px "Be Vietnam Pro", sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("MASTER", 112, 21); g.fillText(word, 112, 54); }) }), x, y, 0.0331);
+  const lights = []; for (const s of [-1, 1]) {
+    const mid = s < 0 ? -0.045 : CENTRE * 2 + 0.045, order = (x) => -s * x;
+    plate(0.36, 0.0225, face(0.36, 0.0225, (d) => { d.key(order(-0.155), 0, "CHRONO", 0.02); d.text(order(-0.1045), 0.001, "SPKR", 15); d.key(order(-0.086), 0, "ATC MSG", 0.018, 0.013); d.key(order(0.012), 0, "SIDE STICK", 0.018, 0.013); d.key(order(0.036), 0, "AUTO LAND", 0.018, 0.013, "#7d3530"); d.key(order(0.078), 0.0043, "MASTER WARN", 0.024, 0.0086, "#8a3a34"); d.key(order(0.078), -0.0049, "MASTER CAUT", 0.024, 0.0086, "#8a6a34"); }), mid, 0.02, 0.0325);
+    small(mid + order(-0.122), 0.0185, 0.0365); const x = mid + order(0.078); lights.push({ warn: lit(x, 0.0243, "#ff3a2a", "WARN"), caution: lit(x, 0.0151, "#ffb02e", "CAUT") });
+  }
+
+  // Control unit: speed, heading, altitude and vertical speed in the middle, a display control panel at each end
+  box(0.594, 0.07, 0.13, slate, CENTRE, 0.033, -0.028, deck, -0.3); box(HALF * 2, 0.066, 0.014, blue, CENTRE, 0.05, 0.034);
+  plate(0.59, 0.06, face(0.59, 0.06, (d) => {
+    d.key(-0.146, -0.0205, "FD"); d.key(-0.0825, -0.0125, "SPD MACH"); d.key(-0.0825, -0.0238, "LOC"); d.key(-0.0135, -0.0125, "AP1"); d.key(0.0035, -0.0125, "AP2"); d.key(-0.005, -0.0238, "A/THR", 0.02); d.key(0.081, -0.0125, "ALT"); d.key(0.081, -0.0238, "APPR");
+    for (const s of [-1, 1]) { ["CSTR", "WPT", "VORD", "NDB", "ARPT"].forEach((l, i) => d.key(s * 0.206 + (i - 2) * 0.0158, 0.0225, l)); ["LS", "VV", "WX", "TERR", "TRAF"].forEach((l, i) => d.key(s * 0.206 + (i - 2) * 0.0158, 0.0108, l)); d.window(s * 0.2695, 0.0175, "1013"); d.text(s * 0.2695, 0.0082, "QNH", 17); d.dial(s * 0.232, -0.0175, ["LS", "VOR", "NAV", "ARC", "PLAN"]); d.dial(s * 0.186, -0.0175, ["ZM", "10", "20", "40", "80", "160"]); }
+  }), CENTRE, 0.05, 0.0412);
+  put(new THREE.PlaneGeometry(0.3, 0.0328), looks.windows, CENTRE, 0.062, 0.0418); for (const x of [-0.115, -0.05, 0.04, 0.1225]) small(CENTRE + x, 0.0305, 0.045); for (const s of [-1, 1]) for (const x of [0.186, 0.232, 0.2695]) small(CENTRE + s * x, x > 0.25 ? 0.0345 : 0.0315, 0.045);
+  const armed = bar(CENTRE - 0.005, 0.0221, 0.0416, "#52ff8f"), guided = bar(CENTRE - 0.146, 0.0253, 0.0416, "#52ff8f");
 
   // Centre: lower screen, then the pedestal
   const slope = new THREE.Group(); slope.position.set(CENTRE, -0.275, 0.0); slope.rotation.x = -0.62; deck.add(slope); box(0.62, 0.34, 0.03, blue, 0, -0.16, -0.03, slope); display("speeds", 0, -0.145, 0, slope); plate(0.07, 0.2, picture(80, 220, buttons(2, 6, "#4d6070", 18)), -0.262, -0.145, -0.013, slope); plate(0.07, 0.2, picture(80, 220, buttons(2, 6)), 0.262, -0.145, -0.013, slope);
@@ -71,9 +92,8 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   // Labels, and the invisible boxes that a mouse can press
   const label = (w, h, texts) => picture(w * 1000, h * 1000, (g, W, H) => { g.fillStyle = "#15191d"; g.beginPath(); g.roundRect(1, 1, W - 2, H - 2, 6); g.fill(); g.strokeStyle = "#7d8b96"; g.lineWidth = 1.5; g.stroke(); g.fillStyle = "#e9f1f6"; g.font = `600 ${Math.round(H * 0.46)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(texts, W / 2, H / 2 + 1); });
   plate(0.074, 0.03, label(0.074, 0.03, "TOGA"), 0, 0.0085, 0.022, pedestal, flat); plate(0.074, 0.03, label(0.074, 0.03, "REV"), 0, 0.0085, 0.285, pedestal, flat); plate(0.1, 0.026, label(0.1, 0.026, "FLAPS"), 0.17, 0.0085, 0.645, pedestal, flat); plate(0.1, 0.026, label(0.1, 0.026, "SPD BRK"), -0.17, 0.0085, 0.645, pedestal, flat);
-  plate(0.044, 0.02, label(0.044, 0.02, "A/THR"), CENTRE, 0.03, 0.0422); const armed = put(new THREE.PlaneGeometry(0.026, 0.0028), new THREE.MeshBasicMaterial({ color: "#52ff8f", toneMapped: false }), CENTRE, 0.0405, 0.0424);
   const hits = [], unseen = new THREE.MeshBasicMaterial({ visible: false }), hit = (act, w, h, d, x, y, z, parent = deck) => { const m = put(new THREE.BoxGeometry(w, h, d), unseen, x, y, z, parent); m.userData.act = act; hits.push(m); };
-  hit("gear", 0.06, 0.15, 0.08, 0.69, row + 0.01, 0.02); hit("speedDown", 0.03, 0.05, 0.03, CENTRE - 0.131, 0.045, 0.05); hit("speedUp", 0.03, 0.05, 0.03, CENTRE - 0.1, 0.045, 0.05); hit("athr", 0.05, 0.028, 0.02, CENTRE, 0.033, 0.045);
+  hit("gear", 0.06, 0.15, 0.08, 0.69, row + 0.01, 0.02); hit("speedDown", 0.03, 0.05, 0.03, CENTRE - 0.131, 0.045, 0.05); hit("speedUp", 0.03, 0.05, 0.03, CENTRE - 0.1, 0.045, 0.05); hit("athr", 0.024, 0.013, 0.012, CENTRE - 0.005, 0.0262, 0.043);
 
   // Left console with the sidestick and the steering wheel for taxiing
   const side = new THREE.Group(); side.position.set(-0.56, -0.36, 0.42); deck.add(side); box(0.36, 0.3, 0.95, blue, 0, -0.15, 0, side); box(0.33, 0.012, 0.9, slate, 0, 0.002, 0, side); box(0.07, 0.35, 1.2, blue, -0.2, 0.08, 0, side, 0, 0, -0.16);
@@ -100,7 +120,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
       if (!deck.visible) return;
       const dim = night ? 0.78 : 1; for (const m of Object.values(looks)) m.color.setScalar(dim);
       const pull = s.reversePos > 0.02 ? 0.5 + 0.25 * s.reversePos : 0.42 - 0.95 * s.lever; for (const l of levers) l.rotation.x = pull;
-      gearLever.rotation.x = s.gearDown ? Math.PI * 0.86 : 0; stick.rotation.set(-(s.stick?.pitch ?? 0) * -0.28, 0, -(s.stick?.roll ?? 0) * 0.28); flaps.rotation.x = -0.5 + (s.flapPos / 4) * 1; speedbrake.rotation.x = -0.5 + s.spoiler; armed.visible = s.autothrust;
+      gearLever.rotation.x = s.gearDown ? Math.PI * 0.86 : 0; stick.rotation.set(-(s.stick?.pitch ?? 0) * -0.28, 0, -(s.stick?.roll ?? 0) * 0.28); flaps.rotation.x = -0.5 + (s.flapPos / 4) * 1; speedbrake.rotation.x = -0.5 + s.spoiler; armed.visible = s.autothrust; guided.visible = Boolean(s.assist?.director && !s.ilsOut); for (const l of lights) { l.warn.visible = Boolean(s.overspeed || s.windshear) && s.t % 0.6 < 0.35; l.caution.visible = s.engines.some((e) => e.failed); }
       frame++; for (const c of canvases) if (still !== s.runway + s.mode || (frame + c.due) % c.every === 0) c.draw(s); still = s.runway + s.mode;
     },
   };
