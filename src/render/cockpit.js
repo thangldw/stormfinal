@@ -28,7 +28,6 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const put = (geometry, material, x, y, z, parent = deck, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
   const box = (w, h, d, m, x, y, z, parent, rx, ry, rz) => put(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.22), m, x, y, z, parent, rx, ry, rz);
   const plate = (w, h, texture, x, y, z, parent, rx, ry) => put(new THREE.PlaneGeometry(w, h), mat("#ffffff", { map: texture }), x, y, z, parent, rx, ry);
-  const knob = (x, y, z, r = 0.011, parent = deck) => { put(new THREE.CylinderGeometry(r, r * 1.12, 0.022, 20).rotateX(Math.PI / 2), knobs, x, y, z, parent); return put(new THREE.BoxGeometry(r * 0.25, r * 1.6, 0.003), black, x, y, z + 0.0115, parent); };
 
   // Screens. A canvas is shared where both pilots see the same thing.
   const canvases = [], surfaceOf = (draw, every, [w, h] = SCREEN) => {
@@ -44,9 +43,9 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const row = -TALL / 2 - 0.014; box(2.6, 0.31, 0.03, blue, CENTRE, row - 0.012, -0.03);
   display("flight", 0, row, 0); display("warning", CENTRE, row, 0); display("flight", CENTRE * 2, row, 0);
   display("chart", -0.424, row, 0.034, deck, 0, 0.17); display("chart", CENTRE * 2 + 0.424, row, 0.034, deck, 0, -0.17);
-  const strip = picture(56, 260, (g) => { g.fillStyle = "#5a6873"; g.fillRect(0, 0, 56, 260); g.fillStyle = LEGEND; g.font = "7px sans-serif"; g.textAlign = "center"; g.fillText("AIR DATA", 28, 116); g.fillText("ATT HDG", 28, 176); g.fillStyle = "#3c4e5e"; for (let i = 0; i < 9; i++) g.fillRect(12, 18 + i * 9, 32, 4); });
-  for (const x of [0.23, 0.69]) plate(0.046, 0.25, strip, x, row, -0.0135); knob(0.23, row - 0.022, -0.004); knob(0.23, row - 0.08, -0.004);
-  const gearLever = new THREE.Group(); gearLever.position.set(0.69, row - 0.03, -0.005); deck.add(gearLever); box(0.007, 0.07, 0.012, grey, 0, 0.028, 0.012, gearLever); put(new THREE.CylinderGeometry(0.015, 0.015, 0.012, 20).rotateZ(Math.PI / 2), knobs, 0, 0.066, 0.022, gearLever); knob(0.69, row - 0.09, -0.004);
+  const strip = picture(56, 260, (g) => { g.fillStyle = "#5a6873"; g.fillRect(0, 0, 56, 260); g.fillStyle = "#3c4e5e"; for (let i = 0; i < 9; i++) g.fillRect(12, 18 + i * 9, 32, 4); });
+  for (const x of [0.23, 0.69]) plate(0.046, 0.25, strip, x, row, -0.0135);
+  const gearLever = new THREE.Group(); gearLever.position.set(0.69, row - 0.03, -0.005); deck.add(gearLever); box(0.007, 0.07, 0.012, grey, 0, 0.028, 0.012, gearLever); put(new THREE.CylinderGeometry(0.015, 0.015, 0.012, 20).rotateZ(Math.PI / 2), knobs, 0, 0.066, 0.022, gearLever);
   box(0.42, 0.03, 0.09, slate, 0, -0.298, 0.03); box(0.36, 0.006, 0.1, rubber, 0, -0.281, 0.035); // table under the screen
 
   // Glareshield, kept low for the view outside: dark top with a padded edge, and only the controls that do something here
@@ -59,7 +58,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const lights = [-0.123, CENTRE * 2 + 0.123].map((x) => { put(new THREE.PlaneGeometry(0.0265, 0.0205), black, x, 0.0195, 0.0328); return { warn: lamp2(x, 0.0243, "WARN", "#ff3a2a"), caution: lamp2(x, 0.0147, "CAUT", "#ffb02e") }; });
   // Control unit: one low block with speed, heading, altitude and vertical speed
   box(HALF * 2 - 0.006, 0.04, 0.09, slate, CENTRE, 0.024, -0.012, deck, -0.1); box(HALF * 2, 0.048, 0.014, blue, CENTRE, 0.0305, 0.034);
-  put(new THREE.PlaneGeometry(0.25, 0.0273), looks.windows, CENTRE, 0.0392, 0.0418); for (const x of [-0.0957, -0.0449, 0.0332, 0.1016]) small(CENTRE + x, 0.0155, 0.045);
+  put(new THREE.PlaneGeometry(0.25, 0.0273), looks.windows, CENTRE, 0.0392, 0.0418); small(CENTRE - 0.0957, 0.0155, 0.045); // the speed knob
   plate(0.026, 0.0115, picture(260, 115, (g) => { g.fillStyle = "#12161a"; g.fillRect(0, 0, 260, 115); g.fillStyle = "#e4ecf1"; words(g, ["A/THR"], 260, 82, 50); }), CENTRE - 0.006, 0.0157, 0.0413); const armed = put(new THREE.PlaneGeometry(0.014, 0.0018), new THREE.MeshBasicMaterial({ color: "#52ff8f", toneMapped: false }), CENTRE - 0.006, 0.0118, 0.0416);
 
   // Centre: lower screen, then the pedestal
@@ -71,7 +70,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   box(0.13, 0.05, 0.2, slate, 0, 0.012, 0.15, pedestal);
   const levers = [-1, 1].map((s) => { const l = new THREE.Group(); l.position.set(s * 0.027, -0.02, 0.16); pedestal.add(l); box(0.03, 0.12, 0.05, grey, 0, 0.085, 0, l); box(0.046, 0.034, 0.05, black, 0, 0.16, 0.004, l); put(new THREE.CylinderGeometry(0.007, 0.007, 0.01, 14).rotateZ(Math.PI / 2), mat("#d23a30"), s * 0.026, 0.16, 0.004, l); return l; });
   const handle = (x, z) => { box(0.05, 0.008, 0.17, black, x, 0.008, z, pedestal); const h = new THREE.Group(); h.position.set(x, -0.01, z); pedestal.add(h); box(0.01, 0.08, 0.014, grey, 0, 0.05, 0, h); box(0.05, 0.022, 0.026, black, 0, 0.095, 0, h); return h; };
-  const speedbrake = handle(-0.17, 0.53), flaps = handle(0.17, 0.53); for (const x of [-0.06, 0, 0.06]) { const k = put(new THREE.CylinderGeometry(0.012, 0.014, 0.022, 20), knobs, x, 0.018, 0.53, pedestal); k.castShadow = false; }
+  const speedbrake = handle(-0.17, 0.53), flaps = handle(0.17, 0.53);
 
   // Labels, and the invisible boxes that a mouse can press
   const label = (w, h, texts) => picture(w * 1000, h * 1000, (g, W, H) => { g.fillStyle = "#15191d"; g.beginPath(); g.roundRect(1, 1, W - 2, H - 2, 6); g.fill(); g.strokeStyle = "#7d8b96"; g.lineWidth = 1.5; g.stroke(); g.fillStyle = "#e9f1f6"; g.font = `600 ${Math.round(H * 0.46)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(texts, W / 2, H / 2 + 1); });
