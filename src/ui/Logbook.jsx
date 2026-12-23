@@ -6,7 +6,7 @@ export default function Logbook({ L, progress, commit, close }) {
   const [message, setMessage] = useState(""), { ui } = L, { log } = progress, hours = L.ui.hours(Math.floor(log.seconds / 3600), Math.floor((log.seconds % 3600) / 60));
   const rows = [[ui.flights, number(L, log.flights)], [ui.time, hours], [ui.landings, number(L, log.landings)], [ui.takeoffs, number(L, log.takeoffs)], [ui.goArounds, number(L, log.goArounds)], [ui.failed, number(L, log.failed)],
     [ui.average, log.landings ? `${Math.round(log.fpmSum / log.landings)} ${L.perMinute}` : "–"], [ui.softest, log.softest === null ? "–" : `${log.softest} ${L.perMinute}`], [ui.longest, ui.days(progress.daily?.longest ?? 0)]];
-  const title = (e) => (e.id === "daily" ? ui.dailyTitle : e.id ? L.missions[e.id][0] : `${L.modes[e.mode]} ${L.runways[e.runway]}`);
+  const title = (e) => (e.id === "daily" ? ui.dailyTitle : e.id === "ladder" ? ui.ladder : e.id ? L.missions[e.id][0] : `${L.modes[e.mode]} ${L.runways[e.runway]}`);
   const save = () => { const a = document.createElement("a"), url = URL.createObjectURL(new Blob([exportProgress(progress)], { type: "application/json" })); a.href = url; a.download = "stormfinal-progress.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
   const load = async (e) => { const input = e.target, file = input.files[0]; if (!file) return; const merged = file.size < 1e6 ? importProgress(progress, await file.text().catch(() => "")) : null; input.value = ""; if (merged) commit(merged); setMessage(merged ? ui.imported : ui.badFile); };
   return (

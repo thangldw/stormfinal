@@ -4,6 +4,7 @@ import { RUNWAYS } from "../data/runways.js";
 import { DEG, clamp } from "../sim/units.js";
 import { visibilityAt } from "../sim/weather.js";
 import { buildAircraft } from "./aircraft.js";
+import { buildGhost, buildSmoke } from "./effects.js";
 import { buildCockpit } from "./cockpit.js";
 import { buildHaneda } from "./haneda.js";
 import { buildNoibai } from "./noibai.js";
@@ -21,8 +22,8 @@ const SUN = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
 /** Light through the day. Sun azimuth is true, height in degrees; `golden` warms the low sky, `glowing` switches city and apron lights on. */
 const TIMES = {
   day: { haze: "#c9d3dc", golden: 0, glowing: 0, sun: "#ffe3bd", power: 2.6, fill: 1.7, lamp: 1, expose: 1.05 },
-  dusk: { azimuth: 292, height: 3.6, haze: "#b99a92", golden: 1, glowing: 0.75, sun: "#ff9a55", power: 2.5, fill: 1.05, lamp: 1.45, expose: 1.08 },
-  dawn: { azimuth: 78, height: 5.5, haze: "#bfb0b4", golden: 0.72, glowing: 0.35, sun: "#ffc088", power: 2.4, fill: 1.2, lamp: 1.3, expose: 1.1 },
+  dusk: { azimuth: 292, height: 3.6, haze: "#b99a92", golden: 1, glowing: 0.75, sun: "#ff9a55", power: 2.5, fill: 1.35, lamp: 1.45, expose: 1.08 },
+  dawn: { azimuth: 78, height: 5.5, haze: "#bfb0b4", golden: 0.72, glowing: 0.35, sun: "#ffc088", power: 2.4, fill: 1.4, lamp: 1.3, expose: 1.1 },
   night: { haze: "#c9d3dc", golden: 0, glowing: 1, sun: "#ffe3bd", power: 2.6, fill: 1.7, lamp: 1.75, expose: 1.05 },
 };
 const HAZE = new THREE.Color("#c9d3dc");
@@ -97,9 +98,10 @@ function runwayMaterial(length, width) {
       .replace("#include <color_fragment>", `#include <color_fragment>
         float dist = length(seen), close = exp(-dist / 220.0), mid = exp(-dist / 1500.0), end = min(rw.x, ${length.toFixed(1)} - rw.x), off = abs(rw.y);
         float tone = 1.0 + (fbm(rw * vec2(0.02, 0.09)) - 0.5) * 0.34 + (hash(floor(vec2(rw.x / 60.0, (rw.y + 100.0) / 7.5))) - 0.5) * 0.10 * mid;
-        tone *= 1.0 + (noise(rw * 11.0) * 0.6 + noise(rw * 29.0) * 0.4 - 0.5) * 0.30 * close;
+        vec2 r1 = mat2(0.8, 0.6, -0.6, 0.8) * rw, r2 = mat2(0.42, 0.9075, -0.9075, 0.42) * rw, fw = fwidth(rw); float px = max(fw.x, fw.y); // each grain size fades out before it is finer than the screen
+        tone *= 1.0 + (noise(r1 * 9.0) - 0.5) * 0.16 * (1.0 - smoothstep(0.02, 0.07, px)) + (noise(r2 * 23.0) - 0.5) * 0.16 * (1.0 - smoothstep(0.008, 0.028, px)) + (noise(r1 * 57.0) - 0.5) * 0.12 * (1.0 - smoothstep(0.003, 0.011, px)) + (noise(r2 * 0.9) - 0.5) * 0.07 * (1.0 - smoothstep(0.2, 0.7, px));
         vec2 thin = fwidth(rw) + 0.04; float joint = smoothstep(3.75 - thin.y, 3.75, abs(fract(rw.y / 7.5) - 0.5) * 7.5) + 0.7 * smoothstep(30.0 - thin.x, 30.0, abs(fract(rw.x / 60.0) - 0.5) * 60.0); tone *= 1.0 - 0.16 * joint * mid;
-        float groove = 0.5 + 0.5 * sin(rw.x * 34.0); tone *= 1.0 - 0.10 * groove * exp(-dist / 28.0);
+        float groove = 0.5 + 0.5 * sin(rw.x * 34.0); tone *= 1.0 - 0.045 * groove * (1.0 - smoothstep(0.012, 0.045, fw.x));
         float zone = smoothstep(120.0, 330.0, end) * (1.0 - smoothstep(620.0, 1050.0, end)), tracks = exp(-pow((off - 4.9) / 2.3, 2.0)) + 0.35 * exp(-pow(off / 6.5, 2.0));
         float streak = 0.55 + 0.45 * noise(vec2(rw.x * 0.012, rw.y * 2.6)) + 0.35 * (noise(vec2(rw.x * 0.05, rw.y * 6.0)) - 0.5);
         diffuseColor.rgb *= tone * (1.0 - clamp(tracks * streak * (0.68 * zone + 0.14), 0.0, 0.78));
@@ -259,13 +261,13 @@ const TOWER = { HND34L: [1000, 820, 112], HAN11R: [1660, 660, 94] }; // eye of t
 export function createWorld(canvas, { reducedMotion = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(), handheld = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
   scene.fog = new THREE.FogExp2(HAZE, 0.000052);
   const camera = new THREE.PerspectiveCamera(48, 1, 3, 60000);
   camera.rotation.order = "YXZ";
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks();
-  scene.add(dome, sea, fill, rain);
+  const smoke = buildSmoke(seeded, AIR); scene.add(dome, sea, fill, rain, smoke.points);
   const beam = new THREE.SpotLight("#fff2dc", 0, 900, 0.36, 0.85, 1.15); scene.add(beam, beam.target); // landing lights, night only
   const sun = new THREE.DirectionalLight("#ffe3bd", 2.6); sun.position.copy(SUN); scene.add(sun, sun.target);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 260 }); sun.shadow.bias = -0.0022; sun.shadow.normalBias = 0.12; // the aircraft shades itself
@@ -273,7 +275,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   const studio = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer); studio.add(sky()); let mirror = pmrem.fromScene(studio, 0, 0.1, 100), hour = "day";
   const papi = Array.from({ length: 4 }, () => [PAPI_X, 0, 0.9, "#ffffff", 1.9]);
   let ready = Promise.resolve(), group = null, lightPoints = null, papiPoints = null, current = null, jolt = 0, sway = 0, ratio = 1, yaw = 0, tilt = 0;
-  const look = { yaw: 0, tilt: 0 }, target = new THREE.Vector3(), jet = buildAircraft(lights, { detail: Math.min(renderer.capabilities.maxTextureSize, window.matchMedia?.("(pointer: coarse)").matches ? 2048 : 4096) }); scene.add(jet.group, jet.shadow);
+  const look = { yaw: 0, tilt: 0 }, target = new THREE.Vector3(), jet = buildAircraft(lights, { detail: Math.min(renderer.capabilities.maxTextureSize, handheld ? 2048 : (navigator.deviceMemory ?? 8) >= 8 && renderer.capabilities.maxTextureSize >= 16384 ? 8192 : 4096), fine: !handheld }), ghost = buildGhost(jet, AIR); scene.add(jet.group, jet.shadow, ghost.group); let touches = [], moment = null;
   jet.group.traverse((o) => { if (o.material?.isMeshStandardMaterial) o.material.envMap = mirror.texture; });
   const cockpit = buildCockpit(mirror.texture, { sharp: Math.min(2, Math.max(1.4, window.devicePixelRatio || 1)) }), attitude = new THREE.Quaternion(); renderer.autoClear = false;
   // Slow machines get fewer pixels, never slower physics.
@@ -296,7 +298,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   function setHour(name, heading) {
     const t = TIMES[name], key = `${name}${heading}`; if (key === hour) return; hour = key;
     if (t.azimuth === undefined) SUN.set(-0.62, 0.3, -0.72).normalize(); else { const a = (t.azimuth - heading) * DEG, e = t.height * DEG; SUN.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }
-    CLEAR_HAZE.set(t.haze); HAZE.copy(CLEAR_HAZE); AIR.golden.value = t.golden; AIR.overcast.value = AIR.inside.value = AIR.night.value = 0; sun.color.set(t.sun); fill.color.set(t.golden ? "#cdb9cf" : "#cfe0f2"); renderer.toneMappingExposure = t.expose;
+    CLEAR_HAZE.set(t.haze); HAZE.copy(CLEAR_HAZE); AIR.golden.value = t.golden; AIR.overcast.value = AIR.inside.value = AIR.night.value = 0; sun.color.set(t.sun); fill.color.set(t.golden ? "#b4bcd4" : "#cfe0f2"); renderer.toneMappingExposure = t.expose;
     const old = mirror; mirror = pmrem.fromScene(studio, 0, 0.1, 100); jet.group.traverse((o) => { if (o.material?.envMap) o.material.envMap = mirror.texture; }); cockpit.scene.environment = mirror.texture; old.dispose();
   }
   /** Places the camera for an outside view and returns its height. */
@@ -306,6 +308,9 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     if (view === "tower") {
       const [x, y, h] = TOWER[current]; camera.position.copy(at(x, y, h)); const d = camera.position.distanceTo(target);
       camera.fov = clamp((2 * Math.atan(75 / d)) / DEG, 2.2, wide);
+    } else if (view === "moment" && moment) {
+      // Beside the runway, a little past the place it happens, on the sunny side
+      const side = SUN.x < 0 ? -1 : 1; camera.position.copy(at(moment.x + 150, side * 52, 2.4)); const d = camera.position.distanceTo(target); camera.fov = clamp((2 * Math.atan(29 / d)) / DEG, 6, 62);
     } else {
       const a = s.psi + Math.PI + 0.35 - yaw * 1.6, up = clamp(0.2 + tilt * 1.4, 0.02, 1.3), d = 92;
       camera.position.copy(at(s.x + Math.cos(a) * Math.cos(up) * d, s.y + Math.sin(a) * Math.cos(up) * d, Math.max(s.h + 5.5 + Math.sin(up) * d, 2.5))); camera.fov = wide;
@@ -331,13 +336,23 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   const white = new THREE.Color("#fff6e6"), red = new THREE.Color("#ff2416");
   const eye = new THREE.Vector3();
 
-  let limit = [1.35, 0.35], shown = "cockpit";
+  let limit = [1.35, 0.35], shown = "cockpit"; const caster = new THREE.Raycaster(), pointer = new THREE.Vector2();
   return {
     load,
     ready: () => ready,
     quality: () => quality,
     /** Head movement in radians; the view eases toward it. */
     look(y, t) { look.yaw = clamp(y, -limit[0], limit[0]); look.tilt = clamp(t, -limit[1], limit[1]); return look; },
+    /** Where tyres met the runway: { t, x, y, v, k }. */
+    setTouches(list) { touches = list; },
+    /** The place the "moment" camera waits for. */
+    setMoment(m) { moment = m; },
+    /** An earlier flight to draw as a ghost, or null. */
+    setGhost(g) { ghost.show(g); },
+    /** The control of the flight deck under a point of the picture (0 to 1 from the top left), or null. */
+    pick(x, y) { if (!deck || shown !== "cockpit") return null; caster.setFromCamera(pointer.set(x * 2 - 1, 1 - y * 2), cockpit.camera); return caster.intersectObjects(cockpit.hits, false)[0]?.object.userData.act ?? null; },
+    /** Draws one picture of a given size and hands the canvas over before the screen is updated. */
+    snap(s, view, w, h, use) { const [oldW, oldH, oldRatio] = [width, height, ratio]; width = w; height = h; ratio = Math.max(1, h / 900); renderer.setPixelRatio(1); renderer.setSize(w, h, false); seated = null; this.render(s, 0, view); use(canvas); width = oldW; height = oldH; ratio = oldRatio; fit(); seated = null; },
     /** A camera fixed to the aircraft, for checking the model. */
     set free(v) { free = v; },
     looking: () => [look.yaw, look.tilt],
@@ -348,7 +363,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     render(s, dt, view = "cockpit") {
       watchSpeed(dt);
       if (view !== shown) { shown = view; limit = view === "chase" ? [2, 0.8] : [1.35, 0.35]; look.yaw = look.tilt = yaw = tilt = 0; seated = null; }
-      const inside = view === "cockpit"; seat(inside); if (inside && deck) limit = [1.35, 0.75]; jet.group.visible = jet.shadow.visible = !inside; sun.castShadow = !inside;
+      const inside = view === "cockpit"; seat(inside); if (inside && deck) limit = [1.35, 1.05]; jet.group.visible = jet.shadow.visible = !inside; sun.castShadow = !inside;
       const ct = Math.cos(s.theta), st = Math.sin(s.theta), cp = Math.cos(s.psi), sp = Math.sin(s.psi);
       const { forward, up } = A350.eye;
       let ex = s.x + (forward * ct - up * st) * cp, ey = s.y + (forward * ct - up * st) * sp;
@@ -382,6 +397,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
       beam.intensity = night * 1500; beam.position.set(ey, eh - 3, -ex); beam.target.position.set(ey + 100 * sp, eh - 3 + 100 * Math.tan(s.theta - 5.5 * DEG), -(ex + 100 * cp)); beam.target.updateMatrixWorld();
       rain.material.opacity = night ? 0.1 : 0.3;
       rain.visible = w.rain > 0.05; if (rain.visible) rain.userData.update(eye, s, w.rain);
+      smoke.update(s, touches, renderer.domElement.height);
       sea.position.set(eye.x, 0, eye.z); AIR.time.value = s.t;
       sea.visible = RUNWAYS[current].airport === "HND";
       group.userData.update?.(s.t, w);

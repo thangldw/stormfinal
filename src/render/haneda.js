@@ -26,7 +26,7 @@ export function buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMat
   number.position.copy(at(64, 0)); number.renderOrder = -4; group.add(number);
 
   // Buildings
-  const mat = (color) => new THREE.MeshLambertMaterial({ color }), wall = mat("#d3d6d6"), roof = mat("#eceeed"), glass = mat("#4f6b80"), steel = mat("#8a9196"), rust = mat("#c8552f"), white = mat("#f0f1ef");
+  const mat = (color) => new THREE.MeshLambertMaterial({ color }), wall = mat("#d3d6d6"), roof = mat("#eceeed"), glass = mat("#4f6b80"), steel = mat("#8a9196"), rust = mat("#a4523c"), white = mat("#f0f1ef");
   glass.emissive.set("#ffcf8f"); glass.emissiveIntensity = 0;
   const box = (x, y, l, w, h, m, z = 0, turn = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.copy(at(x, y, z + h / 2)); b.rotation.y = turn; group.add(b); return b; };
   // The control tower: slim shaft, wide cab

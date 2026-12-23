@@ -3,11 +3,16 @@ import { clamp } from "./sim/units.js";
 // Everything is synthesised; height calls use the browser's own English voice when it has one.
 const SPOKEN = { 1000: "one thousand", 500: "five hundred", 100: "one hundred", 50: "fifty", 40: "forty", 30: "thirty", 20: "twenty", 10: "ten", MINIMUM: "minimum", RETARD: "retard", V1: "vee one", ROTATE: "rotate", SPOILERS: "spoilers", "REVERSE GREEN": "reverse green", "SEVENTY KNOTS": "seventy knots", "ONE HUNDRED": "one hundred", "POSITIVE CLIMB": "positive climb", WINDSHEAR: "windshear, windshear, windshear" };
 
+/** Radio and crew speak one after the other; height calls go first. */
+const WAIT = 7000;
+
 export function createAudio() {
   const Context = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, n = null, muted = false, voice = null, quietNow = true, lastTouch = 0;
+  let ctx = null, n = null, muted = false, voice = null, voices = [], lines = [], talking = null, tap = null, quietNow = true, lastTouch = 0;
 
-  const pickVoice = () => { const all = window.speechSynthesis?.getVoices?.() ?? []; voice = all.find((v) => /en[-_](GB|US)/.test(v.lang) && v.localService) ?? all.find((v) => v.lang.startsWith("en")) ?? null; };
+  const pickVoice = () => { const all = window.speechSynthesis?.getVoices?.() ?? []; voice = all.find((v) => /en[-_](GB|US)/.test(v.lang) && v.localService) ?? all.find((v) => v.lang.startsWith("en")) ?? null;
+    // Real voices only: macOS also lists singing and robot ones
+    const good = all.filter((v) => /^en[-_]/.test(v.lang) && v.localService && /Samantha|Daniel|Karen|Moira|Rishi|Tessa|Alex|Microsoft|Google/i.test(v.name) && v !== voice); voices = [good[0] ?? voice, good.find((v) => v.lang !== good[0]?.lang) ?? good[1] ?? voice]; };
   function build() {
     const len = ctx.sampleRate * 3, buffer = ctx.createBuffer(1, len, ctx.sampleRate), data = buffer.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
@@ -43,16 +48,28 @@ export function createAudio() {
     const synth = window.speechSynthesis; if (!synth || muted) return;
     if (!voice) pickVoice();
     if (!voice) return; // captions still show every call
-    synth.cancel(); const u = new SpeechSynthesisUtterance(SPOKEN[text] ?? text.toLowerCase());
+    // A height call cuts a radio line only near the ground; higher up it waits its turn
+    if (!talking || !/^(1000|500|ONE HUNDRED)$/.test(text)) { talking = null; synth.cancel(); }
+    const u = new SpeechSynthesisUtterance(SPOKEN[text] ?? text.toLowerCase());
     u.voice = voice; u.lang = voice.lang; u.rate = /^\d\d$/.test(text) ? 1.5 : 1.2; u.pitch = 0.75; u.volume = 1; synth.speak(u);
   }
+  /** Starts the next radio line when nobody is talking. */
+  function converse() {
+    const synth = window.speechSynthesis; if (!lines.length || !synth || synth.speaking || synth.pending) return;
+    const line = lines.shift(); if (performance.now() - line.at > WAIT) return converse();
+    if (!voice) pickVoice(); if (!voice) return; const tower = line.who === "tower", u = new SpeechSynthesisUtterance(line.say), me = { line };
+    u.voice = voices[tower ? 0 : 1] ?? voice; u.lang = u.voice.lang; u.rate = tower ? 1.18 : 1.1; u.pitch = tower ? 1.05 : 0.95; u.volume = tower ? 0.8 : 0.9; u.onend = u.onerror = () => { if (talking === me) { talking = null; if (tower) click(); } };
+    talking = me; if (tower) click(); synth.speak(u);
+  }
+  const click = () => { if (n && !muted) safely(() => burst(2400, 0.09, 0.22, "bandpass")); };
+  const hush = () => { lines = []; talking = null; window.speechSynthesis?.cancel(); };
   const safely = (fn) => { try { fn(); } catch { /* sound is optional: never interrupt a flight */ } };
 
   return {
     /** Must run inside a click or key press, or the browser keeps the context silent. */
     start() { safely(() => { if (!Context) return; if (!ctx) { ctx = new Context(); build(); pickVoice(); } ctx.resume(); quietNow = false; set(n.out.gain, muted ? 0 : 0.8, 0.3); }); },
     update(s) {
-      if (!n || quietNow) return;
+      if (!n || quietNow) return; if (!muted) safely(converse);
       safely(() => {
         const [a, b] = s.engines.map((e) => e.n1 / 100), power = (a ** 2 + b ** 2) / 2, rev = s.reversePos, q = clamp(s.ias / 90, 0, 1.6) ** 2;
         set(n.roar.g, 0.16 + power * 0.5 + rev * power * 0.8); set(n.roar.f, 170 + power * 420 + rev * 260);
@@ -77,8 +94,12 @@ export function createAudio() {
         if (e.type === "engine-failure" || e.type === "tail-strike") chime([990, 990, 990], 0.22);
       });
     },
-    setMuted(b) { muted = b; if (b) window.speechSynthesis?.cancel(); if (n && !quietNow) safely(() => set(n.out.gain, b ? 0 : 0.8)); },
-    quiet() { quietNow = true; window.speechSynthesis?.cancel(); if (n) safely(() => set(n.out.gain, 0, 0.12)); },
+    /** Queues a line of the tower or the other pilot. */
+    radio(line) { if (n && !muted) lines.push({ ...line, at: performance.now() }); },
+    /** The sound as a stream, for recording a clip. Spoken words are not part of it. */
+    stream() { if (!n) return null; tap ??= ctx.createMediaStreamDestination(); n.meter.connect(tap); return tap.stream; },
+    setMuted(b) { muted = b; if (b) hush(); if (n && !quietNow) safely(() => set(n.out.gain, b ? 0 : 0.8)); },
+    quiet() { quietNow = true; hush(); if (n) safely(() => set(n.out.gain, 0, 0.12)); },
     /** Loudness and peak of the last moment, for checks. */
     level() { if (!n) return { rms: 0, peak: 0 }; const d = new Float32Array(2048); n.meter.getFloatTimeDomainData(d); let sum = 0, peak = 0; for (const v of d) { sum += v * v; peak = Math.max(peak, Math.abs(v)); } return { rms: Math.sqrt(sum / d.length), peak }; },
   };

@@ -1,6 +1,6 @@
 // Flies the built game in Chrome. Needs `npm run build` first. Screenshots go to work/.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 
@@ -87,7 +87,7 @@ const night = async () => {
   const p = await open({ width: 1280, height: 760 });
   const join = (h) => p.evaluate((h) => { const s = window.stormfinal.s; s.h = h; s.x = 291 - h / 0.0524; }, h);
   await start(p, /về đêm/); await join(300); await p.waitForTimeout(600); await p.screenshot({ path: "work/night-far.png" }); await join(60); await p.waitForTimeout(600); await p.screenshot({ path: "work/night-near.png" });
-  await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Về menu" }).click(); await start(p, /Một động cơ/); await join(180); await p.waitForTimeout(600); await p.screenshot({ path: "work/night-haneda.png" });
+  await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Về menu" }).click(); await start(p, /^Một động cơ(?! trong)/); await join(180); await p.waitForTimeout(600); await p.screenshot({ path: "work/night-haneda.png" });
   await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Về menu" }).click(); await start(p, "Windshear"); await p.evaluate(() => { const s = window.stormfinal.s; s.x = s.shear.x - s.shear.radius; s.h = (291 - s.x) * 0.0524; });
   await p.waitForFunction(() => window.stormfinal.s.windshear, null, { timeout: 15000 }); await p.waitForTimeout(200); assert.match(await p.locator(".hint").innerText(), /WINDSHEAR/); await p.screenshot({ path: "work/windshear.png" }); await p.keyboard.press("t"); await p.waitForTimeout(300); assert.match(await p.locator(".hint").innerText(), /Giữ mũi cao/); console.log("windshear ok");
 };
@@ -121,14 +121,14 @@ const phone = async () => {
 // A new player: locked missions, language choice kept, daily flight, logbook, export and import, gamepad.
 const career = async () => {
   const p = await open({ width: 1280, height: 860 }, { saved: null, locale: "en-GB", init: () => { window.pad = null; navigator.getGamepads = () => [window.pad]; window.press = (i, on = true) => { window.pad ??= { connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }; } });
-  assert.equal(await p.locator(".missions button:disabled").count(), 9); await p.getByRole("button", { name: /Today/ }).click(); await p.waitForTimeout(500); await p.screenshot({ path: "work/menu-en.png" });
+  assert.equal(await p.locator(".missions button:disabled").count(), 15); await p.getByRole("button", { name: /Today/ }).click(); await p.waitForTimeout(500); await p.screenshot({ path: "work/menu-en.png" });
   await p.getByLabel("Language").selectOption("ja"); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world); assert.match(await p.locator(".hub").innerText(), /今日のチャレンジ/); assert.equal(await p.evaluate(() => document.documentElement.lang), "ja"); await p.screenshot({ path: "work/menu-ja.png" });
   await p.evaluate(() => window.press(9)); await p.waitForSelector(".phase-flying"); await p.waitForTimeout(200); await p.evaluate(() => { window.press(9, false); window.press(3); window.pad.axes[0] = 1; }); await p.waitForTimeout(400);
   const v = await p.evaluate(() => [window.stormfinal.s.gearDown, window.stormfinal.s.stick.roll]); assert.ok(v[0] && v[1] > 0.3, "gamepad flies"); await p.evaluate(() => { window.pad = null; window.stormfinal.s.h = -2; window.stormfinal.s.x = -900; });
   await p.waitForSelector(".result.bad"); await p.screenshot({ path: "work/result-ja.png" }); await p.getByRole("button", { name: "別のフライトを選ぶ" }).click(); await p.getByRole("button", { name: "フライト記録" }).click();
   await p.locator('input[type="file"]').setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") }); await p.waitForFunction(() => /ではありません/.test(document.querySelector('[role="status"]').textContent));
   await p.locator('input[type="file"]').setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ game: "stormfinal", ...seeded })) }); await p.waitForFunction(() => /統合/.test(document.querySelector('[role="status"]').textContent)); await p.screenshot({ path: "work/logbook-ja.png" });
-  const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "記録を書き出す" }).click()]); assert.equal(file.suggestedFilename(), "stormfinal-progress.json"); await p.getByRole("button", { name: "閉じる" }).click(); assert.equal(await p.locator(".missions button:disabled").count(), 0); console.log("career ok");
+  const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "記録を書き出す" }).click()]); assert.equal(file.suggestedFilename(), "stormfinal-progress.json"); await p.getByRole("button", { name: "閉じる" }).click(); assert.equal(await p.locator(".missions button:disabled").count(), 6); console.log("career ok");
 };
 // Saves everything on the first visit, then the server goes away and both airports still fly.
 const offline = async () => {
@@ -142,6 +142,27 @@ const offline = async () => {
   for (const name of [/Nội Bài/, /Haneda/]) { await q.locator(".free").getByRole("button", { name }).or(q.locator(".free label").filter({ hasText: name })).first().click(); await q.evaluate(() => window.stormfinal.world.ready()); }
   await q.getByRole("button", { name: "Bắt đầu bay" }).click(); await q.waitForSelector(".phase-flying"); await q.waitForTimeout(500); await q.screenshot({ path: "work/offline.png" }); await c.close(); console.log("offline ok");
 };
-const all = { landing, takeoff, small, clouds, reject, night, phone, career, offline };
+// The storm ladder, then a picture and a clip of the touchdown, then the same flight as a link for a friend.
+const share = async () => {
+  const p = await open({ width: 1440, height: 860 }); await start(p, "Leo bão"); assert.match(await p.locator(".messages").innerText(), /Nấc 1/); assert.equal(await p.evaluate(() => window.stormfinal.level), 1);
+  await p.evaluate(() => { const s = window.stormfinal.s, k = (s.h - 165) / Math.tan(0.05236); s.x += k; s.h = 165; }); await fly(p, { ladder: 60 }); await p.waitForSelector(".result.ok"); await p.waitForTimeout(300); await p.screenshot({ path: "work/ladder-result.png" });
+  const passed = await p.getByRole("button", { name: /Lên nấc 2/ }).count(); console.log("ladder:", (await p.locator(".result").innerText()).replace(/\n+/g, " | ").slice(0, 160)); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("stormfinal-progress")).ladder), passed);
+  await p.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.copied = t; }; }); await p.getByRole("button", { name: "Thách đấu bạn bè" }).click(); await p.waitForFunction(() => window.copied); const link = (await p.evaluate(() => window.copied)).match(/http\S+/)[0]; console.log("link length:", link.length); assert.ok(link.length < 2600);
+  await p.getByRole("button", { name: "Ảnh và clip" }).click(); await p.waitForSelector(".moment"); const image = p.getByRole("button", { name: "Tải ảnh" }); await image.waitFor(); const [jpg] = await Promise.all([p.waitForEvent("download"), image.click()]); await jpg.saveAs("work/moment.jpg"); await p.screenshot({ path: "work/moment.png" });
+  await p.getByRole("button", { name: "Quay clip" }).click(); const done = p.getByRole("button", { name: "Tải clip" }); await done.waitFor({ timeout: 30000 }); const [clip] = await Promise.all([p.waitForEvent("download"), done.click()]); await clip.saveAs(`work/${clip.suggestedFilename()}`); const { size } = statSync(`work/${clip.suggestedFilename()}`); console.log("clip:", clip.suggestedFilename(), size); assert.ok(size > 200000);
+  await p.getByRole("button", { name: "Đóng" }).click(); assert.ok(await p.locator(".result").count()); await p.close();
+  const c = await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: "vi-VN" }), q = await c.newPage(); q.on("pageerror", (e) => errors.push(e.message)); await q.goto(link.replace("/#", "/?test#")); await q.waitForFunction(() => window.stormfinal?.world); await q.evaluate(() => window.stormfinal.world.ready()); await q.waitForTimeout(500); assert.match(await q.locator(".card").innerText(), /Có người vừa đạt/); await q.screenshot({ path: "work/challenge.png" });
+  await q.getByRole("button", { name: "Bắt đầu bay" }).click(); await q.waitForTimeout(1200); assert.ok(await q.evaluate(() => window.stormfinal.ghost && window.stormfinal.dare.level === 1)); await q.screenshot({ path: "work/challenge-fly.png" });
+  await q.evaluate(() => { window.stormfinal.s.h = -2; }); await q.waitForSelector(".result.bad"); assert.match(await q.locator(".result").innerText(), /Thua/); await q.goto(`http://localhost:${port}/#c=broken`); await q.reload(); await q.waitForSelector(".card"); assert.match(await q.locator(".card").innerText(), /bị hỏng/); assert.ok(await q.locator(".card .go").isDisabled()); await c.close(); console.log("share ok");
+};
+// The flight deck with a mouse: look down, press, drag, turn the speed knob.
+const deck = async () => {
+  const p = await open({ width: 1440, height: 860 }); await start(p, "Bay tự do"); const state = (k) => p.evaluate((k) => window.stormfinal.s[k], k);
+  const aim = async (act) => { const at = await p.evaluate((act) => { const w = window.stormfinal.world; let x = 0, y = 0, n = 0; for (let j = 0; j < 172; j++) for (let i = 0; i < 288; i++) if (w.pick((i + 0.5) / 288, (j + 0.5) / 172) === act) { x += i; y += j; n++; } return n && [(x / n + 0.5) * 5, (y / n + 0.5) * 5]; }, act); assert.ok(at, `${act} can be reached`); await p.mouse.move(...at); await p.waitForTimeout(80); return at; }, click = async (act) => { await aim(act); assert.ok(await p.locator(".tip").isVisible()); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(120); };
+  await click("speedUp"); await click("speedUp"); await click("speedDown"); assert.ok(Math.abs(await state("speedOffset") - 0.5144) < 0.01, "one knot up"); assert.ok(await state("autothrust")); await click("athr"); assert.equal(await state("autothrust"), false); await p.screenshot({ path: "work/deck-ahead.png" });
+  await p.keyboard.press("c"); await p.waitForTimeout(1000); const flaps = await state("flaps"); await click("flapsDown"); assert.equal(await state("flaps"), flaps + 1); await click("flapsUp"); assert.equal(await state("flaps"), flaps); await click("spoiler"); assert.ok(await state("spoilerArmed"));
+  const [x, y] = await aim("thrust"), was = await state("lever"); await p.mouse.down(); await p.mouse.move(x, y - 90, { steps: 4 }); await p.waitForTimeout(150); await p.mouse.up(); assert.ok(await state("lever") > was + 0.25, "thrust follows the mouse"); await p.screenshot({ path: "work/deck-down.png" }); await click("toga"); assert.equal(await state("lever"), 1); await p.keyboard.press("c"); await p.waitForTimeout(900); await p.mouse.move(720, 700); await p.mouse.move(700, 200); assert.ok(await p.locator(".tip").isHidden()); console.log("deck ok");
+};
+const all = { share, deck, landing, takeoff, small, clouds, reject, night, phone, career, offline };
 try { await Promise.all((only.length ? only : Object.keys(all)).map((k) => all[k]())); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
 finally { await browser.close(); await server.close(); }

@@ -71,6 +71,8 @@ export function hullPaint(size) {
     const sweep = (color, a, b, c2) => { g.fillStyle = color; g.beginPath(); g.moveTo(X(33), 372); g.bezierCurveTo(X(12), a, X(-4), b, X(-22), c2); g.lineTo(X(-26), -10); g.lineTo(X(-39.5), -10); g.lineTo(X(-39.5), 540); g.lineTo(X(-10), 540); g.bezierCurveTo(X(4), 440, X(18), 400, X(33), 372); g.fill(); };
     sweep(LIGHT, 372, 356, 60); sweep(DEEP, 392, 396, 190);
     const sky = g.createLinearGradient(0, 400, 0, H); sky.addColorStop(0, "#c9d2da00"); sky.addColorStop(0.35, "#c3ccd4"); g.fillStyle = sky; g.fillRect(0, 400, W, 112);
+    // All lines meet at the tip of the nose: let the grey belly fade out before it
+    const nose = g.createLinearGradient(X(27), 0, X(34), 0); nose.addColorStop(0, "#f7fafc00"); nose.addColorStop(1, "#f7fafc"); g.fillStyle = nose; g.fillRect(Math.min(X(27), X(36)), 385, Math.abs(X(36) - X(27)), 127);
     for (const [f, y, r] of [[-6, 420, 30], [2, 404, 24], [-15, 330, 34], [12, 392, 18], [-24, 250, 30], [20, 384, 13]]) puff(g, X(f), y, r, "#ffffff");
     for (const [f, y, r] of [[-27, 150, 20], [-30, 260, 14], [-21, 130, 13], [-33, 190, 10], [-18, 400, 13], [-9, 340, 10]]) star(g, X(f), y, r, "#ffe14a");
     // The party, all looking toward the nose

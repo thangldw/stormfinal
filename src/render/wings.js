@@ -35,7 +35,7 @@ function space(shape, side, upright) {
 }
 
 /** A closed piece of a lifting surface between two span stations and two chord fractions. `nose` rounds its front, `shrink` leaves gaps at the ends. */
-function piece(at, r0, r1, c0, c1, { nose = false, rows = 8, cols = 14, thin = null, symmetric = false, inset = 1 } = {}) {
+function piece(at, r0, r1, c0, c1, { nose = false, rows = 8, cols = 18, thin = null, symmetric = false, inset = 1 } = {}) {
   const pos = [], uv = [], index = [], ring = [];
   const cs = Array.from({ length: cols + 1 }, (_, i) => mix(c0, c1, c0 === 0 ? (i / cols) ** 2 : i / cols)), bend = symmetric ? () => 0 : camber;
   const half = (c) => { const k = (c - c0) / (c1 - c0); return thick(Math.min(c, 1)) * (nose ? Math.sqrt(Math.min(1, k / 0.22 + 0.01)) * 0.97 : inset); };
@@ -48,7 +48,10 @@ function piece(at, r0, r1, c0, c1, { nose = false, rows = 8, cols = 14, thin = n
   for (const r of [r0, r1]) { const first = pos.length / 3; for (const q of ring) put(r, q); for (let i = 1; i < n; i++) quad(first + i - 1, first + i, first + 2 * n - 1 - i, first + 2 * n - i); }
   // Left and right pieces run round in opposite directions; make every face look outward
   const corner = (i) => new THREE.Vector3().fromArray(pos, i * 3); let volume = 0; for (let i = 0; i < index.length; i += 3) volume += corner(index[i]).cross(corner(index[i + 1])).dot(corner(index[i + 2])); if (volume < 0) index.reverse();
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index); g.computeVertexNormals();
+  // Round the front: upper and lower skin share their shading where they meet
+  if (c0 === 0 || nose) { const q = g.attributes.normal, lower = n * (rows + 1), v = new THREE.Vector3(), w = new THREE.Vector3(); for (let k = 0; k <= rows; k++) { const a = k * n, b = lower + k * n + n - 1; v.fromBufferAttribute(q, a).add(w.fromBufferAttribute(q, b)).normalize(); q.setXYZ(a, v.x, v.y, v.z); q.setXYZ(b, v.x, v.y, v.z); } }
+  return g;
 }
 
 /** Hangs a piece on a hinge that runs along the span. `set(angle, back, down)`: positive angles lower the rear edge. */
@@ -65,32 +68,32 @@ const GAP = 0.035, D = Math.PI / 180;
 const FLAP = [0, 0, 15, 25, 36], SLAT = [0, 16, 20, 23, 26], DROOP = [0, 0, 5, 8, 10];
 const between = (list, v) => { const i = Math.min(Math.floor(v), list.length - 2); return mix(list[i], list[i + 1], v - i); };
 
-export function buildWings(group, { skin, panel, tip, metal, finish }) {
+export function buildWings(group, { fine = true, skin, panel, tip, metal, finish }) {
   const sides = [-1, 1].map((side) => {
     const at = space(wing, side), add = (g, m = skin) => { const o = new THREE.Mesh(g, m); group.add(o); return o; };
     const CUT = 0.75, INNER = [3.15, 10.75], OUTER = [10.75, 20.6], AILERONS = [[20.6, 23.6], [23.6, 26.4]], SLATS = [[3.9, 8.9], [12.1, 15.3], [15.3, 18.5], [18.5, 21.7], [21.7, 24.9], [24.9, 27.4]];
     // Fixed box, in two parts so that the kink stays crisp; slats cover its nose
-    add(piece(at, 1.5, 11, 0.115, CUT, { rows: 12, cols: 22 })); add(piece(at, 11, 27.4, 0.115, CUT, { rows: 18, cols: 22 })); add(piece(at, 3.9, 27.4, 0.03, 0.12, { rows: 16, cols: 6, inset: 0.78 }), metal);
-    add(piece(at, 1.5, INNER[0], CUT, 1, { rows: 3 })); add(piece(at, AILERONS[1][1], 27.4, CUT, 1, { rows: 2 })); add(piece(at, 27.4, 32.35, 0, 1, { rows: 26, cols: 26 }), tip);
+    add(piece(at, 1.5, 11, 0.115, CUT, { rows: fine ? 24 : 12, cols: fine ? 36 : 22 })); add(piece(at, 11, 27.4, 0.115, CUT, { rows: fine ? 30 : 18, cols: fine ? 36 : 22 })); add(piece(at, 3.9, 27.4, 0.03, 0.12, { rows: 16, cols: 6, inset: 0.78 }), metal);
+    add(piece(at, 1.5, INNER[0], CUT, 1, { rows: 3 })); add(piece(at, AILERONS[1][1], 27.4, CUT, 1, { rows: 2 })); add(piece(at, 27.4, 32.35, 0, 1, { rows: fine ? 56 : 26, cols: fine ? 40 : 26 }), tip);
     // The nose between slats
-    for (const [a, b] of [[1.5, 3.9], [8.9, 12.1]]) add(piece(at, a, b, 0, 0.115, { rows: 4, cols: 10 }));
-    const slats = SLATS.map(([a, b]) => { const g = piece(at, a + GAP, b - GAP, 0, 0.115, { rows: 5, cols: 10 }); return hinged(group, g, metal, at, a, b, 0.13, -0.6); });
+    for (const [a, b] of [[1.5, 3.9], [8.9, 12.1]]) add(piece(at, a, b, 0, 0.115, { rows: 4, cols: fine ? 18 : 10 }));
+    const slats = SLATS.map(([a, b]) => { const g = piece(at, a + GAP, b - GAP, 0, 0.115, { rows: 5, cols: fine ? 18 : 10 }); return hinged(group, g, metal, at, a, b, 0.13, -0.6); });
     const flaps = [INNER, OUTER].map(([a, b]) => hinged(group, piece(at, a + GAP, b - GAP, 0.67, 1, { nose: true, rows: 12, cols: 16 }), skin, at, a, b, 0.76, -0.6));
     const ailerons = AILERONS.map(([a, b]) => hinged(group, piece(at, a + GAP, b - GAP, CUT + 0.004, 1, { rows: 5 }), panel, at, a, b, CUT, 0));
     const spoilers = [[3.7, 7], [7, 10.6], [11.1, 13], [13, 14.9], [14.9, 16.8], [16.8, 18.7], [18.7, 20.5]].map(([a, b]) => hinged(group, piece(at, a + GAP, b - GAP, 0.63, 0.785, { thin: [-0.02, 0.022], rows: 4, cols: 5 }), panel, at, a, b, 0.63, thick(0.63) + camber(0.63)));
     // Fairings over the flap tracks: canoe shapes under the wing whose rear half follows the flap
-    const canoe = (length, w, h) => new THREE.LatheGeometry([[0.001, 0], [0.42, 0.07], [0.78, 0.2], [1, 0.42], [0.86, 0.68], [0.45, 0.89], [0.001, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 18).rotateX(Math.PI / 2).scale(w, h, length); // points aft
+    const canoe = (length, w, h) => new THREE.LatheGeometry(new THREE.SplineCurve([[0.001, 0], [0.42, 0.07], [0.78, 0.2], [1, 0.42], [0.86, 0.68], [0.45, 0.89], [0.001, 1]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(fine ? 28 : 12).map((p) => p.setX(Math.max(p.x, 0.001))), fine ? 32 : 18).rotateX(Math.PI / 2).scale(w, h, length); // points aft
     const tracks = [[6.7, 0], [13.6, 1], [18.2, 1]].map(([r, k]) => {
       const s = wing(r), chord = s.le - s.te, length = chord * 0.62, start = at(r, 0.5, -0.62), pivot = new THREE.Group(); pivot.position.copy(start); const m = new THREE.Mesh(canoe(length + 0.6, 0.27, 0.42), skin); pivot.add(m); group.add(pivot);
       return { k, set: (angle) => { pivot.rotation.x = 0.03 + angle * 0.5; } };
     });
-    const tail = space(tailplane, side); add(piece(tail, 0.3, 9.35, 0, 0.7, { rows: 24, cols: 18, symmetric: true })); add(piece(tail, 0.3, 1.5, 0.7, 1, { rows: 2, symmetric: true })); add(piece(tail, 8.75, 9.35, 0.7, 1, { rows: 6, symmetric: true }));
+    const tail = space(tailplane, side); add(piece(tail, 0.3, 9.35, 0, 0.7, { rows: fine ? 40 : 24, cols: fine ? 28 : 18, symmetric: true })); add(piece(tail, 0.3, 1.5, 0.7, 1, { rows: 2, symmetric: true })); add(piece(tail, 8.75, 9.35, 0.7, 1, { rows: 6, symmetric: true }));
     const elevator = hinged(group, piece(tail, 1.5 + GAP, 8.75 - GAP, 0.705, 1, { rows: 6, symmetric: true }), panel, tail, 1.5, 8.75, 0.7);
     return { side, slats, flaps, ailerons, spoilers, tracks, elevator };
   });
   // The fin's paint is laid on flat, so that taper does not squeeze the picture
   const up = space(fin, 1, true), flat = (g) => { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getZ(i) - 23.6) / 14.6, (p.getY(i) - 7.4) / 9.6); return g; };
-  for (const q of [[7.2, 17, 0, 0.68, 26], [7.2, 8.7, 0.68, 1, 3], [16.2, 17, 0.68, 1, 7]]) group.add(new THREE.Mesh(flat(piece(up, q[0], q[1], q[2], q[3], { rows: q[4], cols: 18, symmetric: true })), finish));
+  for (const q of [[7.2, 17, 0, 0.68, 26], [7.2, 8.7, 0.68, 1, 3], [16.2, 17, 0.68, 1, 7]]) group.add(new THREE.Mesh(flat(piece(up, q[0], q[1], q[2], q[3], { rows: q[4], cols: fine ? 30 : 18, symmetric: true })), finish));
   const rudder = hinged(group, flat(piece(up, 8.7 + GAP, 16.2 - GAP, 0.685, 1, { rows: 8, symmetric: true })), finish, up, 8.7, 16.2, 0.68);
 
   return {

@@ -51,6 +51,10 @@ export function profile(track, points = 240) {
   return out;
 }
 
+/** Where the tyres met the runway, for the smoke they leave. */
+export const touchesOf = (track) => track.events.filter((e) => e.type === "touchdown" || e.type === "bounce").map((e) => touchAt(sample(track, e.t), e));
+export const touchAt = (s, e) => ({ t: s.t, x: s.x, y: s.y, v: s.vx, k: Math.min(1, 0.45 + (e.fpm ?? 0) / 700) });
+
 export function validTrack(t) {
   return (t?.version === 1 || t?.version === 2) && t.data instanceof Float32Array && t.data.length >= 2 * widthOf(t) && t.data.length % widthOf(t) === 0 && Array.isArray(t.events) && Boolean(t.head?.runway);
 }

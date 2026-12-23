@@ -5,7 +5,8 @@ import { createRung, ladderFlight, pointsNeeded, startRung } from "../src/data/l
 import { MISSIONS, createMission, helpFor } from "../src/data/missions.js";
 import { ghostOf, packGhost, unpackGhost } from "../src/ghost.js";
 import { createRadio, windReport } from "../src/radio.js";
-import { createRecorder, duration, sample } from "../src/replay.js";
+import { createTouch } from "../src/input/touch.js";
+import { createRecorder, duration, sample, touchesOf } from "../src/replay.js";
 import { recordFlight, emptyLog } from "../src/rules/career.js";
 import { createJudge } from "../src/rules/judge.js";
 import { createLanding } from "../src/sim/state.js";
@@ -56,4 +57,13 @@ test("the pilot can trim the speed target and switch the speed assist", () => {
   const s = createLanding({ assist: { autothrust: true } }), fly = (n, c = {}) => { for (let i = 0; i < n; i++) step(s, { ...neutralControls(), ...(i ? {} : c) }); };
   fly(120 * 30); const before = s.ias; for (let i = 0; i < 8; i++) fly(1, { speed: 1 }); fly(120 * 25); assert.ok(s.ias - before > 5 * KT, `${(s.ias - before) / KT}`); fly(1, { athr: true }); assert.equal(s.autothrust, false); assert.ok(s.h > 50 * FT);
   for (let i = 0; i < 60; i++) fly(1, { speed: 1 }); assert.ok(s.speedOffset <= 15 * KT + 1e-9);
+});
+
+test("a knob turned twice between two steps counts both turns", () => {
+  const t = createTouch(); t.press("speed", 1); t.press("speed", 1); t.press("gear"); const c = t.addTo({ pitch: 0, roll: 0, rudder: 0, brake: 0, lever: null, speed: 0 }, false);
+  assert.equal(c.speed, 2); assert.equal(c.gear, true); assert.equal(t.addTo({ pitch: 0, roll: 0, rudder: 0, brake: 0, speed: 0 }, false).speed, 0);
+});
+test("smoke in a replay starts where and when the tyres touched", () => {
+  const s = createLanding({ configured: true }), rec = createRecorder(); for (let i = 0; i < 60; i++) { step(s, neutralControls()); rec.observe(s, i === 30 ? [{ type: "touchdown", fpm: 200 }] : []); }
+  const [q, ...rest] = touchesOf(rec.finish(s)); assert.equal(rest.length, 0); assert.ok(Math.abs(q.v - s.vx) < 2 && q.k > 0.7 && q.k < 0.8 && q.x < s.x);
 });

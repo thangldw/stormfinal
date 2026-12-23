@@ -4,13 +4,13 @@ import * as THREE from "three";
 const V = (forward, right, up) => new THREE.Vector3(right, up, -forward), clamp = (v, a, b) => Math.min(Math.max(v, a), b), ease = (k) => k * k * (3 - 2 * k);
 const HANG = 0.42, R = 0.7, NR = 0.53; // how far an unloaded leg stretches, wheel radii
 
-export function buildGear(group, { paint, chrome, rubber, bay }) {
-  const steel = paint, tube = (parent, a, b, r, m = steel, r2 = r) => { const d = b.clone().sub(a), o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, d.length(), 16), m); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); parent.add(o); return o; };
+export function buildGear(group, { fine = true, paint, chrome, rubber, bay }) {
+  const steel = paint, tube = (parent, a, b, r, m = steel, r2 = r) => { const d = b.clone().sub(a), o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, d.length(), fine ? 24 : 14), m); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); parent.add(o); return o; };
   const slab = (parent, w, h, l, x, y, z, m = steel) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); parent.add(o); return o; };
   const spinning = [];
   /** Tyre with rounded shoulders and grooves, and a dished hub with a bright rim. */
   const wheel = (parent, r, w, x, y, z) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); const h = w / 2, lathe = (points, m) => { const o = new THREE.Mesh(new THREE.LatheGeometry(points.map(([a, b]) => new THREE.Vector2(a, b)), 32).rotateZ(Math.PI / 2), m); g.add(o); };
+    const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); const h = w / 2, lathe = (points, m) => { const o = new THREE.Mesh(new THREE.LatheGeometry(points.map(([a, b]) => new THREE.Vector2(a, b)), fine ? 56 : 28).rotateZ(Math.PI / 2), m); g.add(o); };
     const grooves = [-0.5, -0.17, 0.17, 0.5].flatMap((q) => [[r, q * h - 0.014], [r - 0.018, q * h - 0.01], [r - 0.018, q * h + 0.01], [r, q * h + 0.014]]);
     lathe([[r * 0.56, -h * 0.86], [r * 0.7, -h], [r * 0.88, -h * 0.94], [r * 0.975, -h * 0.74], ...grooves, [r * 0.975, h * 0.74], [r * 0.88, h * 0.94], [r * 0.7, h], [r * 0.56, h * 0.86]], rubber);
     lathe([[0.001, -h * 0.62], [r * 0.2, -h * 0.62], [r * 0.26, -h * 0.35], [r * 0.46, -h * 0.35], [r * 0.52, -h * 0.84], [r * 0.57, -h * 0.86], [r * 0.57, h * 0.86], [r * 0.52, h * 0.84], [r * 0.46, h * 0.35], [r * 0.26, h * 0.35], [r * 0.2, h * 0.62], [0.001, h * 0.62]], steel);
@@ -34,7 +34,7 @@ export function buildGear(group, { paint, chrome, rubber, bay }) {
     for (const z of [-1.5, 0, 1.5]) { tube(bogie, new THREE.Vector3(-0.95, 0, z), new THREE.Vector3(0.95, 0, z), 0.085); for (const x of [-0.72, 0.72]) wheel(bogie, R, 0.52, x, 0, z); for (const x of [-0.36, 0.36]) tube(bogie, new THREE.Vector3(x, -0.17, z), new THREE.Vector3(x, -0.17, z + (z > 0 ? -1.2 : 1.2)), 0.025); }
     tube(piston, new THREE.Vector3(0, R - top + 0.75, -0.18), new THREE.Vector3(0, R - top + 0.1, -0.95), 0.05, chrome); // pitch trimmer
     // Side stay from the fuselage; drawn separately because its upper end stays put
-    const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1, 12), steel); group.add(stay);
+    const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1, 20), steel); group.add(stay);
     // Belly door: opens while the leg is moving
     const hinge = new THREE.Group(); hinge.position.copy(V(-0.1, side * 0.35, 2.12)); group.add(hinge); slab(hinge, 2.5, 0.05, 3.9, side * 1.25, 0, 0, bay);
     return { side, leg, piston, bogie, stay, hinge, root: V(0.1, side * 2.9, 3.5) };

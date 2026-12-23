@@ -158,7 +158,7 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
       uniforms: air, side: THREE.DoubleSide, vertexShader: "attribute vec2 extra; varying vec2 k; varying vec3 nn, w; void main(){ w = position; k = extra; nn = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
       fragmentShader: `varying vec2 k; varying vec3 nn, w; uniform vec3 sun, haze; uniform float night, golden, overcast; ${NOISE} ${TINTED}
         void main(){ if (k.x < 2.0) discard; vec3 n = normalize(nn); if (n.y < 0.0) n = -n; vec3 c = mix(vec3(0.10,0.15,0.12), vec3(0.20,0.19,0.18), smoothstep(900.0, 2200.0, k.x)); c = mix(c, vec3(1.9,1.92,1.98), smoothstep(${code === "HND" ? "1900.0, 2500.0" : "5000.0, 6000.0"}, k.x));
-          c *= 0.55 + 0.75 * max(dot(n, sun), 0.0) ; float veil = 1.0 - exp(-k.y / 130000.0) * 0.92; veil *= mix(0.92, 0.38, smoothstep(700.0, 2300.0, k.x)); c = mix(c * (1.0 - night * 0.97), tinted(w - cameraPosition) * mix(mix(vec3(0.55,0.70,0.90), vec3(0.50,0.46,0.66), golden), vec3(1.0), veil * veil), veil); ${TAIL} }`,
+          c *= 0.55 + 0.75 * max(dot(n, sun), 0.0) ; float veil = 1.0 - exp(-k.y / 130000.0) * 0.92; veil *= mix(0.92, 0.38, smoothstep(100.0, 2500.0, k.x)); c = mix(c * (1.0 - night * 0.97), tinted(w - cameraPosition) * mix(mix(vec3(0.55,0.70,0.90), vec3(0.50,0.46,0.66), golden), vec3(1.0), veil * veil), veil); ${TAIL} }`,
     });
     rock.color = new THREE.Color(); const range = add(new THREE.Mesh(ridge, rock), -9.5); range.userData.far = true;
 

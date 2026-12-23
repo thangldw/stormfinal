@@ -38,7 +38,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const glass = new THREE.MeshPhysicalMaterial({ color: "#000000", transparent: true, opacity: 0.05, roughness: 0.08, metalness: 0 });
   const display = (look, x, y, z, parent = deck, rx = 0, ry = 0) => { const d = new THREE.Group(); d.position.set(x, y, z); d.rotation.set(rx, ry, 0); parent.add(d); box(WIDE + 0.022, TALL + 0.022, 0.02, black, 0, 0, -0.0105, d); put(new THREE.PlaneGeometry(WIDE, TALL), looks[look], 0, 0, 0.0012, d); put(new THREE.PlaneGeometry(WIDE, TALL), glass, 0, 0, 0.0022, d); return d; };
 
-  box(2.7, 0.5, 0.02, rubber, 0.46, -0.27, -0.07);
+  box(2.7, 0.5, 0.02, rubber, 0.46, -0.27, -0.07); box(4, 0.02, 3.4, rubber, 0.46, -0.98, 1.2); box(4, 0.8, 0.02, rubber, 0.46, -0.62, -0.42);
   // Main panel. The origin of `deck` is the top centre of the captain's screen.
   const row = -TALL / 2 - 0.014; box(2.05, 0.31, 0.03, blue, CENTRE, row - 0.012, -0.03);
   display("flight", 0, row, 0); display("warning", CENTRE, row, 0); display("flight", CENTRE * 2, row, 0);
@@ -67,6 +67,15 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const handle = (x, z) => { box(0.05, 0.008, 0.17, black, x, 0.008, z, pedestal); const h = new THREE.Group(); h.position.set(x, -0.01, z); pedestal.add(h); box(0.01, 0.08, 0.014, grey, 0, 0.05, 0, h); box(0.05, 0.022, 0.026, black, 0, 0.095, 0, h); return h; };
   const speedbrake = handle(-0.17, 0.53), flaps = handle(0.17, 0.53); for (const x of [-0.06, 0, 0.06]) { const k = put(new THREE.CylinderGeometry(0.012, 0.014, 0.022, 20), knobs, x, 0.018, 0.53, pedestal); k.castShadow = false; }
 
+  // Labels, and the invisible boxes that a mouse can press
+  const label = (w, h, texts) => picture(w * 1000, h * 1000, (g, W, H) => { g.fillStyle = "#15191d"; g.beginPath(); g.roundRect(1, 1, W - 2, H - 2, 6); g.fill(); g.strokeStyle = "#7d8b96"; g.lineWidth = 1.5; g.stroke(); g.fillStyle = "#e9f1f6"; g.font = `600 ${Math.round(H * 0.46)}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(texts, W / 2, H / 2 + 1); });
+  plate(0.074, 0.03, label(0.074, 0.03, "TOGA"), 0, 0.0085, 0.022, pedestal, flat); plate(0.074, 0.03, label(0.074, 0.03, "REV"), 0, 0.0085, 0.285, pedestal, flat); plate(0.1, 0.026, label(0.1, 0.026, "FLAPS"), 0.17, 0.0085, 0.645, pedestal, flat); plate(0.1, 0.026, label(0.1, 0.026, "SPD BRK"), -0.17, 0.0085, 0.645, pedestal, flat);
+  plate(0.044, 0.02, label(0.044, 0.02, "A/THR"), CENTRE, 0.03, 0.0422); const armed = put(new THREE.PlaneGeometry(0.026, 0.0028), new THREE.MeshBasicMaterial({ color: "#52ff8f", toneMapped: false }), CENTRE, 0.0405, 0.0424);
+  const hits = [], unseen = new THREE.MeshBasicMaterial({ visible: false }), hit = (act, w, h, d, x, y, z, parent = deck) => { const m = put(new THREE.BoxGeometry(w, h, d), unseen, x, y, z, parent); m.userData.act = act; hits.push(m); };
+  hit("gear", 0.06, 0.15, 0.08, 0.69, row + 0.01, 0.02); hit("speedDown", 0.03, 0.05, 0.03, CENTRE - 0.131, 0.045, 0.05); hit("speedUp", 0.03, 0.05, 0.03, CENTRE - 0.1, 0.045, 0.05); hit("athr", 0.05, 0.028, 0.02, CENTRE, 0.033, 0.045);
+  hit("thrust", 0.13, 0.2, 0.17, 0, 0.12, 0.15, pedestal); hit("toga", 0.09, 0.02, 0.04, 0, 0.012, 0.022, pedestal); hit("reverse", 0.09, 0.02, 0.05, 0, 0.012, 0.287, pedestal);
+  hit("flapsUp", 0.09, 0.11, 0.09, 0.17, 0.055, 0.485, pedestal); hit("flapsDown", 0.09, 0.11, 0.13, 0.17, 0.055, 0.597, pedestal); hit("spoiler", 0.09, 0.12, 0.2, -0.17, 0.055, 0.55, pedestal);
+
   // Left console with the sidestick and the steering wheel for taxiing
   const side = new THREE.Group(); side.position.set(-0.56, -0.36, 0.42); deck.add(side); box(0.36, 0.3, 0.95, blue, 0, -0.15, 0, side); box(0.33, 0.012, 0.9, slate, 0, 0.002, 0, side); box(0.07, 0.35, 1.2, blue, -0.2, 0.08, 0, side, 0, 0, -0.16);
   plate(0.5, 0.05, picture(400, 40, (g) => { g.fillStyle = "#5a6873"; g.fillRect(0, 0, 400, 40); g.fillStyle = "#0c0e10"; for (let i = 0; i < 34; i++) g.fillRect(8 + i * 11.4, 6, 6, 28); }), -0.148, 0.18, -0.2, side, 0, Math.PI / 2);
@@ -80,7 +89,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
 
   const front = new THREE.Vector3(), back = new THREE.Quaternion(); let frame = 0, still = null;
   return {
-    scene, camera, frames,
+    scene, camera, frames, hits,
     /** Places the panel so that it fills the lower part of the view. `slant` is the tangent of the angle down to its top edge, `reach` to the bottom of the view. */
     fit(slant, reach, shown) { deck.visible = roof.visible = shown; if (shown) { const lip = 0.022, d = (TALL + 0.022 + lip) / (reach - slant); deck.position.set(0, -slant * d - lip, -d); } },
     /** `attitude` turns the aircraft into the world, `sunward` points at the sun. */
@@ -92,7 +101,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
       if (!deck.visible) return;
       const dim = night ? 0.78 : 1; for (const m of Object.values(looks)) m.color.setScalar(dim);
       const pull = s.reversePos > 0.02 ? 0.5 + 0.25 * s.reversePos : 0.42 - 0.95 * s.lever; for (const l of levers) l.rotation.x = pull;
-      gearLever.rotation.x = s.gearDown ? Math.PI * 0.86 : 0; stick.rotation.set(-(s.stick?.pitch ?? 0) * -0.28, 0, -(s.stick?.roll ?? 0) * 0.28); flaps.rotation.x = -0.5 + (s.flapPos / 4) * 1; speedbrake.rotation.x = -0.5 + s.spoiler;
+      gearLever.rotation.x = s.gearDown ? Math.PI * 0.86 : 0; stick.rotation.set(-(s.stick?.pitch ?? 0) * -0.28, 0, -(s.stick?.roll ?? 0) * 0.28); flaps.rotation.x = -0.5 + (s.flapPos / 4) * 1; speedbrake.rotation.x = -0.5 + s.spoiler; armed.visible = s.autothrust;
       frame++; for (const c of canvases) if (still !== s.runway + s.mode || (frame + c.due) % c.every === 0) c.draw(s); still = s.runway + s.mode;
     },
   };
