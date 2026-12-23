@@ -1,41 +1,40 @@
-import { A350 } from "../data/a350.js";
-import { vapp } from "../sim/performance.js";
+import { MAX_POINTS } from "../rules/judge.js";
 import { DEG, KT } from "../sim/units.js";
-import { CRASH } from "./strings.js";
+import { CRASH, PART_NAMES } from "./strings.js";
 
-/** Plain summary of a finished flight: title, one tip, and the numbers behind it. */
-export function summarise(s, events) {
-  if (s.crashed) { const [title, tip] = CRASH[s.crashed]; return { ok: false, title, tip, rows: [] }; }
-  const last = events.at(-1)?.type;
-  if (s.mode === "takeoff") {
-    if (last === "stopped") return { ok: true, title: "Đã dừng trong đường băng", tip: "Hủy cất cánh an toàn.", rows: [] };
-    const lift = events.find((e) => e.type === "liftoff");
-    return {
-      ok: !s.tailStrike, title: s.tailStrike ? "Đuôi chạm đường băng" : "Cất cánh an toàn",
-      tip: s.tailStrike ? "Nâng mũi chậm hơn và dừng ở khoảng 10° cho tới khi rời đất." : "Nâng mũi đều tay ngay khi nghe ROTATE.",
-      rows: [["Tốc độ rời đất", `${Math.round(lift.ias / KT)} kt`], ["Góc mũi lúc rời đất", `${(lift.theta / DEG).toFixed(1)}°`], ["Quãng chạy", `${Math.round(lift.x)} m`]],
-    };
-  }
-  if (last === "missed") return { ok: false, title: "Đã bay qua đường băng", tip: "Lần sau nhấn T để bay lại khi còn cao so với dốc 3°.", rows: [] };
-  if (last === "climbed") return { ok: true, title: "Bay lại an toàn", tip: "Chưa ổn định thì bay lại là quyết định đúng.", rows: [] };
-  const td = events.find((e) => e.type === "touchdown"), bounces = events.filter((e) => e.type === "bounce").length;
-  const target = vapp(s.mass, s.headwind) / KT, kt = td.ias / KT;
-  const issues = [
-    [s.tailStrike, "Đuôi chạm đường băng. Giữ mũi dưới 8° và chạm đất sớm hơn."],
-    [td.fpm > 360, "Chạm đất mạnh. Bắt đầu kéo mũi ở khoảng 30 ft và giữ đến khi chạm."],
-    [td.x > 900, "Chạm đất xa. Giảm hết ga khi nghe RETARD và đừng kéo mũi quá nhiều."],
-    [td.x < 150, "Chạm đất sát đầu đường băng. Giữ đúng dốc 3° tới 50 ft."],
-    [Math.abs(td.y) > 8, "Lệch tim đường. Sửa hướng xong trước khi xuống 100 ft."],
-    [bounces > 0, "Máy bay nảy lên. Giữ nguyên góc mũi sau khi chạm, đừng đẩy xuống."],
-    [kt > target + 8, "Tốc độ còn cao. Giảm ga sớm hơn để về Vapp trước 500 ft."],
-    [Math.abs(td.drift) > 5 * DEG, "Mũi còn lệch khi chạm. Dùng Q hoặc E xoay mũi thẳng đường băng lúc flare."],
-  ];
-  const issue = issues.find(([bad]) => bad);
+const TIPS = {
+  soft: (r) => (r.touchdown.fpm > 180 ? "Chạm đất hơi mạnh. Bắt đầu kéo mũi ở khoảng 30 ft và giữ đến khi chạm." : "Rất êm, nhưng máy bay lướt lâu. Để nó chạm dứt khoát hơn một chút."),
+  zone: (r) => (r.touchdown.x > 600 ? "Chạm đất hơi xa. Giảm hết ga khi nghe RETARD và đừng kéo mũi quá nhiều." : "Chạm đất sát đầu đường băng. Giữ đúng dốc 3° tới 50 ft."),
+  centre: (r) => `Lệch ${r.touchdown.y < 0 ? "trái" : "phải"} ${Math.abs(r.touchdown.y).toFixed(0)} m. Sửa hướng xong trước khi xuống 100 ft.`,
+  speed: (r) => (r.speedError > 0 ? "Qua 50 ft còn nhanh. Giảm ga sớm hơn để về Vapp trước 500 ft." : "Qua 50 ft hơi chậm. Đừng giảm ga trước 50 ft."),
+  stable: () => "Tiếp cận chưa ổn định. Xong càng và flaps trước 1.000 ft, giữ hai kim ILS ở giữa từ 500 ft.",
+  procedure: () => "Thiếu bước trong quy trình: càng, flaps FULL, đặt spoiler, rồi reverse sau khi chạm.",
+};
+
+/** Title, one tip and the point breakdown for a judged landing. */
+export function landingSummary(r) {
+  if (!r.ok) { const [title, tip] = CRASH[r.reason]; return { ok: false, title, tip, stars: 0, score: 0, bars: [] }; }
+  const lost = Object.keys(MAX_POINTS).map((k) => [k, MAX_POINTS[k] - r.parts[k]]).sort((a, b) => b[1] - a[1])[0];
+  const t = r.touchdown, detail = {
+    soft: `${t.fpm} ft/phút`, zone: `${Math.round(t.x)} m`, centre: `${Math.abs(t.y).toFixed(1)} m`,
+    speed: `Vapp ${r.speedError >= 0 ? "+" : "−"}${Math.abs(Math.round(r.speedError / KT))} kt`, stable: r.credit ? "Bay lại đúng lúc" : `${Math.round((r.parts.stable / MAX_POINTS.stable) * 100)}%`, procedure: `${Math.round(r.parts.procedure / 12.5)}/4 bước`,
+  };
   return {
-    ok: !s.tailStrike && td.fpm <= 600,
-    title: s.tailStrike ? "Đuôi chạm đường băng" : td.fpm > 600 ? "Hạ cánh cứng" : td.fpm > 360 ? "Hạ cánh hơi mạnh" : td.fpm > 180 ? "Hạ cánh tốt" : "Hạ cánh rất êm",
-    tip: issue ? issue[1] : `Đúng điểm, đúng tốc độ. Thử lại khi tắt trợ giúp hoặc thêm gió.`,
-    rows: [["Tốc độ xuống khi chạm", `${td.fpm} ft/phút`], ["Điểm chạm", `${Math.round(td.x)} m sau ngưỡng`], ["Lệch tim đường", `${Math.abs(td.y).toFixed(1)} m`], ["Tốc độ khi chạm", `${Math.round(kt)} kt (Vapp ${Math.round(target)})`]],
-    aircraft: A350.name,
+    ok: true, stars: r.stars, score: r.score, raw: r.raw,
+    title: t.fpm > 600 ? "Hạ cánh cứng" : t.fpm > 360 ? "Hạ cánh hơi mạnh" : t.fpm > 180 ? "Hạ cánh tốt" : "Hạ cánh rất êm",
+    tip: r.bounces ? "Máy bay nảy lên. Giữ nguyên góc mũi sau khi chạm, đừng đẩy xuống." : lost[1] < 12 ? "Gần như hoàn hảo." : TIPS[lost[0]](r),
+    bars: Object.keys(MAX_POINTS).map((k) => ({ key: k, name: PART_NAMES[k], points: r.parts[k], max: MAX_POINTS[k], detail: detail[k] })),
+  };
+}
+
+/** Takeoffs are not scored yet; report how it went. */
+export function takeoffSummary(s, events) {
+  if (s.crashed) { const [title, tip] = CRASH[s.crashed]; return { ok: false, title, tip, bars: [], rows: [] }; }
+  if (events.at(-1)?.type === "stopped") return { ok: true, title: "Đã dừng trong đường băng", tip: "Hủy cất cánh an toàn.", bars: [], rows: [] };
+  const lift = events.find((e) => e.type === "liftoff");
+  return {
+    ok: !s.tailStrike, bars: [], title: s.tailStrike ? "Đuôi chạm đường băng" : "Cất cánh an toàn",
+    tip: s.tailStrike ? "Nâng mũi chậm hơn và dừng ở khoảng 10° cho tới khi rời đất." : "Nâng mũi đều tay ngay khi thấy ROTATE.",
+    rows: [["Tốc độ rời đất", `${Math.round(lift.ias / KT)} kt`], ["Góc mũi lúc rời đất", `${(lift.theta / DEG).toFixed(1)}°`], ["Quãng chạy", `${Math.round(lift.x)} m`]],
   };
 }

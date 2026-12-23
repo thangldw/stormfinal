@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createLanding, createTakeoff } from "../src/sim/state.js";
 import { step, neutralControls } from "../src/sim/step.js";
 import { nextAction } from "../src/sim/guidance.js";
-import { summarise } from "../src/ui/result.js";
+import { landingSummary, takeoffSummary } from "../src/ui/result.js";
 import { ACTIONS, CRASH } from "../src/ui/strings.js";
 import { FT, KT } from "../src/sim/units.js";
 import { flyLanding } from "./pilot.mjs";
@@ -27,9 +27,7 @@ test("takeoff prompts flap retraction before the flap limit speed", () => {
   assert.equal(nextAction(s), "flapsUp"); s.flaps = 1; assert.equal(nextAction(s), "climb");
 });
 test("every ending produces a readable result", () => {
-  for (const reason of Object.keys(CRASH)) { const r = summarise({ crashed: reason }, []); assert.ok(r.title && r.tip && !r.ok); }
-  const s = createLanding({ seed: 1 }); const { events } = flyLanding(s); const r = summarise(s, events);
-  assert.equal(r.ok, true); assert.equal(r.rows.length, 4);
-  const t = createTakeoff(); assert.ok(summarise(t, [{ type: "stopped" }]).title);
+  for (const reason of Object.keys(CRASH)) { const r = landingSummary({ ok: false, reason }); assert.ok(r.title && r.tip && !r.ok); }
+  assert.ok(takeoffSummary(createTakeoff(), [{ type: "stopped" }]).title);
   for (const [, text] of Object.values(ACTIONS)) assert.ok(text);
 });

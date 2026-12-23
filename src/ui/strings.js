@@ -4,6 +4,7 @@ export const ACTIONS = {
   slow: ["S", "Nhanh quá, giảm ga"], fast: ["W", "Chậm quá, thêm ga"],
   flareReady: ["", "Chuẩn bị flare"], flareIdle: ["↑ + S", "Kéo nhẹ mũi, giảm hết ga"], flareHold: ["↑", "Giữ mũi, chờ chạm đất"],
   idle: ["S", "Giảm hết ga"], reverse: ["R", "Bung reverse"], brake: ["Space", "Phanh"], keepCentre: ["← →", "Giữ tim đường"],
+  goAround: ["T", "Chưa đủ điều kiện hạ cánh, bay lại!"], goAroundPitch: ["↑", "Nâng mũi lên khoảng 12°"],
   setThrust: ["W", "Đẩy hết ga"], rotate: ["↑", "Nâng mũi lên khoảng 12°"], holdPitch: ["↑", "Giữ mũi, leo lên"], gearUp: ["G", "Thu càng"], flapsUp: ["V", "Thu bớt flaps"], climb: ["", "Leo ổn định"],
   engineOutGround: ["← →", "Hỏng động cơ, giữ thẳng hướng và tiếp tục cất cánh"],
 };
@@ -18,5 +19,10 @@ export const CRASH = {
   "gear-up": ["Chạm đất khi càng chưa thả xong", "Thả càng từ khoảng 1.500 ft. Càng cần 9 giây để khóa."],
   impact: ["Chạm đất quá mạnh", "Bắt đầu kéo mũi ở khoảng 30 ft, kéo từ từ."],
   "wing-strike": ["Cánh chạm đất", "Đưa cánh về thăng bằng trước khi xuống dưới 50 ft."],
+  missed: ["Đã bay qua đường băng", "Khi còn cao so với dốc 3°, nhấn T để bay lại sớm hơn."],
+  tail: ["Đuôi chạm đường băng", "Giữ mũi dưới 8° lúc flare. Nếu máy bay cứ bay là là, chờ nó tự hạ xuống."],
+  "no-sight": ["Hạ cánh khi chưa thấy đường băng", "Nghe MINIMUM mà ngoài kính vẫn trắng xóa thì nhấn T ngay."],
   lost: ["Bay quá xa đường băng", "Bám vạch dọc trên PFD để quay lại trục đường băng."],
 };
+
+export const PART_NAMES = { soft: "Độ êm", zone: "Điểm chạm", centre: "Tim đường", speed: "Tốc độ", stable: "Tiếp cận ổn định", procedure: "Quy trình" };

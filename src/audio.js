@@ -1,0 +1,84 @@
+import { clamp } from "./sim/units.js";
+
+// Everything is synthesised; height calls use the browser's own English voice when it has one.
+const SPOKEN = { 1000: "one thousand", 500: "five hundred", 100: "one hundred", 50: "fifty", 40: "forty", 30: "thirty", 20: "twenty", 10: "ten", MINIMUM: "minimum", RETARD: "retard", V1: "vee one", ROTATE: "rotate", SPOILERS: "spoilers", "REVERSE GREEN": "reverse green", "SEVENTY KNOTS": "seventy knots", "ONE HUNDRED": "one hundred", "POSITIVE CLIMB": "positive climb" };
+
+export function createAudio() {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  let ctx = null, n = null, muted = false, voice = null, quietNow = true, lastTouch = 0;
+
+  const pickVoice = () => { const all = window.speechSynthesis?.getVoices?.() ?? []; voice = all.find((v) => /en[-_](GB|US)/.test(v.lang) && v.localService) ?? all.find((v) => v.lang.startsWith("en")) ?? null; };
+  function build() {
+    const len = ctx.sampleRate * 3, buffer = ctx.createBuffer(1, len, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const out = ctx.createGain(); out.gain.value = 0;
+    const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 8;
+    const meter = ctx.createAnalyser(); meter.fftSize = 2048;
+    out.connect(limit).connect(meter).connect(ctx.destination);
+    const noise = (type, freq, q) => {
+      const src = ctx.createBufferSource(); src.buffer = buffer; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+      const g = ctx.createGain(); g.gain.value = 0; src.connect(f).connect(g).connect(out); src.start(0, Math.random() * 2);
+      return { f: f.frequency, g: g.gain };
+    };
+    const tone = (type, freq, cut) => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq;
+      const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = cut;
+      const g = ctx.createGain(); g.gain.value = 0; o.connect(f).connect(g).connect(out); o.start();
+      return { f: o.frequency, g: g.gain };
+    };
+    n = { out, meter, buffer, roar: noise("lowpass", 260, 0.4), jet: noise("bandpass", 700, 0.7), wind: noise("bandpass", 1100, 0.35), rain: noise("highpass", 2600, 0.3), wheels: noise("lowpass", 85, 0.8), gear: noise("bandpass", 420, 0.6), fanL: tone("sawtooth", 70, 260), fanR: tone("sawtooth", 71, 260), whine: tone("sine", 1400, 6000), motor: tone("triangle", 210, 900), warn: tone("square", 0.01, 2200) };
+  }
+  const set = (p, v, t = 0.08) => p.setTargetAtTime(v, ctx.currentTime, t);
+
+  function burst(freq, seconds, gain, type = "lowpass") {
+    const s = ctx.createBufferSource(); s.buffer = n.buffer; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
+    const g = ctx.createGain(); g.gain.setValueAtTime(gain, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + seconds);
+    s.connect(f).connect(g).connect(n.out); s.start(0, Math.random()); s.stop(ctx.currentTime + seconds);
+  }
+  function chime(freqs, gap = 0.16) {
+    freqs.forEach((q, i) => { const t = ctx.currentTime + i * gap, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45); o.connect(g).connect(n.out); o.start(t); o.stop(t + 0.5); });
+  }
+  function say(text) {
+    const synth = window.speechSynthesis; if (!synth || muted) return;
+    if (!voice) pickVoice();
+    if (!voice) return; // captions still show every call
+    synth.cancel(); const u = new SpeechSynthesisUtterance(SPOKEN[text] ?? text.toLowerCase());
+    u.voice = voice; u.lang = voice.lang; u.rate = /^\d\d$/.test(text) ? 1.5 : 1.2; u.pitch = 0.75; u.volume = 1; synth.speak(u);
+  }
+  const safely = (fn) => { try { fn(); } catch { /* sound is optional: never interrupt a flight */ } };
+
+  return {
+    /** Must run inside a click or key press, or the browser keeps the context silent. */
+    start() { safely(() => { if (!Context) return; if (!ctx) { ctx = new Context(); build(); pickVoice(); } ctx.resume(); quietNow = false; set(n.out.gain, muted ? 0 : 0.8, 0.3); }); },
+    update(s) {
+      if (!n || quietNow) return;
+      safely(() => {
+        const [a, b] = s.engines.map((e) => e.n1 / 100), power = (a ** 2 + b ** 2) / 2, rev = s.reversePos, q = clamp(s.ias / 90, 0, 1.6) ** 2;
+        set(n.roar.g, 0.16 + power * 0.5 + rev * power * 0.8); set(n.roar.f, 170 + power * 420 + rev * 260);
+        set(n.jet.g, 0.03 + power * 0.16 + rev * 0.12); set(n.jet.f, 420 + power * 900);
+        set(n.fanL.g, 0.014 + a ** 2 * 0.05); set(n.fanL.f, 36 + a * 92); set(n.fanR.g, 0.014 + b ** 2 * 0.05); set(n.fanR.f, 36.7 + b * 92.6);
+        set(n.whine.g, 0.004 + 0.007 * power); set(n.whine.f, 700 + ((a + b) / 2) * 1900);
+        set(n.wind.g, q * (0.07 + s.gear * 0.045 + s.flapPos * 0.011 + s.spoiler * 0.06) * (1 + s.wind.gx * 0.05)); set(n.wind.f, 700 + q * 420);
+        set(n.rain.g, s.weather.rain * (0.05 + q * 0.09));
+        set(n.wheels.g, s.onGround ? clamp(s.gs / 75, 0, 1) * 1.1 : 0, 0.03); set(n.wheels.f, 45 + s.gs * 0.9);
+        const gearMoving = s.gear > 0.001 && s.gear < 0.999; set(n.gear.g, gearMoving ? 0.16 : 0); set(n.motor.g, Math.abs(s.flapPos - s.flaps) > 0.01 ? 0.028 : 0);
+        set(n.warn.g, s.overspeed ? 0.05 * (Math.sin(s.t * 34) > 0 ? 1 : 0) : 0, 0.005); set(n.warn.f, 880, 0.005);
+      });
+    },
+    event(e) {
+      if (!n || muted) return;
+      safely(() => {
+        if (e.type === "callout") say(e.text);
+        if (e.type === "touchdown" || e.type === "bounce") { if (ctx.currentTime - lastTouch < 0.15) return; lastTouch = ctx.currentTime; const k = clamp(e.fpm / 450, 0.18, 1.3); burst(95, 0.55, 2.4 * k); burst(1900, 0.24, 0.35 + 0.3 * k, "bandpass"); }
+        if (e.type === "crash") { burst(140, 1.6, 3); burst(900, 0.9, 1); }
+        if (e.type === "refused") chime([520]);
+        if (e.type === "engine-failure" || e.type === "tail-strike") chime([990, 990, 990], 0.22);
+      });
+    },
+    setMuted(b) { muted = b; if (b) window.speechSynthesis?.cancel(); if (n && !quietNow) safely(() => set(n.out.gain, b ? 0 : 0.8)); },
+    quiet() { quietNow = true; window.speechSynthesis?.cancel(); if (n) safely(() => set(n.out.gain, 0, 0.12)); },
+    /** Loudness and peak of the last moment, for checks. */
+    level() { if (!n) return { rms: 0, peak: 0 }; const d = new Float32Array(2048); n.meter.getFloatTimeDomainData(d); let sum = 0, peak = 0; for (const v of d) { sum += v * v; peak = Math.max(peak, Math.abs(v)); } return { rms: Math.sqrt(sum / d.length), peak }; },
+  };
+}

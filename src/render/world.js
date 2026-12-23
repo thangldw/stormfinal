@@ -2,9 +2,20 @@ import * as THREE from "three";
 import { A350 } from "../data/a350.js";
 import { RUNWAYS } from "../data/runways.js";
 import { DEG, clamp } from "../sim/units.js";
+import { visibilityAt } from "../sim/weather.js";
+import { buildHaneda } from "./haneda.js";
+
+// three.js mixes fog in after tone mapping, so fogged land would not match the sky behind it. Mix it in first,
+// and undo the sRGB conversion three.js applies to the fog colour for the old order.
+if (!THREE.ShaderChunk.tonemapping_fragment.includes("USE_FOG")) {
+  THREE.ShaderChunk.tonemapping_fragment = `${THREE.ShaderChunk.fog_fragment.replace("fogColor, fogFactor", "mix(pow((fogColor + 0.055) / 1.055, vec3(2.4)), fogColor / 12.92, step(fogColor, vec3(0.04045))), fogFactor")}\n${THREE.ShaderChunk.tonemapping_fragment}`;
+  THREE.ShaderChunk.fog_fragment = "";
+}
 
 const SUN = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
 const HAZE = new THREE.Color("#c9d3dc");
+const CLEAR_HAZE = new THREE.Color("#c9d3dc"), STORM_HAZE = new THREE.Color("#8f989f"), CLOUD = new THREE.Color("#b9c0c5");
+const AIR = { sun: { value: SUN }, haze: { value: HAZE }, density: { value: 0.000052 }, overcast: { value: 0 }, inside: { value: 0 } }; // shared by every hand-written shader
 const PAPI_X = 470; // where a pilot's eye on the glide path meets the ground
 
 const NOISE = `
@@ -21,16 +32,18 @@ function seeded(seed) { let r = seed; return () => (r = (r * 16807) % 2147483647
 function sky() {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthTest: false, depthWrite: false,
-    uniforms: { sun: { value: SUN }, haze: { value: HAZE } },
+    uniforms: AIR,
     vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); }`,
-    fragmentShader: `varying vec3 d; uniform vec3 sun, haze; ${NOISE}
+    fragmentShader: `varying vec3 d; uniform vec3 sun, haze; uniform float overcast, inside; ${NOISE}
       void main(){ vec3 n = normalize(d); float h = max(n.y, 0.0);
         vec3 c = mix(haze, vec3(0.30,0.50,0.72), smoothstep(0.0, 0.32, h)); c = mix(c, vec3(0.10,0.25,0.50), smoothstep(0.25, 0.95, h));
         float s = max(dot(n, sun), 0.0);
         c += vec3(1.0,0.72,0.42) * (pow(s, 8.0)*0.28 + pow(s, 90.0)*0.4) + vec3(1.0,0.95,0.85)*smoothstep(0.99993, 0.99997, s)*6.0;
         vec2 uv = n.xz / (h + 0.10); float cl = smoothstep(0.50, 0.80, fbm(uv*0.9 + 4.0)) * smoothstep(0.02, 0.16, h);
         vec3 cc = mix(vec3(0.74,0.79,0.86), vec3(1.06,1.0,0.93), 0.45 + 0.55*pow(s, 2.0));
-        gl_FragColor = vec4(mix(c, cc, cl*0.75), 1.0);
+        c = mix(c, cc, cl*0.75);
+        vec3 grey = haze * (0.86 + 0.26*fbm(uv*1.6)); c = mix(c, mix(haze, grey, smoothstep(0.02, 0.2, h)*(1.0-inside)), overcast);
+        gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -44,17 +57,17 @@ function sky() {
 function water() {
   const m = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
-    uniforms: { sun: { value: SUN }, haze: { value: HAZE }, time: { value: 0 } },
+    uniforms: { ...AIR, time: { value: 0 } },
     vertexShader: `varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }`,
-    fragmentShader: `varying vec3 w; uniform vec3 sun, haze; uniform float time; ${NOISE}
+    fragmentShader: `varying vec3 w; uniform vec3 sun, haze; uniform float time, density, overcast; ${NOISE}
       void main(){ vec3 v = cameraPosition - w; float dist = length(v); v /= dist;
         float fade = 1.0 / (1.0 + dist*0.0011); vec2 p = w.xz*0.045; float e = 0.12;
         float a = fbm(p + time*0.11), bx = fbm(p + vec2(e,0) + time*0.11), bz = fbm(p + vec2(0,e) + time*0.11);
         vec3 n = normalize(vec3((a-bx)*1.7*fade, 1.0, (a-bz)*1.7*fade));
         float f = 0.03 + 0.97*pow(1.0 - max(dot(n, v), 0.0), 5.0);
         vec3 c = mix(vec3(0.030,0.105,0.140), vec3(0.42,0.56,0.68), f*0.85); c += (fbm(w.xz*0.0011)-0.5)*0.025;
-        float g = max(dot(reflect(-v, n), sun), 0.0); c += vec3(1.0,0.82,0.58)*(pow(g, 160.0)*1.1 + pow(g, 14.0)*0.10);
-        c = mix(c, haze, 1.0 - exp(-dist*dist*2.2e-9 - dist*1.6e-5));
+        float g = max(dot(reflect(-v, n), sun), 0.0); c = mix(c, haze*(0.30 + 0.45*f), overcast*0.8); c += vec3(1.0,0.82,0.58)*(pow(g, 160.0)*1.1 + pow(g, 14.0)*0.10)*(1.0-overcast);
+        c = mix(c, haze, 1.0 - exp(-dist*dist*density*density - dist*1.6e-5));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -134,10 +147,10 @@ function lights(points) {
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute("size", new THREE.Float32BufferAttribute(size, 1));
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { px: { value: 1 } },
-    vertexShader: `attribute vec3 color; attribute float size; varying vec3 c; varying float a; uniform float px;
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { px: { value: 1 }, density: AIR.density },
+    vertexShader: `attribute vec3 color; attribute float size; varying vec3 c; varying float a; uniform float px, density;
       void main(){ vec4 p = modelViewMatrix * vec4(position,1.0); float d = max(-p.z, 1.0); c = color;
-        gl_PointSize = px * clamp(size * 620.0 / d, 1.7 * size, 9.0 * size); a = clamp(1.25 - d/11000.0, 0.0, 1.0); gl_Position = projectionMatrix * p; }`,
+        gl_PointSize = px * clamp(size * 620.0 / d, 1.7 * size, 9.0 * size); a = clamp(1.25 - d/11000.0, 0.0, 1.0) * exp(-pow(d*density*0.62, 2.0)); gl_Position = projectionMatrix * p; }`,
     fragmentShader: `varying vec3 c; varying float a; void main(){ float r = length(gl_PointCoord-0.5)*2.0; float k = smoothstep(1.0,0.0,r); gl_FragColor = vec4(c*(k+k*k*k*1.5), a*k); }`,
   });
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = 5;
@@ -160,13 +173,10 @@ function airfieldLights(rw) {
 }
 
 function airfield(rw, group) {
-  const L = rw.length, island = rw.airport === "HND";
-  if (!island) layer(group, new THREE.PlaneGeometry(120000, 120000).rotateX(-Math.PI / 2), groundMaterial("#6d8a4c", 0.9, 0.012), -9);
-  else {
-    layer(group, quads([[-120, L + 420, -330, 2300]]), new THREE.MeshLambertMaterial({ color: "#7f8584", depthTest: false, depthWrite: false }), -9);
-    layer(group, quads([[-920, -120, -3.5, 3.5]]), new THREE.MeshLambertMaterial({ color: "#8c908e", depthTest: false, depthWrite: false }), -9);
-  }
-  layer(group, quads([[-105, L + 405, -315, 2285]]), groundMaterial(island ? "#7d8f58" : "#76924f", 0.75, 0.05), -8);
+  if (rw.airport === "HND") return buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMarkings, numberTexture, lights, at, parkedJet, PAPI_X, seeded });
+  const L = rw.length;
+  layer(group, new THREE.PlaneGeometry(120000, 120000).rotateX(-Math.PI / 2), groundMaterial("#6d8a4c", 0.9, 0.012), -9);
+  layer(group, quads([[-105, L + 405, -315, 2285]]), groundMaterial("#76924f", 0.75, 0.05), -8);
   const taxi = [[60, L - 60, 180, 205], [0, L, 420, 446], [500, L - 400, 700, 1300]];
   for (let x = 30; x < L; x += (L - 85) / 5) taxi.push([x, x + 25, 30, 700]);
   layer(group, quads(taxi), groundMaterial("#80847f", 0.35, 0.08), -7);
@@ -189,7 +199,6 @@ function airfield(rw, group) {
   box(1010, 1080, 13, 13, 78, wall); box(1010, 1080, 24, 24, 9, glass, 78); box(1010, 1080, 27, 27, 2, wall, 87);
   for (const [x, y, r] of [[1230, 840, 1], [1420, 840, -1], [1620, 840, 1], [900, 780, 1], [2050, 850, -1]]) group.add(parkedJet(x, y, r * 90 * DEG));
   for (let i = 0; i < 4; i++) box(PAPI_X, -rw.width / 2 - 15 - i * 9, 1.2, 2.4, 0.8, dark);
-  if (island) for (let x = 150; x <= 900; x += 30) box(-x, 0, 1.4, 11, 0.7, dark, 0);
 }
 
 function parkedJet(x, y, heading) {
@@ -206,17 +215,18 @@ function parkedJet(x, y, heading) {
 function surroundings(rw, group) {
   const rnd = seeded(rw.airport === "HND" ? 77 : 123), items = [];
   const city = rw.airport === "HND";
-  for (let i = 0; i < (city ? 1500 : 700); i++) {
+  for (let i = 0; i < (city ? 3400 : 900); i++) {
     let x, y, h, w;
     if (city) {
       const band = rnd();
-      if (band < 0.55) { y = -4200 - rnd() * 5200; x = -7000 + rnd() * 19000; } else { x = 7200 + rnd() * 6000; y = -6000 + rnd() * 12500; }
-      const centre = Math.exp(-(((x - 9000) / 2600) ** 2 + ((y + 3000) / 2600) ** 2));
-      h = 12 + rnd() * 34 + centre * rnd() * 210; w = 22 + rnd() * 46;
+      if (band < 0.45) { y = -1750 - rnd() ** 1.6 * 8000; x = -3000 + rnd() * 16000; } else if (band < 0.6) { x = -9000 + rnd() * 6500; y = -3300 - rnd() * 5000; } else { x = 6300 + rnd() ** 1.3 * 9500; y = -5500 + rnd() * 11500; }
+      const blob = (cx, cy, r2) => Math.exp(-(((x - cx) / r2) ** 2 + ((y - cy) / r2) ** 2));
+      const centre = Math.max(blob(11800, 2900, 2300), blob(9000, 900, 1500), blob(-5200, -6000, 1500) * 0.6); // Minato, Shinagawa, Kawasaki
+      h = 9 + rnd() * 26 + centre * rnd() ** 1.5 * 230; w = 18 + rnd() * 40;
     } else { x = -9000 + rnd() * 20000; y = (rnd() < 0.5 ? -1 : 1) * (900 + rnd() * 5200) + (rnd() < 0.5 ? 1700 : 0); h = 5 + rnd() * 9; w = 9 + rnd() * 16; if (y > -400 && y < 2500 && x > -400 && x < rw.length + 700) continue; }
     items.push([x, y, h, w, w * (0.7 + rnd() * 0.8), rnd()]);
   }
-  if (city) layer(group, quads([[-9000, 14500, -11000, -3900], [6900, 14500, -4000, 7500]]), groundMaterial("#8b9590", 0.6, 0.01), -9);
+  if (city) layer(group, quads([[-3200, 17000, -14000, -1650], [-10000, -3200, -14000, -3100], [6100, 17000, -1650, 6400], [9500, 17000, 6400, 12000]]), groundMaterial("#8b9590", 0.6, 0.01), -9);
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), items.length);
   const m = new THREE.Matrix4(), c = new THREE.Color();
   items.forEach(([x, y, h, w, d, t], i) => { m.makeScale(w, h, d).setPosition(y, h / 2, -x); mesh.setMatrixAt(i, m); mesh.setColorAt(i, city ? c.setHSL(0.58, 0.05 + t * 0.08, 0.5 + t * 0.28) : c.setHSL(t < 0.5 ? 0.03 : 0.12, 0.32, 0.5 + t * 0.25)); });
@@ -230,10 +240,27 @@ function surroundings(rw, group) {
     for (let i = 0; i < p.count; i++) { const k = p.getY(i) / h, a = Math.atan2(p.getZ(i), p.getX(i)); if (!snow) p.setY(i, p.getY(i) * (1 - (1 - k) * 0.35 * (0.5 + 0.5 * Math.sin(a * 5 + x)))); const cc = snow && k > 0.5 + 0.09 * Math.sin(a * 13) ? top : snow ? low : wood; const f = cc.clone().lerp(HAZE, 0.42 * (1 - k) + 0.2); col.push(f.r, f.g, f.b); }
     geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     const mesh2 = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthTest: false, depthWrite: false }));
-    mesh2.position.copy(at(x, y)); mesh2.renderOrder = -15; mesh2.frustumCulled = false; group.add(mesh2);
+    mesh2.userData.far = true; mesh2.position.copy(at(x, y)); mesh2.renderOrder = -15; mesh2.frustumCulled = false; group.add(mesh2);
   };
-  if (city) { peak(17000, -27000, 6800, 1250, true); for (let i = 0; i < 9; i++) peak(12000 + i * 2600, -30000 + i * 2100, 5200, 330 + (i % 3) * 90, false); }
+  if (city) { peak(9600, -28800, 6800, 1250, true); for (let i = 0; i < 9; i++) peak(12000 + i * 2600, -30000 + i * 2100, 5200, 330 + (i % 3) * 90, false); }
   else for (let i = 0; i < 12; i++) peak(14000 + (i % 5) * 1800, -24000 + i * 4200, 4600, 480 + (i % 4) * 190, false);
+}
+
+/** Rain as short lines in a box around the pilot, stretched along the relative airflow. */
+function rainStreaks() {
+  const N = 900, SIZE = 26, rnd = seeded(9), seed = Array.from({ length: N * 3 }, rnd), pos = new Float32Array(N * 6);
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: "#dfe7ec", transparent: true, opacity: 0.3, depthWrite: false, fog: false }));
+  lines.frustumCulled = false; lines.renderOrder = 8;
+  lines.userData.update = (eye, s, amount) => {
+    const v = [s.wind.y, -9, -s.wind.x], rel = [v[0] - s.vy, v[1] - s.vz, v[2] + s.vx], count = Math.round(N * clamp(amount, 0, 1));
+    for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) {
+      const e = k === 0 ? eye.x : k === 1 ? eye.y : eye.z, raw = seed[i * 3 + k] * SIZE + v[k] * s.t - e, p = ((raw % SIZE) + SIZE) % SIZE - SIZE / 2 + e;
+      pos[i * 6 + k] = p; pos[i * 6 + 3 + k] = p - rel[k] * 0.016;
+    }
+    g.setDrawRange(0, count * 2); g.attributes.position.needsUpdate = true;
+  };
+  return lines;
 }
 
 export function createWorld(canvas, { reducedMotion = false } = {}) {
@@ -243,11 +270,12 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   scene.fog = new THREE.FogExp2(HAZE, 0.000052);
   const camera = new THREE.PerspectiveCamera(48, 1, 0.8, 60000);
   camera.rotation.order = "YXZ";
-  const dome = sky(), sea = water();
-  scene.add(dome, sea, new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7));
+  const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks();
+  scene.add(dome, sea, fill, rain);
   const sun = new THREE.DirectionalLight("#ffe3bd", 2.6); sun.position.copy(SUN); scene.add(sun);
   const papi = Array.from({ length: 4 }, () => [PAPI_X, 0, 0.9, "#ffffff", 1.9]);
-  let group = null, lightPoints = null, papiPoints = null, current = null, jolt = 0, sway = 0, ratio = 1;
+  let group = null, lightPoints = null, papiPoints = null, current = null, jolt = 0, sway = 0, ratio = 1, yaw = 0, tilt = 0;
+  const look = { yaw: 0, tilt: 0 };
 
   const release = (g) => g?.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
   function load(id) {
@@ -265,6 +293,9 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
 
   return {
     load,
+    /** Head movement in radians; the view eases toward it. */
+    look(y, t) { look.yaw = clamp(y, -1.35, 1.35); look.tilt = clamp(t, -0.35, 0.35); return look; },
+    headYaw: () => yaw,
     jolt(strength) { if (!reducedMotion) jolt = Math.max(jolt, clamp(strength, 0, 1)); },
     resize(w, h) { ratio = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.fov = clamp(48 * Math.sqrt(1.9 / camera.aspect), 44, 66); camera.updateProjectionMatrix(); },
     render(s, dt) {
@@ -283,9 +314,18 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
         eh += shake + sway;
       }
       eye.set(ey, eh, -ex); camera.position.copy(eye);
+      yaw += (look.yaw - yaw) * clamp(dt * 9, 0, 1); tilt += (look.tilt - tilt) * clamp(dt * 9, 0, 1);
       camera.rotation.set(s.theta + shake * 0.012, -s.psi, -s.phi);
+      camera.rotateY(-yaw); camera.rotateX(tilt);
+      const w = s.weather, seen = visibilityAt(w, eh), dull = clamp((14000 - w.visibility) / 8000 + (w.cloudBase < 1500 ? 0.6 : 0), 0, 1), inCloud = clamp((eh - w.cloudBase) / 12, 0, 1);
+      HAZE.copy(CLEAR_HAZE).lerp(STORM_HAZE, dull * (w.rain > 0.5 ? 1 : 0.35)).lerp(CLOUD, inCloud * 0.6);
+      scene.fog.color.copy(HAZE); AIR.density.value = scene.fog.density = 1.73 / seen; AIR.overcast.value = Math.max(dull, inCloud);
+      AIR.inside.value = inCloud; for (const o of group.children) if (o.userData.far) o.visible = seen > 15000;
+      sun.intensity = 2.6 * (1 - 0.93 * AIR.overcast.value); fill.intensity = 1.7 - 0.25 * dull;
+      rain.visible = w.rain > 0.05; if (rain.visible) rain.userData.update(eye, s, w.rain);
       sea.position.set(ey, 0, -ex); sea.material.uniforms.time.value = s.t;
       sea.visible = RUNWAYS[current].airport === "HND";
+      group.userData.update?.(s.t, w);
       lightPoints.material.uniforms.px.value = ratio; papiPoints.material.uniforms.px.value = ratio;
       const angle = Math.atan2(eh - 0.9, PAPI_X - ex) / DEG;
       const col = papiPoints.geometry.attributes.color;

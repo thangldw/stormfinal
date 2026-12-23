@@ -3,6 +3,7 @@ import { RUNWAYS } from "../data/runways.js";
 import { spool, thrust } from "./engines.js";
 import { managedSpeed } from "./performance.js";
 import { DEG, DT, FPM, FT, G, KT, RHO, approach, clamp, lerp } from "./units.js";
+import { MINIMUM } from "./weather.js";
 import { updateWind } from "./wind.js";
 
 export const neutralControls = () => ({
@@ -165,7 +166,6 @@ export function step(s, c) {
   const forward = dot(a, f);
   s.alpha = s.tas > 5 ? Math.atan2(-dot(a, u), Math.max(forward, 1)) : 0;
   s.beta = s.tas > 5 ? Math.asin(clamp(dot(a, r) / s.tas, -1, 1)) : 0;
-  s.headwind = -(s.wind.x * cp + s.wind.y * sp);
   const ias = Math.max(forward, 0);
   s.iasRate += ((ias - s.ias) / DT - s.iasRate) * clamp(DT * 1.4, 0, 1);
   s.ias = ias;
@@ -258,6 +258,7 @@ function callouts(s, hBefore, events) {
     if (s.flareHeight === null && s.h < 50 * FT && s.vz < 0) s.flareHeight = s.h;
     if (!s.goAround && s.vz < 0) {
       for (const ft of HEIGHT_CALLS) if (hBefore > ft * FT && s.h <= ft * FT) say(ft);
+      if (s.h <= MINIMUM) say("MINIMUM");
       if (s.h < 20 * FT) say("RETARD");
     }
     if (s.onGround && s.spoiler > 0.8) say("SPOILERS");

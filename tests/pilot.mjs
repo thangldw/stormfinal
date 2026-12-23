@@ -1,17 +1,24 @@
 // A simple test pilot: flies the ILS, flares and brakes through the same controls a player has.
 import { neutralControls, step } from "../src/sim/step.js";
 import { FT, KT, DEG, clamp } from "../src/sim/units.js";
+import { runwayInSight } from "../src/sim/weather.js";
+import { createLanding } from "../src/sim/state.js";
+import { missionFlight } from "../src/data/missions.js";
+import { createJudge } from "../src/rules/judge.js";
 import { vapp } from "../src/sim/performance.js";
 
 const GS = Math.tan(3 * DEG);
 
-export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onStep } = {}) {
+export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onStep, onEvents, decide = false } = {}) {
   const events = [], samples = [];
   let thr = s.lever, lastVz = s.vz, climb = 0;
   for (let i = 0; i < maxSeconds * 120; i++) {
     const c = neutralControls();
     climb += ((s.vz - lastVz) * 120 - climb) * 0.1; lastVz = s.vz;
-    if (!s.onGround) {
+    if (s.goAround) {
+      if (s.onGround === false) { c.lever = 1; c.pitch = clamp((11 * DEG - s.theta) * 8 - s.q * 6, -1, 1); c.roll = clamp(-s.phi * 5, -1, 1); if (s.gearDown && s.vz > 1) c.gear = true; if (s.flaps === 4) c.flapsUp = true; }
+    } else if (decide && !s.onGround && s.h < 205 * FT && s.h > 150 * FT && !runwayInSight(s)) c.toga = true;
+    else if (!s.onGround) {
       const agl = s.h / FT;
       if (i === 120) c.gear = true;
       if (i === 120 * 14) c.flapsUp = false, c.flapsDown = true;
@@ -35,7 +42,8 @@ export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onS
       c.rudder = clamp(-s.y * 0.05 - s.vy * 0.25 - s.psi * 5, -1, 1);
     }
     onStep?.(s, c);
-    for (const e of step(s, c)) events.push({ ...e, t: s.t });
+    const now = step(s, c); onEvents?.(s, now);
+    for (const e of now) events.push({ ...e, t: s.t });
     if (i % 12 === 0) samples.push({ t: s.t, x: s.x, y: s.y, h: s.h, vz: s.vz, ias: s.ias, theta: s.theta, n1: s.engines[0].n1 });
     if (s.finished) break;
   }
@@ -61,4 +69,14 @@ export function flyTakeoff(s, { abortAt = null, rudderHelp = true, maxSeconds = 
     if (s.finished) break;
   }
   return { events };
+}
+
+export function flyMission(mission, seed, assistLevel = "captain") {
+  const judge = createJudge({ assistLevel });
+  for (let n = 1; ; n++) {
+    const s = createLanding(missionFlight(mission, seed, n));
+    const { events } = flyLanding(s, { decide: true, onEvents: judge.observe });
+    if (events.at(-1).type === "climbed" && s.goAround && n < 5) { judge.nextApproach(); continue; }
+    return { result: judge.result(s), approaches: n, s };
+  }
 }

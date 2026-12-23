@@ -6,7 +6,7 @@ import { preview } from "vite";
 
 mkdirSync("work", { recursive: true });
 const server = await preview({ preview: { port: 4181, strictPort: true }, logLevel: "error" });
-const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu"] });
+const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--autoplay-policy=no-user-gesture-required"] });
 const errors = [];
 const open = async (viewport) => {
   const p = await (await browser.newContext({ viewport })).newPage();
@@ -41,9 +41,11 @@ const landing = async () => {
   const p = await open({ width: 1440, height: 860 }); await p.screenshot({ path: "work/menu.png" });
   await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(700); await p.screenshot({ path: "work/start.png" });
   await p.evaluate(() => { const s = window.stormfinal.s; const k = (s.h - 165) / Math.tan(0.05236); s.x += k; s.h = 165; }); // join at 540 ft to keep the check short
-  await fly(p, { mid: 130, short: 45, flare: 9 });
+  const sound = p.evaluate(async () => { let rms = 0, peak = 0; for (let i = 0; i < 60; i++) { const l = window.stormfinal.audio.level(); rms = Math.max(rms, l.rms); peak = Math.max(peak, l.peak); await new Promise((r) => setTimeout(r, 200)); } return { rms, peak }; });
+  await fly(p, { mid: 130, short: 45, flare: 9 }); const level = await sound; console.log("sound:", JSON.stringify(level)); assert.ok(level.rms > 0.01 && level.peak < 1, "audible, no clipping");
   await p.waitForSelector(".result"); await p.screenshot({ path: "work/result.png" });
   console.log("landing:", (await p.locator(".result").innerText()).replace(/\n+/g, " | ")); assert.ok(await p.locator(".result.ok").count(), "safe landing");
+  assert.equal(await p.locator(".bars li").count(), 6); assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem("stormfinal-progress")).best.first.score > 0), "best saved");
   const t0 = Date.now(); await p.keyboard.press("Enter"); await p.waitForFunction(() => window.stormfinal.s.t > 0 && window.stormfinal.s.t < 2 && !window.stormfinal.s.touched); console.log("restart ms:", Date.now() - t0); assert.ok(Date.now() - t0 < 2000);
   await p.keyboard.down("ArrowUp"); await p.waitForTimeout(200); await p.evaluate(() => window.dispatchEvent(new Event("blur"))); await p.waitForTimeout(200);
   const t1 = await p.evaluate(() => window.stormfinal.s.t); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => window.stormfinal.s.t), t1, "paused on blur");
@@ -52,15 +54,25 @@ const landing = async () => {
 };
 const takeoff = async () => {
   const p = await open({ width: 1440, height: 860 });
-  await p.getByText("Cất cánh", { exact: true }).click(); await p.getByText("Nội Bài 11R").click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click();
+  await p.getByRole("button", { name: "Bay tự do" }).click(); await p.getByText("Cất cánh", { exact: true }).click(); await p.getByText("Nội Bài 11R").click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click();
   await p.waitForTimeout(400); await p.screenshot({ path: "work/takeoff.png" }); await p.keyboard.down("w");
   await p.waitForFunction(() => window.stormfinal.s.ias > window.stormfinal.s.speeds.vr, null, { timeout: 60000 }); await p.keyboard.down("ArrowUp");
   await p.waitForFunction(() => window.stormfinal.s.theta > 0.17 || window.stormfinal.s.finished, null, { timeout: 20000 }); await p.keyboard.up("ArrowUp"); await p.waitForTimeout(3000); await p.screenshot({ path: "work/climb.png" });
   const v = await p.evaluate(() => ({ h: window.stormfinal.s.h, crashed: window.stormfinal.s.crashed })); console.log("takeoff:", JSON.stringify(v)); assert.ok(!v.crashed && v.h > 1);
 };
 const small = async () => {
-  const p = await open({ width: 900, height: 560 }); await p.getByText("Gió giật").click(); await p.getByText("Tự lái").click(); await p.screenshot({ path: "work/small-menu.png" });
-  await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(800); await p.screenshot({ path: "work/small.png" });
+  const p = await open({ width: 900, height: 560 }); await p.getByRole("button", { name: /Gió giật, đường ướt/ }).click(); await p.getByText("Cơ trưởng", { exact: true }).click(); await p.screenshot({ path: "work/small-menu.png" });
+  await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(500);
+  await p.evaluate(() => { const s = window.stormfinal.s; s.h = 80; s.x = 291 - 80 / 0.0524; }); await p.waitForTimeout(700); await p.screenshot({ path: "work/storm.png" });
 };
-try { await Promise.all([landing(), takeoff(), small()]); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
+const clouds = async () => {
+  const p = await open({ width: 1280, height: 760 }); await p.getByRole("button", { name: /Minimum/ }).click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(400); await p.screenshot({ path: "work/cloud.png" });
+  await p.evaluate(() => { const s = window.stormfinal.s; Object.assign(s.weather, { cloudBase: 30, visibility: 550 }); s.h = 58; s.x = 291 - 58 / 0.0524; }); await p.waitForTimeout(400);
+  assert.match(await p.locator(".hint").innerText(), /bay lại/); await p.screenshot({ path: "work/minimum.png" });
+  // With the runway hidden the windshield must be blank: compare columns across the horizon.
+  const spread = await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const src = document.querySelector(".windshield > canvas"); window.stormfinal.world.render(window.stormfinal.s, 0); const c = document.createElement("canvas"); c.width = 200; c.height = 100; const g = c.getContext("2d"); g.drawImage(src, src.width * 0.2, src.height * 0.35, src.width * 0.6, src.height * 0.3, 0, 0, 200, 100); const d = g.getImageData(0, 0, 200, 100).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } done(hi - lo); }))); console.log("cloud contrast:", spread); assert.ok(spread < 22, "nothing shows through cloud"); await p.keyboard.press("t"); await p.waitForTimeout(300);
+  await p.evaluate(() => { window.stormfinal.s.h = 456; window.stormfinal.s.vz = 10; }); await p.waitForFunction(() => window.stormfinal.approach === 2); assert.match(await p.locator(".messages").innerText(), /đúng lúc/); console.log("go-around ok");
+  await p.evaluate(() => { const s = window.stormfinal.s; Object.assign(s.weather, { cloudBase: 9000, visibility: 33000, rain: 0 }); s.h = 150; s.x = 291 - 150 / 0.0524; }); await p.mouse.move(500, 200); await p.mouse.down(); await p.mouse.move(760, 200, { steps: 4 }); await p.waitForTimeout(700); await p.screenshot({ path: "work/look.png" }); await p.mouse.up();
+};
+try { await Promise.all([landing(), takeoff(), small(), clouds()]); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
 finally { await browser.close(); await server.close(); }

@@ -3,12 +3,13 @@ import { AIM_X, RUNWAYS } from "../data/runways.js";
 import { createEngine } from "./engines.js";
 import { managedSpeed, takeoffSpeeds } from "./performance.js";
 import { DEG, FT, G, RHO, clamp } from "./units.js";
+import { CLEAR } from "./weather.js";
 import { updateWind } from "./wind.js";
 
-function base({ mass, runway = "HND34L", seed = 1, wind = {}, wet = false, assist = {}, failure = null }) {
+function base({ mass, runway = "HND34L", seed = 1, wind = {}, weather = {}, wet = Boolean(weather.wet), assist = {}, failure = null }) {
   if (!RUNWAYS[runway]) throw new Error(`Unknown runway ${runway}`);
   return {
-    t: 0, mass, runway, wet, rng: seed >>> 0, failure,
+    t: 0, weather: { ...CLEAR, ...weather }, mass, runway, wet, rng: seed >>> 0, failure,
     assist: { autothrust: false, groundSteer: false, autobrake: false, ...assist },
     wind: { cross: 0, head: 0, gust: 0, ...wind, gx: 0, gy: 0, gz: 0, x: 0, y: 0, z: 0 },
     x: 0, y: 0, h: 0, vx: 0, vy: 0, vz: 0,
@@ -42,7 +43,7 @@ export function createLanding({ mass = 215000, configured = false, crab = true, 
   s.gearDown = configured; s.gear = configured ? 1 : 0;
   s.spoilerArmed = configured;
   updateWind(s, 0);
-  s.headwind = -s.wind.x;
+  s.headwind = s.wind.head; // reported wind, so target speeds do not chase gusts
   const v = managedSpeed(mass, flaps, s.headwind);
   // Track the centreline: point the nose into the wind so the ground track is straight.
   s.psi = crab ? Math.asin(clamp(-s.wind.y / v, -0.5, 0.5)) : 0;

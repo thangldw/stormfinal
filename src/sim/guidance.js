@@ -1,15 +1,10 @@
 import { AIM_X } from "../data/runways.js";
+export { ilsDeviation } from "./ils.js";
 import { A350 } from "../data/a350.js";
 import { managedSpeed } from "./performance.js";
+import { runwayInSight, MINIMUM } from "./weather.js";
+import { stability } from "./stability.js";
 import { DEG, FT, KT, clamp } from "./units.js";
-
-/** ILS deviations in dots (positive: the beam is to the right / above). Full scale is 2.5 dots. */
-export function ilsDeviation(s) {
-  const range = Math.max(AIM_X - s.x, 60);
-  const slope = Math.atan2(s.h, range) / DEG;
-  const lateral = Math.atan2(s.y, 3300 - s.x) / DEG;
-  return { glide: clamp((3 - slope) / 0.35, -2.5, 2.5), loc: clamp(-lateral / 0.8, -2.5, 2.5) };
-}
 
 /** Flight director: the stick deflection that would bring the aircraft back onto the beam. */
 export function flightDirector(s) {
@@ -36,12 +31,18 @@ export function nextAction(s) {
     if (s.gearDown) return s.h > 8 ? "gearUp" : "holdPitch";
     return s.flaps > 0 && s.h > 120 && s.ias > A350.vfe[s.flaps] - 15 * KT ? "flapsUp" : "climb";
   }
-  if (s.goAround) return s.gearDown && s.vz > 1 ? "gearUp" : "climb";
+  if (s.goAround) {
+    if (s.theta < 11 * DEG && s.h < 400) return "goAroundPitch";
+    if (s.flaps === 4 || (s.flaps > 0 && s.ias > A350.vfe[s.flaps] - 15 * KT)) return "flapsUp";
+    return s.gearDown && s.vz > 1 ? "gearUp" : "climb";
+  }
   if (s.onGround) {
     if (s.lever > 0.05) return "idle";
     if (!s.reverse && s.gs > 75 * KT) return "reverse";
     return s.assist.autobrake ? "keepCentre" : "brake";
   }
+  if (s.h > 60 * FT && s.h <= MINIMUM && !runwayInSight(s)) return "goAround";
+  if (s.h > 60 * FT && s.h < 450 * FT) { const q = stability(s); if (!q.config || Object.values(q).filter((v) => !v).length >= 2) return "goAround"; }
   if (s.h < 35 * FT) return s.lever > 0.05 ? "flareIdle" : "flareHold";
   if (s.h < 55 * FT) return "flareReady";
   if (!s.gearDown) return "gearDown";
@@ -50,4 +51,11 @@ export function nextAction(s) {
   if (!s.spoilerArmed) return "armSpoiler";
   if (!s.autothrust && Math.abs(s.ias - managedSpeed(s.mass, 4, s.headwind)) > 8 * KT) return s.ias > managedSpeed(s.mass, 4, s.headwind) ? "slow" : "fast";
   return s.h > 500 * FT ? "followBars" : "lookOut";
+}
+
+const LATE_BELOW = { gearDown: 1200, flaps3: 1050, flapsFull: 900, armSpoiler: 700, flareIdle: 18 };
+/** For pilots who only want a reminder when something is late. */
+export function overdue(s, action) {
+  if (action in LATE_BELOW) return s.h < LATE_BELOW[action] * FT;
+  return ["goAround", "goAroundPitch", "slow", "fast", "flapsUp", "idle", "engineOutGround"].includes(action);
 }
