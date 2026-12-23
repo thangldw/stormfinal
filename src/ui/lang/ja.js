@@ -33,6 +33,7 @@ export default {
     "danang-bay": ["ダナン湾へ", "夕暮れのダナン 35R から離陸。海からの弱い横風があります。街を越えると、その先は海です。"],
     "danang-night": ["ハン川の夜", "夜のダナン 35R に着陸。海から15 ktの横風と突風。右手にドラゴン橋が光りますが、視線は滑走路へ。"],
   },
+  support: { button: "応援する", title: "コーヒー1杯の応援", text: "Stormfinal は個人が作っている、無料で広告のないゲームです。コーヒー1杯のご支援が、次の空港を作る時間になります。", vietnam: "ベトナム国内の銀行振込", bankAlt: "銀行振込用の VietQR コード", bankNote: "ベトナムの銀行アプリまたは ShopeePay で読み取れます。", bankPhone: "QRコードを保存し、銀行アプリまたは ShopeePay で画像を選んでください。", save: "QRコードを保存", world: "Ko-fi・GitHub", kofiAlt: "Ko-fi のページを開くQRコード", kofi: "Ko-fi で応援する", free: "ご支援は任意です。ゲームに制限はなく、ご支援の有無で内容は変わりません。", close: "閉じる", line: "見事なフライトでした。楽しんでいただけたら、作者にコーヒーを1杯いかがですか。", give: "コーヒーをおごる", mute: "今後表示しない" },
   actions: {
     gearDown: "ギアを下げる", flaps3: "フラップ 3", flapsFull: "フラップ FULL", armSpoiler: "スポイラーをセット",
     followBars: "PFD の緑のバーに合わせる", lookOut: "滑走路を見て3°を保つ", slow: "速すぎます。推力を減らす", fast: "遅すぎます。推力を足す",

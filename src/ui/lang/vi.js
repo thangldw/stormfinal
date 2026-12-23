@@ -33,6 +33,7 @@ export default {
     "danang-bay": ["Ra vịnh Đà Nẵng", "Cất cánh Đà Nẵng 35R lúc hoàng hôn, gió ngang nhẹ từ biển. Qua thành phố là mặt nước."],
     "danang-night": ["Đêm sông Hàn", "Hạ cánh Đà Nẵng 35R ban đêm, gió biển ngang 15 kt có giật. Cầu Rồng sáng bên phải, mắt vẫn phải ở đường băng."],
   },
+  support: { button: "Ủng hộ", title: "Mời tôi một ly cà phê", text: "Stormfinal do một người làm, miễn phí và không có quảng cáo. Một ly cà phê giúp tôi có thêm thời gian làm sân bay mới.", vietnam: "Chuyển khoản trong nước", bankAlt: "Mã VietQR để chuyển khoản ủng hộ", bankNote: "Quét bằng app ngân hàng bất kỳ hoặc ShopeePay.", bankPhone: "Lưu ảnh QR rồi chọn ảnh đó trong app ngân hàng hoặc ShopeePay.", save: "Lưu ảnh QR", world: "Ko-fi hoặc GitHub", kofiAlt: "Mã QR mở trang Ko-fi", kofi: "Ủng hộ qua Ko-fi", free: "Hoàn toàn tự nguyện. Game không khóa gì và không thay đổi gì khi bạn ủng hộ.", close: "Đóng", line: "Chuyến bay đẹp! Nếu bạn thấy vui, hãy mời người làm game một ly cà phê.", give: "Mời cà phê", mute: "Không nhắc lại" },
   actions: {
     gearDown: "Thả càng", flaps3: "Flaps 3", flapsFull: "Flaps FULL", armSpoiler: "Đặt spoiler",
     followBars: "Bám hai vạch xanh trên PFD", lookOut: "Nhìn ra đường băng, giữ dốc 3°", slow: "Nhanh quá, giảm ga", fast: "Chậm quá, thêm ga",

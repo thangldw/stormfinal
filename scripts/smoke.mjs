@@ -169,6 +169,16 @@ const graphics = async () => {
   await p.waitForFunction(() => window.stormfinal.world.cost().level === "low", null, { timeout: 20000 }); await p.getByText("Cách điều khiển", { exact: true }).first().click(); await p.screenshot({ path: "work/graphics.png" });
   await pick("Cao"); assert.equal(await level(), "high"); await pick("Nhẹ"); assert.equal(await level(), "low"); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world?.cost().level === "low"); await p.evaluate(() => window.stormfinal.world.ready()); await p.waitForTimeout(500); await p.screenshot({ path: "work/graphics-low.png" }); console.log("graphics ok");
 };
-const all = { graphics, share, deck, landing, takeoff, small, clouds, reject, night, phone, career, offline };
+// Support: a button in the menu, one line after a good flight, once a day, and "don't remind me" is final.
+const support = async () => {
+  const flown = { ...seeded, log: { flights: 5, landings: 4, takeoffs: 1 }, settings: { help: "student" } }, p = await open({ width: 1280, height: 860 }, { saved: flown });
+  await p.getByRole("button", { name: "Ủng hộ" }).click(); await p.waitForTimeout(400); const box = p.locator("dialog.support"); assert.equal(await box.locator("img").evaluateAll((l) => l.filter((i) => i.naturalWidth > 100).length), 2); assert.match(await box.locator("a.give").getAttribute("href"), /ko-fi\.com\/thangldw$/); await p.screenshot({ path: "work/support.png" });
+  await p.keyboard.press("Escape"); await box.waitFor({ state: "detached", timeout: 3000 }); assert.equal(await p.locator(".support-line").count(), 0);
+  const land = async () => { await p.evaluate(() => { const g = window.stormfinal, s = g.s, k = (s.h - 165) / Math.tan(0.05236); s.x += k; s.h = 165; }); await fly(p); await p.waitForSelector(".result.ok"); await p.waitForTimeout(300); };
+  await start(p, "Chuyến đầu tiên"); assert.equal(await p.locator(".support-open").count(), 0); await land(); console.log("support flight:", (await p.locator(".result .total").innerText()).replace(/\n+/g, " "), await p.locator(".result .stars, .result [aria-label]").first().getAttribute("aria-label")); const line = p.locator(".support-line"); assert.equal(await line.count(), 1); await line.scrollIntoViewIfNeeded(); await p.screenshot({ path: "work/support-line.png" });
+  await line.getByRole("button", { name: "Mời cà phê" }).click(); await p.waitForTimeout(200); await p.locator("dialog.support h2").click(); await p.keyboard.press("Enter"); await p.waitForTimeout(200); assert.ok(await p.locator(".result").count(), "Enter in the dialog does not start a flight"); if (await box.count()) await p.keyboard.press("Escape"); await box.waitFor({ state: "detached", timeout: 3000 });
+  await line.getByRole("button", { name: "Không nhắc lại" }).click(); assert.equal(await line.count(), 0); assert.equal(await p.evaluate(() => localStorage.getItem("thangldw-support:prompt-muted")), "1"); console.log("support ok");
+};
+const all = { support, graphics, share, deck, landing, takeoff, small, clouds, reject, night, phone, career, offline };
 try { await Promise.all((only.length ? only : Object.keys(all)).map((k) => all[k]())); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
 finally { await browser.close(); await server.close(); }

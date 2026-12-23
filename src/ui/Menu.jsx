@@ -6,6 +6,7 @@ import { DESTINATION, RANK_STARS, isOpen, rankOf, streakOn, totalStars } from ".
 import { ASSIST_FACTOR } from "../rules/judge.js";
 import { LANGS } from "./lang/index.js";
 import { CHOICES } from "../render/quality.js";
+import { SupportButton } from "./Support.jsx";
 import { Choice, Controls, Stars, number } from "./bits.jsx";
 
 // Credits these data sets ask for. Full list and links in NOTICE.
@@ -41,7 +42,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
     <section className="hub">
       <header>
         <h1>Stormfinal</h1><Rank best={best} L={L} />
-        <button onClick={openLogbook}>{ui.logbook}</button>
+        <SupportButton L={L} /><button onClick={openLogbook}>{ui.logbook}</button>
         <select aria-label={ui.language} value={L.code} onChange={(e) => setLang(e.target.value)}>{entries(LANGS).map(([key, l]) => <option key={key} value={key}>{l.name}</option>)}</select>
       </header>
       <nav className="missions" ref={list} aria-label={ui.missions}>

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { ASSIST_FACTOR } from "../rules/judge.js";
+import { SupportLine } from "./Support.jsx";
 import { Stars, number } from "./bits.jsx";
 import { landingSummary, takeoffSummary } from "./result.js";
 
-export default function Result({ L, result, help, again, next, watch, moment, toMenu }) {
+export default function Result({ L, result, help, again, next, watch, moment, toMenu, flights }) {
   const [sent, setSent] = useState(null);
   const { ui } = L, r = (result.mode === "takeoff" ? takeoffSummary : landingSummary)(result.judged, L);
   const { ladder, versus, link } = result, send = async () => {
@@ -26,6 +27,7 @@ export default function Result({ L, result, help, again, next, watch, moment, to
       {link && <div className="row"><button onClick={send}>{ui.challengeSend}</button>{moment && <button onClick={moment}>{ui.moment}</button>}</div>}
       {sent && <p className="note sent" role="status">{sent === "copied" ? ui.challengeCopied : <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label={ui.challengeSend} />}</p>}
       <div className="row"><button onClick={watch}>{ui.watch}</button><button onClick={toMenu}>{ui.change}</button></div>
+      <SupportLine L={L} flight={{ ok: r.ok, raw: r.raw, flights }} />
     </section>
   );
 }

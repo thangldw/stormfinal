@@ -33,6 +33,7 @@ export default {
     "danang-bay": ["Out over the bay", "Take off from Da Nang 35R at dusk with a light crosswind off the sea. Past the city there is only water."],
     "danang-night": ["Night on the Han river", "Land at Da Nang 35R in the dark with a gusty 15 kt sea wind across the runway. The Dragon Bridge glows on the right; keep your eyes on the runway."],
   },
+  support: { button: "Support", title: "Buy me a coffee", text: "Stormfinal is made by one person, free and without ads. A coffee buys time to build the next airport.", vietnam: "Bank transfer in Vietnam", bankAlt: "VietQR code for a bank transfer", bankNote: "Scan with any Vietnamese banking app or ShopeePay.", bankPhone: "Save the QR code, then open it from your banking app or ShopeePay.", save: "Save the QR code", world: "Ko-fi or GitHub", kofiAlt: "QR code that opens the Ko-fi page", kofi: "Support on Ko-fi", free: "Entirely voluntary. Nothing in the game is locked, and nothing changes when you give.", close: "Close", line: "Nice flying! If you enjoyed it, you can buy the maker a coffee.", give: "Buy a coffee", mute: "Don’t remind me" },
   actions: {
     gearDown: "Gear down", flaps3: "Flaps 3", flapsFull: "Flaps FULL", armSpoiler: "Arm the spoilers",
     followBars: "Follow the green bars on the PFD", lookOut: "Look at the runway, hold the 3° slope", slow: "Too fast, reduce thrust", fast: "Too slow, add thrust",

@@ -164,7 +164,7 @@ export default function App() {
     const feel = (e) => { g.audio.event(e); if (e.type === "callout") flash("call", setCallout, e.text, 1300); if (e.type === "touchdown" || e.type === "bounce") g.world.jolt(e.fpm / 500); if (e.type === "crash") g.world.jolt(1); };
 
     const gamepad = () => {
-      const fresh = g.inputs.pad.poll(), p = phaseRef.current, a = act.current; if (!fresh) return;
+      const fresh = g.inputs.pad.poll(), p = phaseRef.current, a = act.current; if (!fresh || document.querySelector("dialog[open]")) return;
       if (g.inputs.pad.active()) using("pad");
       const go = fresh.has(0) || fresh.has(9);
       if (p === "flying" && fresh.has(9)) a.pause(); else if (p === "paused" && go) { g.inputs.pad.clear(); setPhase("flying"); }
@@ -228,7 +228,7 @@ export default function App() {
     const blur = () => act.current.pause(), hidden = () => document.hidden && blur();
     const touched = (e) => { if (e.pointerType === "touch") using("touch"); };
     const onKey = (e) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       const p = phaseRef.current, a = act.current; if (p === "flying") using("keys");
       if (e.code === "Escape" || e.code === "KeyP") { if (p === "flying") a.pause(); else if (p === "paused") setPhase("flying"); else if (p === "replay" && e.code === "Escape") a.closeReplay(); else if (p === "logbook" && e.code === "Escape") setPhase("menu"); else if (p === "moment" && e.code === "Escape") a.closeMoment(); }
       if (e.code === "KeyM" && !/^(SELECT|INPUT)$/.test(e.target.tagName ?? "")) a.mute();
@@ -276,7 +276,7 @@ export default function App() {
       {phase === "menu" && <Menu {...{ L, setLang, progress, options, set, bestTrack, dare }} start={() => start()} watch={(t) => watch(t, "menu")} openLogbook={() => setPhase("logbook")} />}
       {phase === "logbook" && <Logbook {...{ L, progress, commit }} close={() => setPhase("menu")} />}
       {phase === "paused" && <section className="sheet"><h2>{ui.paused}</h2><button className="go" autoFocus onClick={() => setPhase("flying")}>{ui.resume}</button><div className="row"><button onClick={() => start()}>{ui.restart}</button><button onClick={() => setPhase("menu")}>{ui.menu}</button></div><details open={device !== "touch"}><summary>{ui.controls}</summary><Controls L={L} /></details></section>}
-      {phase === "result" && result && <Result {...{ L, result }} help={game.current.options.help} title={flightTitle} again={again} moment={result.judged.ok && instant(result.track) !== null ? openMoment : null} next={nextUp && nextUp !== options.mission ? { id: nextUp, fly: () => start({ mission: nextUp }) } : null} watch={() => watch(result.track, "result")} toMenu={() => setPhase("menu")} />}
+      {phase === "result" && result && <Result {...{ L, result }} flights={progress.log.landings + progress.log.takeoffs} help={game.current.options.help} title={flightTitle} again={again} moment={result.judged.ok && instant(result.track) !== null ? openMoment : null} next={nextUp && nextUp !== options.mission ? { id: nextUp, fly: () => start({ mission: nextUp }) } : null} watch={() => watch(result.track, "result")} toMenu={() => setPhase("menu")} />}
       {phase === "moment" && <Moment L={L} info={{ judged: result.judged, mode: result.mode, title: flightTitle }} api={momentApi} close={closeMoment} />}
       {phase === "replay" && <Replay {...{ L, toggle, seek, game }} track={replay.track} view={replay.view} playing={replay.playing} setView={(v) => tune({ view: v })} close={closeReplay} />}
     </main>
