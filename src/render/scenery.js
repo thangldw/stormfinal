@@ -133,20 +133,29 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
     }
 
     /** Draws more or less of what is already here. */
-    group.userData.detail = ({ houses, casts }) => { casting = casts; if (hallCast) hallCast.visible = casts; for (const b of blocks) b.many.instanceCount = Math.ceil(b.count * (phone ? 1 : b.close ? Math.min(1, houses * 1.8) : houses)); };
-    group.userData.detail(detail());
+    const woodland = []; let plainTrees = false;
+    group.userData.detail = ({ houses, casts }) => { casting = casts; plainTrees = !casts; for (const w of woodland) w.count = Math.ceil(w.userData.count * (casts ? 1 : 0.6)); if (hallCast) hallCast.visible = casts; for (const b of blocks) b.many.instanceCount = Math.ceil(b.count * (phone ? 1 : b.close ? Math.min(1, houses * 1.8) : houses)); };
 
     // Tanks, chimneys, towers
     const rnd = seeded(5), m = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), scale = new THREE.Vector3(), tint = new THREE.Color();
     const solid = (geometry, list, put) => { if (!list.length) return; const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial(), list.length); list.forEach((it, i) => put(mesh, it, i)); add(mesh); };
     solid(new THREE.CylinderGeometry(0.93, 1, 1, 18), shapes.things.filter((t) => t[4] < 330), (mesh, [kind, x, y, r, h], i) => { mesh.setMatrixAt(i, m.compose(v.set(y, heightAt(x, y) + h / 2, -x), turn.identity(), scale.set(r, h, r))); mesh.setColorAt(i, tint.set(kind === 2 ? "#dfe2df" : i % 2 ? "#c9c9c4" : "#c0674a")); });
-    const tree = new THREE.IcosahedronGeometry(0.6, 1), tp = tree.attributes.position; for (let i = 0; i < tp.count; i++) { const k = 0.82 + 0.3 * Math.abs(Math.sin(tp.getX(i) * 19 + tp.getY(i) * 31 + tp.getZ(i) * 23)); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i) * k); } tree.computeVertexNormals();
-    solid(tree, Array.from({ length: Math.floor(woods.length / (phone ? 6 : 2)) }, (_, i) => i), (mesh, i) => { const x = woods[i * 2] / 1.5, y = woods[i * 2 + 1] / 1.5, h = 3.5 + rnd() * 5, t = rnd(); mesh.setMatrixAt(i, m.compose(v.set(y, heightAt(x, y) + h * 0.42, -x), turn.setFromAxisAngle(up, t * 6), scale.set(h * 1.05, h, h * 1.05))); mesh.setColorAt(i, tint.setHSL(0.25 + t * 0.06, 0.24, 0.10 + rnd() * 0.07)); });
+    // Trees in square blocks too: plain ones far away, where the difference is under a pixel or two
+    const crown = (detail) => { const g = new THREE.IcosahedronGeometry(0.6, detail), tp = g.attributes.position; for (let i = 0; i < tp.count; i++) { const k = 0.82 + 0.3 * Math.abs(Math.sin(tp.getX(i) * 19 + tp.getY(i) * 31 + tp.getZ(i) * 23)); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i) * k); } g.computeVertexNormals(); return g; };
+    const tree = crown(1), bush = crown(0), stands = new Map(), leaves = new THREE.MeshLambertMaterial();
+    for (let i = 0; i < Math.floor(woods.length / (phone ? 6 : 2)); i++) { const key = `${Math.floor(woods[i * 2] / 1.5 / 2500)},${Math.floor(woods[i * 2 + 1] / 1.5 / 2500)}`; if (!stands.has(key)) stands.set(key, []); stands.get(key).push(i); }
+    for (const list of stands.values()) {
+      const mesh = new THREE.InstancedMesh(tree, leaves, list.length); woodland.push(mesh); mesh.userData.count = list.length;
+      list.forEach((i, n) => { const x = woods[i * 2] / 1.5, y = woods[i * 2 + 1] / 1.5, h = 3.5 + rnd() * 5, t = rnd(); mesh.setMatrixAt(n, m.compose(v.set(y, heightAt(x, y) + h * 0.42, -x), turn.setFromAxisAngle(up, t * 6), scale.set(h * 1.05, h, h * 1.05))); mesh.setColorAt(n, tint.setHSL(0.25 + t * 0.06, 0.24, 0.10 + rnd() * 0.07)); });
+      mesh.computeBoundingSphere(); add(mesh).frustumCulled = true;
+    }
+    group.userData.detail(detail());
     const parked = shapes.jets.slice().sort((a, b) => Math.hypot(a[0] - 1200, a[1]) - Math.hypot(b[0] - 1200, b[1])).slice(0, phone ? 24 : light ? 45 : 110).map(([x, y, heading], i) => { const k = [0.62, 1, 0.86, 0.62, 0.9][i % 5], back = 30 * k; return [x - back * Math.cos(heading), y - back * Math.sin(heading), heading, k, (i * 5) % 9]; });
     // Traffic: one airliner landing on the parallel runway every two minutes, one taxiing home
     const fleet = buildJets(code === "HND" ? [...parked, [0, 0, 0, 1, 2], [0, 0, 0, 0.9, 5]] : parked, at); group.add(fleet.group);
     const old = group.userData.update; group.userData.update = (t, weather, camera) => {
-      old?.(t, weather); for (const b of blocks) if (b.cast) b.cast.visible = casting && camera.position.distanceTo(b.middle) - b.reach < 7000; fleet.shade.opacity = 0.36 * (1 - air.overcast.value) * (1 - air.night.value) * (1 - 0.5 * air.golden.value); if (code !== "HND") return;
+      old?.(t, weather); for (const b of blocks) if (b.cast) b.cast.visible = casting && camera.position.distanceTo(b.middle) - b.reach < 7000;
+      for (const w of woodland) w.geometry = camera.position.distanceTo(w.boundingSphere.center) - w.boundingSphere.radius < (plainTrees ? 300 : 1200) ? tree : bush; fleet.shade.opacity = 0.36 * (1 - air.overcast.value) * (1 - air.night.value) * (1 - 0.5 * air.golden.value); if (code !== "HND") return;
       const q = (t + 48) % 125, touch = -290, v = 72, x = q < 95 ? -7000 + v * q : 0, rolled = x - touch, s = rolled < 0 ? x : 0;
       if (q < 95 && rolled < 0) fleet.move(parked.length, x, 1699, -s < 0 ? 0 : Math.max(0, (touch - x) * 0.0524), 0, 0.06); else { const u = Math.min(q - (touch + 7000) / v, 50); fleet.move(parked.length, touch + v * u - (0.5 * v * u * u) / 50, 1699, 0, 0); }
       const d = (t * 8) % 2400; fleet.move(parked.length + 1, 2600 - d, 1512, 0, Math.PI);
