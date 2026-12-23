@@ -130,6 +130,18 @@ const career = async () => {
   await p.locator('input[type="file"]').setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ game: "stormfinal", ...seeded })) }); await p.waitForFunction(() => /統合/.test(document.querySelector('[role="status"]').textContent)); await p.screenshot({ path: "work/logbook-ja.png" });
   const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "記録を書き出す" }).click()]); assert.equal(file.suggestedFilename(), "stormfinal-progress.json"); await p.getByRole("button", { name: "閉じる" }).click(); assert.equal(await p.locator(".missions button:disabled").count(), 0); console.log("career ok");
 };
-const all = { landing, takeoff, small, clouds, reject, night, phone, career };
+// Saves everything on the first visit, then the server goes away and both airports still fly.
+const offline = async () => {
+  const own = await preview({ preview: { port: port + 40, strictPort: true }, logLevel: "error" }), c = await browser.newContext({ viewport: { width: 1000, height: 700 }, locale: "vi-VN" }), p = await c.newPage(), url = `http://localhost:${port + 40}/`;
+  await p.addInitScript(() => { navigator.serviceWorker.addEventListener("message", (e) => { window.saved = e.data; }); caches.open("another-game"); });
+  await p.goto(`${url}#test`); await p.waitForFunction(() => window.saved, null, { timeout: 30000 }); assert.equal(await p.evaluate(() => window.saved), "scenery-saved");
+  const names = await p.evaluate(() => caches.keys()); assert.ok(names.includes("another-game"), "leaves other games' files alone"); assert.equal(names.length, 3);
+  await own.close(); await assert.rejects(fetch(url), "the server is gone");
+  await p.close(); const q = await c.newPage(); q.on("pageerror", (e) => errors.push(e.message)); q.on("console", (m) => m.text().startsWith("Scenery") && errors.push(m.text()));
+  await q.goto(`${url}#test`); await q.waitForFunction(() => window.stormfinal?.world); await q.getByRole("button", { name: "Bay tự do" }).click();
+  for (const name of [/Nội Bài/, /Haneda/]) { await q.locator(".free").getByRole("button", { name }).or(q.locator(".free label").filter({ hasText: name })).first().click(); await q.evaluate(() => window.stormfinal.world.ready()); }
+  await q.getByRole("button", { name: "Bắt đầu bay" }).click(); await q.waitForSelector(".phase-flying"); await q.waitForTimeout(500); await q.screenshot({ path: "work/offline.png" }); await c.close(); console.log("offline ok");
+};
+const all = { landing, takeoff, small, clouds, reject, night, phone, career, offline };
 try { await Promise.all((only.length ? only : Object.keys(all)).map((k) => all[k]())); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
 finally { await browser.close(); await server.close(); }

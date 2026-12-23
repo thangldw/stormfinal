@@ -5,6 +5,7 @@ import { MISSIONS, createMission } from "./data/missions.js";
 import { createInputs } from "./input/inputs.js";
 import { createClock } from "./loop.js";
 import { drawInstruments } from "./render/instruments.js";
+import { keepOffline } from "./offline.js";
 import { createWorld } from "./render/world.js";
 import { createRecorder, duration, sample } from "./replay.js";
 import { loadReplay, saveReplay } from "./replay-store.js";
@@ -93,6 +94,7 @@ export default function App() {
     commit(next); if (news.record) saveReplay(id, track);
     setResult({ judged, mode: s.mode, track, ...news, streak: id === "daily" && judged.ok ? next.daily.streak : 0 }); setPhase("result");
   };
+  useEffect(() => { const t = setTimeout(() => keepOffline(game.current?.world?.ready()), 1500); return () => clearTimeout(t); }, []);
   const watch = (track, from) => { const g = game.current; g.replay = { track, t: 0, playing: true, view: "chase", next: 0 }; g.world.load(track.head.runway); g.audio.setMuted(options.muted); setReplay({ track, from, view: "chase", playing: true }); setCallout(null); setPhase("replay"); };
   const tune = (changes) => { Object.assign(game.current.replay, changes); setReplay((r) => ({ ...r, ...changes })); if ("playing" in changes) game.current.audio[changes.playing ? "start" : "quiet"](); };
   const toggle = () => { const r = game.current.replay; if (!r.playing && r.t >= duration(r.track)) { r.t = 0; r.next = 0; } tune({ playing: !r.playing }); };

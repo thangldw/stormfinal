@@ -72,7 +72,7 @@ export default {
     missions: "ミッション", dailyTitle: "今日のチャレンジ", dailyNote: (left) => `全員が同じ条件で飛びます。次のフライトまで ${left}。`, streak: (n) => `${n}日連続`, hours: (h, m) => `${h}時間${m}分`,
     free: "フリーフライト", flight: "フライト", runway: "滑走路", wind: "風", weather: "天気", helpLevel: "操縦の補助", factor: (x) => `得点 × ${x}。`, invert: "上下を反転(下に引くと機首上げ)", start: "フライト開始",
     locked: (n) => `星${n}個、または前のグループの完了が必要`, starsOf: (n, of) => `星 ${n}/${of}`, toNext: (n, rank) => `あと星${n}個で${rank}`, topRank: "最高ランクに到達",
-    noSave: "ブラウザが保存をブロックしているため、ページを閉じると記録が消えます。", controls: "操作方法", fine: "試験版です。娯楽用のゲームで、飛行訓練には使えません。Airbus とは関係ありません。",
+    noSave: "ブラウザが保存をブロックしているため、ページを閉じると記録が消えます。", controls: "操作方法", fine: "娯楽用のゲームで、飛行訓練には使えません。Airbus とは関係ありません。",
     paused: "一時停止中", resume: "再開", restart: "最初から", menu: "メニューへ", again: "もう一度飛ぶ", change: "別のフライトを選ぶ", next: (title) => `次へ: ${title}`, record: "自己ベスト", raw: (raw, x) => `元の得点 ${raw} に、補助レベルの ${x} をかけています。`,
     rankUp: (rank) => `${rank}に昇格`, opened: (n) => `新しいミッション${n}件が解放`, watch: "リプレイを見る", watchBest: "ベストフライトを見る", noReplay: "このブラウザにはそのフライトの記録がありません。",
     logbook: "フライト記録", close: "閉じる", flights: "フライト数", landings: "安全な着陸", takeoffs: "安全な離陸", goArounds: "復行", failed: "失敗", average: "平均の接地", softest: "最も滑らか", time: "飛行時間", longest: "最長の連続日数", days: (n) => `${n}日`, recent: "最近のフライト", none: "まだフライトがありません。飛んだらまた見に来てください。", notOk: "失敗",
