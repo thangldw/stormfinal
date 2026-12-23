@@ -9,6 +9,7 @@ import { createInputs } from "./input/inputs.js";
 import { createClock } from "./loop.js";
 import { drawInstruments } from "./render/instruments.js";
 import { keepOffline } from "./offline.js";
+import { CHOICES } from "./render/quality.js";
 import { createWorld } from "./render/world.js";
 import { createRadio } from "./radio.js";
 import { createRecorder, duration, sample, touchAt, touchesOf } from "./replay.js";
@@ -74,8 +75,8 @@ export default function App() {
   const commit = useCallback((p) => { progressRef.current = saveProgress(store, p); setProgress(progressRef.current); }, []);
   const [lang, setLangState] = useState(() => chooseLang(progress.settings.lang, navigator.languages)), L = LANGS[lang];
   const [options, setOptions] = useState(() => {
-    const { help, invert, muted, ghost, voices } = progress.settings;
-    return { ghost: ghost !== false, voices: voices !== false, mission: dareIn() ? "challenge" : nextMission(progress.best).id, mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", help: Object.hasOwn(ASSIST_FACTOR, help ?? "") ? help : "student", invert: invert === true, muted: muted === true };
+    const { help, invert, muted, ghost, voices, graphics } = progress.settings;
+    return { graphics: CHOICES.includes(graphics) ? graphics : "auto", ghost: ghost !== false, voices: voices !== false, mission: dareIn() ? "challenge" : nextMission(progress.best).id, mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", help: Object.hasOwn(ASSIST_FACTOR, help ?? "") ? help : "student", invert: invert === true, muted: muted === true };
   });
   const [phase, setPhase] = useState("menu"), [device, setDevice] = useState(() => (isPhone() ? "touch" : "keys")), [sys, setSys] = useState({});
   const [dare, setDare] = useState(dareIn), [radio, setRadio] = useState(null);
@@ -84,8 +85,8 @@ export default function App() {
   const deviceRef = useRef(device); deviceRef.current = device;
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  const remember = (changes) => { const { help, invert, muted, ghost, voices } = { ...options, ...changes }; commit({ ...progressRef.current, settings: { help, invert, muted, ghost, voices, lang: changes.lang ?? lang } }); };
-  const set = (changes) => { setOptions((o) => ({ ...o, ...changes })); if (["help", "invert", "muted", "ghost", "voices"].some((k) => k in changes)) remember(changes); };
+  const remember = (changes) => { const { help, invert, muted, ghost, voices, graphics } = { ...options, ...changes }, tuned = graphics === "auto" ? game.current.world?.tuned() : undefined; commit({ ...progressRef.current, settings: { help, invert, muted, ghost, voices, graphics, tuned, lang: changes.lang ?? lang } }); };
+  const set = (changes) => { setOptions((o) => ({ ...o, ...changes })); if (["help", "invert", "muted", "ghost", "voices", "graphics"].some((k) => k in changes)) { if (changes.graphics) game.current.world.setGraphics(changes.graphics); remember(changes); } };
   const setLang = (id) => { setLangState(id); remember({ lang: id }); };
   const mute = () => { set({ muted: !options.muted }); game.current.audio.setMuted(!options.muted); };
 
@@ -140,6 +141,8 @@ export default function App() {
     if (phase === "flying" || phase === "replay" || phase === "moment") { if (game.current.clock || phase !== "flying") audio.start(); return undefined; }
     const t = setTimeout(() => audio?.quiet(), phase === "result" ? 1200 : 0); return () => clearTimeout(t);
   }, [phase]);
+  // Start the next visit with the picture this computer could keep up with.
+  useEffect(() => { const { graphics, tuned } = progressRef.current.settings; if (phase !== "menu" && phase !== "flying" && (graphics ?? "auto") === "auto" && tuned !== game.current.world?.tuned()) remember({}); }, [phase]);
   // The best replay of the selected mission, if this browser still has it.
   useEffect(() => {
     setBestTrack(null); if (phase !== "menu" || !options.mission || options.mission === "challenge") return undefined;
@@ -149,7 +152,7 @@ export default function App() {
 
   useEffect(() => {
     const g = game.current;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches; g.world = createWorld(view.current, { reducedMotion: still });
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches; g.world = createWorld(view.current, { reducedMotion: still, graphics: progressRef.current.settings.graphics, tuned: progressRef.current.settings.tuned });
     g.audio = createAudio(); g.inputs = createInputs(window, { gamepads });
     const fit = () => g.world.resize(view.current.clientWidth, view.current.clientHeight);
     const ro = new ResizeObserver(fit); ro.observe(view.current); fit();
@@ -205,7 +208,7 @@ export default function App() {
       if (!s) return;
       if (hub && !still) { drift(s, dt); if (!drag && !touchedView) g.world.look(0.25 + Math.sin(now / 9000) * 0.45, 0); }
       const seen = !back && !hub && g.ghost && g.s.t + LEAD < g.ghost.end ? g.ghost.at(g.s.t + LEAD) : null; g.world.setGhost(seen); if (!back) g.world.setTouches(hub ? [] : g.touches);
-      g.world.setDeck(deviceRef.current !== "touch"); g.world.render(s, p === "paused" ? 0 : dt, from); g.tape?.frame(view.current);
+      g.world.setDeck(deviceRef.current !== "touch"); g.world.render(s, p === "paused" ? 0 : dt, from, hub); g.tape?.frame(view.current);
       if (from === "cockpit" && deviceRef.current === "touch") drawInstruments(panel.current, s, deviceRef.current === "touch" && p === "flying");
     };
     raf = requestAnimationFrame(frame);

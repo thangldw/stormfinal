@@ -30,7 +30,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const plate = (w, h, texture, x, y, z, parent, rx, ry) => put(new THREE.PlaneGeometry(w, h), mat("#ffffff", { map: texture }), x, y, z, parent, rx, ry);
 
   // Screens. A canvas is shared where both pilots see the same thing.
-  const canvases = [], surfaceOf = (draw, every, [w, h] = SCREEN) => {
+  let slow = 1; const canvases = [], surfaceOf = (draw, every, [w, h] = SCREEN) => {
     const c = document.createElement("canvas"); c.width = Math.round(w * sharp); c.height = Math.round(h * sharp); const g = c.getContext("2d"), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
     canvases.push({ draw: (s) => { g.setTransform(sharp, 0, 0, sharp, 0, 0); g.lineCap = "butt"; g.lineJoin = "miter"; draw(g, s); t.needsUpdate = true; }, every, due: canvases.length }); return new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
   };
@@ -92,6 +92,8 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   const front = new THREE.Vector3(), back = new THREE.Quaternion(); let frame = 0, still = null;
   return {
     scene, camera, frames, hits,
+    /** Redraws the flight screens only every `n` pictures. */
+    pace(n) { slow = n; },
     /** Places the panel so that it fills the lower part of the view. `slant` is the tangent of the angle down to its top edge, `reach` to the bottom of the view. */
     fit(slant, reach, shown) { deck.visible = roof.visible = shown; if (shown) { const lip = 0.022, d = (TALL + 0.022 + lip) / (reach - slant); deck.position.set(0, -slant * d - lip, -d); } },
     /** `attitude` turns the aircraft into the world, `sunward` points at the sun. */
@@ -104,7 +106,7 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
       const dim = night ? 0.78 : 1; for (const m of Object.values(looks)) m.color.setScalar(dim);
       const pull = s.reversePos > 0.02 ? 0.5 + 0.25 * s.reversePos : 0.42 - 0.95 * s.lever; for (const l of levers) l.rotation.x = pull;
       gearLever.rotation.x = s.gearDown ? Math.PI * 0.86 : 0; stick.rotation.set(-(s.stick?.pitch ?? 0) * -0.28, 0, -(s.stick?.roll ?? 0) * 0.28); flaps.rotation.x = -0.5 + (s.flapPos / 4) * 1; speedbrake.rotation.x = -0.5 + s.spoiler; armed.visible = s.autothrust; for (const l of lights) { l.warn.visible = Boolean(s.overspeed || s.windshear) && s.t % 0.6 < 0.35; l.caution.visible = s.engines.some((e) => e.failed); }
-      frame++; for (const c of canvases) if (still !== s.runway + s.mode || (frame + c.due) % c.every === 0) c.draw(s); still = s.runway + s.mode;
+      frame++; for (const c of canvases) if (still !== s.runway + s.mode || (frame + c.due) % Math.max(c.every, slow) === 0) c.draw(s); still = s.runway + s.mode;
     },
   };
 }

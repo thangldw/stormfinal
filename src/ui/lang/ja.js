@@ -78,7 +78,7 @@ export default {
     ladder: "嵐のはしご", ladderBrief: "1,000 ftから羽田への着陸を続けます。一段ごとに風が強く、雲が低くなります。失敗すると、5段ごとの中継点に戻ります。", ladderRung: (n) => `${n}段目`, ladderNeed: (n, need) => `${n}段目：基本点${need}以上が必要です。`, ladderBest: (n) => `最高：${n}段目`, ladderNext: (n) => `${n}段目へ`, ladderShort: (need) => `次の段には基本点${need}が必要です。`, ladderBack: (n) => `${n}段目からもう一度`,
     conditions: ({ cross, gust, sky, oneEngine }) => `${sky}、横風${cross} kt${gust ? `、突風さらに${gust} kt` : ""}${oneEngine ? "、片方のエンジン停止" : ""}。`,
     challenge: "挑戦状", challengeBrief: (score, fpm) => `${score}点${fpm ? `、接地${fpm} ft/分` : ""}の記録が届きました。同じ風と天気で飛び、相手の機体が前方に見えます。`, challengeSend: "友だちに挑戦", challengeCopied: "リンクをコピーしました。メッセージに貼り付けてください。", challengeText: (score) => `Stormfinalで${score}点を取りました。この同じ便で勝てますか？`, challengeWon: (n) => `${n}点差で勝ち！`, challengeLost: (n) => `${n}点差で負け。もう一度？`, challengeTie: "同点です！", challengeBad: "この挑戦リンクは壊れているか、別の版のものです。",
-    ghost: "ゴーストと飛ぶ", ghostNote: "自己最高の飛行が8秒前を飛びます。", voices: "副操縦士と管制の声", helpCapped: "難しい便なので、補助が少なくなります。",
+    ghost: "ゴーストと飛ぶ", ghostNote: "自己最高の飛行が8秒前を飛びます。", voices: "副操縦士と管制の声", graphics: "画質", graphicsLevels: { auto: "自動", high: "高", medium: "中", low: "軽い" }, graphicsNote: "自動では、お使いの機器で滑らかに動くように調整します。どの画質でも飛び方は同じです。", helpCapped: "難しい便なので、補助が少なくなります。",
     moment: "写真と動画", momentTitle: "あなたの瞬間", saveImage: "写真を保存", makeClip: "9秒の動画を撮る", saveClip: "動画を保存", recording: "録画中です。このページを開いたままに", share: "共有", noClip: "このブラウザでは動画を撮れません。写真は保存できます。",
     tower: "管制", copilot: "副操縦士",
     deck: { gear: "ギアレバー", speedUp: "設定速度を1 kt上げる", speedDown: "設定速度を1 kt下げる", athr: "A/THRの入・切" },

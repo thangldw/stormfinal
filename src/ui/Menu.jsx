@@ -5,6 +5,7 @@ import { MISSIONS, helpFor } from "../data/missions.js";
 import { RANK_STARS, isOpen, rankOf, streakOn, totalStars } from "../rules/career.js";
 import { ASSIST_FACTOR } from "../rules/judge.js";
 import { LANGS } from "./lang/index.js";
+import { CHOICES } from "../render/quality.js";
 import { Choice, Controls, Stars, number } from "./bits.jsx";
 
 // Credits these data sets ask for. Full list and links in NOTICE.
@@ -67,7 +68,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
           <Choice label={ui.helpLevel} options={entries(L.help).map(([k, [name]]) => [k, name, helpFor(flown, k) !== k])} value={help} onChange={(help) => set({ help })} />
           <p className="note">{L.help[help][1]} {ui.factor(number(L, ASSIST_FACTOR[help]))}{helpFor(flown, HELP[0]) !== HELP[0] && ` ${ui.helpCapped}`}</p>
           {bestTrack && id !== "ladder" && <label className="check"><input type="checkbox" checked={options.ghost} onChange={(e) => set({ ghost: e.target.checked })} /><span>{ui.ghost}<small>{ui.ghostNote}</small></span></label>}
-          <details><summary>{ui.controls}</summary><label className="check"><input type="checkbox" checked={options.invert} onChange={(e) => set({ invert: e.target.checked })} />{ui.invert}</label><label className="check"><input type="checkbox" checked={options.voices} onChange={(e) => set({ voices: e.target.checked })} />{ui.voices}</label><Controls L={L} /></details>
+          <details><summary>{ui.controls}</summary><label className="check"><input type="checkbox" checked={options.invert} onChange={(e) => set({ invert: e.target.checked })} />{ui.invert}</label><label className="check"><input type="checkbox" checked={options.voices} onChange={(e) => set({ voices: e.target.checked })} />{ui.voices}</label><Choice label={ui.graphics} options={CHOICES.map((k) => [k, ui.graphicsLevels[k]])} value={options.graphics} onChange={(graphics) => set({ graphics })} /><p className="note">{ui.graphicsNote}</p><Controls L={L} /></details>
           {!progress.saved && <p className="note">{ui.noSave}</p>}
           <p className="fine">{ui.fine}</p>
           <details className="fine"><summary>{ui.sources}</summary><p>{ui.sourcesNote}</p><ul>{SOURCES.map((t) => <li key={t} lang="en">{t}</li>)}</ul></details>

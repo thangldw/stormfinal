@@ -162,6 +162,13 @@ const deck = async () => {
   await click("speedUp"); await click("speedUp"); await click("speedDown"); assert.ok(Math.abs(await state("speedOffset") - 0.5144) < 0.01, "one knot up"); assert.ok(await state("autothrust")); await click("athr"); assert.equal(await state("autothrust"), false); await p.screenshot({ path: "work/deck-ahead.png" });
   assert.equal(await p.getByRole("button", { name: /bệ điều khiển/ }).count(), 0); await p.mouse.move(720, 700); await p.mouse.move(700, 200); assert.ok(await p.locator(".tip").isHidden()); console.log("deck ok");
 };
-const all = { share, deck, landing, takeoff, small, clouds, reject, night, phone, career, offline };
+// A computer too slow for the full picture: the game simplifies it by itself, and the setting in the menu wins over that.
+const graphics = async () => {
+  const p = await open({ width: 1280, height: 800 }), level = () => p.evaluate(() => window.stormfinal.world.cost().level), pick = async (name) => { await p.locator(".card .scroll").getByText(name, { exact: true }).last().click(); await p.evaluate(() => window.stormfinal.world.ready()); await p.waitForTimeout(300); };
+  await p.evaluate(() => { const w = window.stormfinal.world, r = w.render, cost = { high: 45, medium: 35, low: 1 }; w.render = (...a) => { const t = performance.now(); r.apply(w, a); while (performance.now() - t < cost[w.cost().level]); }; });
+  await p.waitForFunction(() => window.stormfinal.world.cost().level === "low", null, { timeout: 20000 }); await p.getByText("Cách điều khiển", { exact: true }).first().click(); await p.screenshot({ path: "work/graphics.png" });
+  await pick("Cao"); assert.equal(await level(), "high"); await pick("Nhẹ"); assert.equal(await level(), "low"); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world?.cost().level === "low"); await p.evaluate(() => window.stormfinal.world.ready()); await p.waitForTimeout(500); await p.screenshot({ path: "work/graphics-low.png" }); console.log("graphics ok");
+};
+const all = { graphics, share, deck, landing, takeoff, small, clouds, reject, night, phone, career, offline };
 try { await Promise.all((only.length ? only : Object.keys(all)).map((k) => all[k]())); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
 finally { await browser.close(); await server.close(); }

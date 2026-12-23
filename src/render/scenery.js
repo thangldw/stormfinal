@@ -32,9 +32,9 @@ async function texture(url, color, limit) {
 const numbers = async (url) => new Int16Array(await (await fetch(url)).arrayBuffer());
 
 /** Fetches everything, then returns a function that puts it into the group in one go. */
-export async function loadScenery({ code, group, air, glsl, at, lights, buildJets, seeded, most = 4096 }) {
-  const { NOISE, WATER, HAZED, TINTED } = glsl, base = `${import.meta.env?.BASE_URL ?? "./"}scenery/${code}/`, phone = small(), limit = phone ? 2048 : 4096;
-  const fine = !phone && most >= 8192 ? NEAR[code] : null;
+export async function loadScenery({ code, group, air, glsl, at, lights, buildJets, seeded, most = 4096, light = false, detail = () => ({ houses: 1, casts: true }) }) {
+  const { NOISE, WATER, HAZED, TINTED } = glsl, base = `${import.meta.env?.BASE_URL ?? "./"}scenery/${code}/`, phone = small(), plain = phone || light, limit = plain ? 2048 : 4096;
+  const fine = !plain && most >= 8192 ? NEAR[code] : null;
   const [near, extras, map0, map1, map2, wet0, wet1, wet2, heights, far, boxes, shapes, woods] = await Promise.all([
     fine ? texture(`${base}near.webp`, true, 8192).catch(() => null) : null, NEAR[code] ? fetch(`${base}near.json`).then((r) => r.json()).catch(() => null) : null,
     ...[0, 1, 2].map((i) => texture(`${base}map${i}.webp`, true, limit)), ...[0, 1, 2].map((i) => texture(`${base}wet${i}.webp`, false, limit)),
@@ -54,7 +54,7 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
 
   return () => {
     // Land and inland water in one surface
-    const step = phone ? 3 : 2, n = Math.floor((HEIGHTS - 1) / step) + 1, pos = new Float32Array(n * n * 3), index = [];
+    const step = plain ? 3 : 2, n = Math.floor((HEIGHTS - 1) / step) + 1, pos = new Float32Array(n * n * 3), index = [];
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
       const k = r * n + c, rr = Math.min(r * step, HEIGHTS - 1), cc = Math.min(c * step, HEIGHTS - 1), d = side / (HEIGHTS - 1);
       pos.set([y0 + cc * d, heights[rr * HEIGHTS + cc], -(x0 + side - rr * d)], k * 3);
@@ -66,15 +66,15 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8,
       fragmentShader: `varying vec3 w, nn; ${HEAD} ${WATER}
         void main(){ vec3 v = cameraPosition - w; float dist = length(v); v /= dist; vec4 g = ground(w.xz); vec3 n = normalize(nn);
-          float around = exp(-dist / 900.0), mid = exp(-dist / 3500.0); vec3 c = g.rgb;
-          float close = exp(-dist / 260.0), clear = covered(w.xz), leafy = smoothstep(0.004, 0.030, g.g - max(g.r, g.b) * 0.98), pale = smoothstep(0.26, 0.40, min(g.r, g.b));
-          c *= 1.0 + (fbm(w.xz * 0.16) - 0.5) * 0.5 * mid * (1.0 - 0.75 * clear);
+          float around = exp(-dist / 900.0) * smoothstep(3600.0, 2600.0, dist), mid = exp(-dist / 3500.0) * smoothstep(9000.0, 6500.0, dist); vec2 thin = fwidth(w.xz) * 1.2 + 0.035; vec3 c = g.rgb;
+          float close = exp(-dist / 260.0) * smoothstep(1200.0, 900.0, dist), clear = covered(w.xz), leafy = smoothstep(0.004, 0.030, g.g - max(g.r, g.b) * 0.98), pale = smoothstep(0.26, 0.40, min(g.r, g.b));
+          if (mid > 0.0) c *= 1.0 + (fbm(w.xz * 0.16) - 0.5) * 0.5 * mid * (1.0 - 0.75 * clear);
           // Close up the photo runs out: blades and clumps in the grass, grain and slab joints on concrete
-          float clump = fbm(w.xz * vec2(1.1, 0.9)), blades = noise(w.xz * vec2(9.0, 5.0)) * 0.6 + noise(w.xz * 23.0) * 0.4, grain = noise(w.xz * 14.0) * 0.5 + noise(w.xz * 3.1) * 0.5;
+          if (around > 0.0) { float clump = fbm(w.xz * vec2(1.1, 0.9)), blades = 0.5, grain = 0.5; if (close > 0.0) { blades = noise(w.xz * vec2(9.0, 5.0)) * 0.6 + noise(w.xz * 23.0) * 0.4; grain = noise(w.xz * 14.0) * 0.5 + noise(w.xz * 3.1) * 0.5; }
           c *= 1.0 + mix((grain - 0.5) * 0.24 * close, (clump - 0.5) * 0.55 * around + (blades - 0.5) * 0.6 * close, leafy);
-          vec2 slab = abs(fract(w.xz / 7.5) - 0.5) * 7.5, thin = fwidth(w.xz) * 1.2 + 0.035; c *= 1.0 - 0.16 * pale * around * (1.0 - leafy) * clamp(smoothstep(3.75 - thin.x, 3.75, slab.x) + smoothstep(3.75 - thin.y, 3.75, slab.y), 0.0, 1.0);
+          vec2 slab = abs(fract(w.xz / 7.5) - 0.5) * 7.5;  c *= 1.0 - 0.16 * pale * around * (1.0 - leafy) * clamp(smoothstep(3.75 - thin.x, 3.75, slab.x) + smoothstep(3.75 - thin.y, 3.75, slab.y), 0.0, 1.0); }
           float day = max(dot(n, sun), 0.0) / max(sun.y, 0.24); c *= mix(mix(0.45 + 0.55 * day, 1.0, 0.25), 0.55, overcast) * 0.86; c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), ${code === "HND" ? "0.04" : "0.30"} + 0.2 * overcast); c *= mix(vec3(1.0), vec3(1.02,0.80,0.72), golden * (1.0 - overcast));
-          c *= mix(vec3(1.0), vec3(0.016, 0.019, 0.030), night); float town = smoothstep(0.05, 0.0, max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b))) * smoothstep(0.03, 0.12, g.g); c += vec3(1.0,0.62,0.30) * town * fbm(w.xz * 0.006) * 0.035 * night * (1.0 - around);
+          c *= mix(vec3(1.0), vec3(0.016, 0.019, 0.030), night); float town = smoothstep(0.05, 0.0, max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b))) * smoothstep(0.03, 0.12, g.g); if (night > 0.0) c += vec3(1.0,0.62,0.30) * town * fbm(w.xz * 0.006) * 0.035 * night * (1.0 - around);
           float wet = smoothstep(0.50, 0.60, g.a) * step(w.y, 400.0); if (wet > 0.0) c = mix(c, waterColor(w, v, dist, ${code === "HND" ? "vec3(0.030,0.105,0.140)" : "mix(vec3(0.05,0.09,0.08), g.rgb, 0.6)"}), wet);
           c = hazed(c, dist); ${TAIL} }`,
     });
@@ -93,15 +93,23 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
         float direct = max(dot(n, sun), 0.0); c *= mix(vec3(0.36,0.43,0.54) * (1.0 - 0.18 * golden) + mix(vec3(1.35,1.16,0.90), vec3(1.55,0.86,0.46), golden) * direct, vec3(0.62), overcast);
         c *= mix(1.0, 0.02, night); c += vec3(1.0,0.72,0.38) * glow * max(night, glowing) * 0.8;
         c = hazed(c, dist); ${TAIL} }`;
-    const total = boxes.length / 6, count = phone ? Math.min(total, 24000) : total, place = new Float32Array(count * 4), size = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      const [px, py, l, d, h, a] = boxes.subarray(i * 6, i * 6 + 6), x = px / 1.5, y = py / 1.5; // l runs along angle a, which is measured from forward to right
-      place.set([y, heightAt(x, y) - 1, -x, a / 10000], i * 4); size.set([d / 10, h / 10 + 1, l / 10, 0], i * 4);
+    // Sorted into square blocks so that those outside the view cost nothing; in each, the bulkiest come first and a simpler picture drops the rest
+    const total = boxes.length / 6, BLOCK = 9000, sorted = new Map(), blocks = [], bulk = (i) => boxes[i * 6 + 4] * Math.sqrt(boxes[i * 6 + 2] * boxes[i * 6 + 3]);
+    for (let i = 0; i < total; i++) { const key = `${Math.floor(boxes[i * 6] / 1.5 / BLOCK)},${Math.floor(boxes[i * 6 + 1] / 1.5 / BLOCK)}`; if (!sorted.has(key)) sorted.set(key, []); sorted.get(key).push(i); }
+    const cube = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), walls = new THREE.ShaderMaterial({ uniforms, fragmentShader: shade, vertexShader: `attribute vec4 place, size; varying vec3 w, nn; varying vec4 q;
+      void main(){ float c = cos(place.w), s = sin(place.w); vec3 p = position * size.xyz; w = vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z) + place.xyz; nn = vec3(c * normal.x - s * normal.z, normal.y, s * normal.x + c * normal.z); q = vec4(place.xz, p.y, size.y); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }` });
+    for (const all of sorted.values()) {
+      all.sort((a, b) => bulk(b) - bulk(a)); if (phone) all.length = Math.ceil(all.length * Math.min(1, 24000 / total));
+      const count = all.length, place = new Float32Array(count * 4), size = new Float32Array(count * 4), box = new THREE.Box3(), p = new THREE.Vector3();
+      all.forEach((k, i) => {
+        const [px, py, l, d, h, a] = boxes.subarray(k * 6, k * 6 + 6), x = px / 1.5, y = py / 1.5; // l runs along angle a, which is measured from forward to right
+        place.set([y, heightAt(x, y) - 1, -x, a / 10000], i * 4); size.set([d / 10, h / 10 + 1, l / 10, 0], i * 4); box.expandByPoint(p.set(y, place[i * 4 + 1], -x)); box.expandByPoint(p.setY(p.y + h / 10 + 1));
+      });
+      const many = new THREE.InstancedBufferGeometry(); many.index = cube.index; many.attributes.position = cube.attributes.position; many.attributes.normal = cube.attributes.normal;
+      many.setAttribute("place", new THREE.InstancedBufferAttribute(place, 4)); many.setAttribute("size", new THREE.InstancedBufferAttribute(size, 4));
+      many.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); many.boundingSphere.radius += 400; // room for long buildings and their shadows
+      const middle = many.boundingSphere.center; add(new THREE.Mesh(many, walls)).frustumCulled = true; blocks.push({ many, count, middle, reach: many.boundingSphere.radius, close: middle.length() < 9000 });
     }
-    const cube = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), many = new THREE.InstancedBufferGeometry(); many.index = cube.index; many.attributes.position = cube.attributes.position; many.attributes.normal = cube.attributes.normal;
-    many.setAttribute("place", new THREE.InstancedBufferAttribute(place, 4)); many.setAttribute("size", new THREE.InstancedBufferAttribute(size, 4)); many.instanceCount = count;
-    add(new THREE.Mesh(many, new THREE.ShaderMaterial({ uniforms, fragmentShader: shade, vertexShader: `attribute vec4 place, size; varying vec3 w, nn; varying vec4 q;
-      void main(){ float c = cos(place.w), s = sin(place.w); vec3 p = position * size.xyz; w = vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z) + place.xyz; nn = vec3(c * normal.x - s * normal.z, normal.y, s * normal.x + c * normal.z); q = vec4(place.xz, p.y, size.y); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }` })));
     const verts = [], normals = [], about = [];
     for (const [h, flat] of shapes.outlines) {
       const ring = []; for (let i = 0; i < flat.length; i += 2) ring.push(new THREE.Vector2(flat[i + 1], -flat[i])); if (THREE.ShapeUtils.isClockWise(ring)) ring.reverse();
@@ -113,15 +121,20 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
     add(new THREE.Mesh(halls, new THREE.ShaderMaterial({ uniforms, side: THREE.DoubleSide, fragmentShader: shade, vertexShader: "attribute vec4 about; varying vec3 w, nn; varying vec4 q; void main(){ w = position; nn = normal; q = about; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }" })));
 
     // Shadows on the ground: the same shapes flattened along the sunlight. The stencil keeps overlapping ones from adding up.
+    let casting = true, hallCast = null;
     if (!phone) {
       const cast = (attributes, solid) => new THREE.ShaderMaterial({
         uniforms: air, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
         vertexShader: `${attributes} uniform vec3 sun; varying float far; void main(){ ${solid} w.xz -= sun.xz / max(sun.y, 0.2) * up; w.y = floorY + 0.12; far = distance(cameraPosition, w); gl_Position = far > 7000.0 ? vec4(0.0, 0.0, -9.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
         fragmentShader: "uniform float overcast, night, golden; varying float far; void main(){ float a = (0.42 - 0.14 * golden) * (1.0 - overcast) * (1.0 - night) * (1.0 - smoothstep(2500.0, 6500.0, far)); if (a < 0.01) discard; gl_FragColor = vec4(0.02, 0.035, 0.06, a); }",
       });
-      add(new THREE.Mesh(many, cast("attribute vec4 place, size;", "float c = cos(place.w), s = sin(place.w); vec3 p = position * size.xyz; float up = max(p.y - 1.0, 0.0), floorY = place.y + 1.0; vec3 w = vec3(c * p.x - s * p.z, 0.0, s * p.x + c * p.z) + place.xyz;")), -1);
-      add(new THREE.Mesh(halls, cast("", "vec3 w = position; float up = w.y, floorY = 0.0;")), -1);
+      const low = cast("attribute vec4 place, size;", "float c = cos(place.w), s = sin(place.w); vec3 p = position * size.xyz; float up = max(p.y - 1.0, 0.0), floorY = place.y + 1.0; vec3 w = vec3(c * p.x - s * p.z, 0.0, s * p.x + c * p.z) + place.xyz;"); for (const b of blocks) { b.cast = add(new THREE.Mesh(b.many, low), -1); b.cast.frustumCulled = true; }
+      hallCast = add(new THREE.Mesh(halls, cast("", "vec3 w = position; float up = w.y, floorY = 0.0;")), -1);
     }
+
+    /** Draws more or less of what is already here. */
+    group.userData.detail = ({ houses, casts }) => { casting = casts; if (hallCast) hallCast.visible = casts; for (const b of blocks) b.many.instanceCount = Math.ceil(b.count * (phone ? 1 : b.close ? Math.min(1, houses * 1.8) : houses)); };
+    group.userData.detail(detail());
 
     // Tanks, chimneys, towers
     const rnd = seeded(5), m = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), scale = new THREE.Vector3(), tint = new THREE.Color();
@@ -129,11 +142,11 @@ export async function loadScenery({ code, group, air, glsl, at, lights, buildJet
     solid(new THREE.CylinderGeometry(0.93, 1, 1, 18), shapes.things.filter((t) => t[4] < 330), (mesh, [kind, x, y, r, h], i) => { mesh.setMatrixAt(i, m.compose(v.set(y, heightAt(x, y) + h / 2, -x), turn.identity(), scale.set(r, h, r))); mesh.setColorAt(i, tint.set(kind === 2 ? "#dfe2df" : i % 2 ? "#c9c9c4" : "#c0674a")); });
     const tree = new THREE.IcosahedronGeometry(0.6, 1), tp = tree.attributes.position; for (let i = 0; i < tp.count; i++) { const k = 0.82 + 0.3 * Math.abs(Math.sin(tp.getX(i) * 19 + tp.getY(i) * 31 + tp.getZ(i) * 23)); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i) * k); } tree.computeVertexNormals();
     solid(tree, Array.from({ length: Math.floor(woods.length / (phone ? 6 : 2)) }, (_, i) => i), (mesh, i) => { const x = woods[i * 2] / 1.5, y = woods[i * 2 + 1] / 1.5, h = 3.5 + rnd() * 5, t = rnd(); mesh.setMatrixAt(i, m.compose(v.set(y, heightAt(x, y) + h * 0.42, -x), turn.setFromAxisAngle(up, t * 6), scale.set(h * 1.05, h, h * 1.05))); mesh.setColorAt(i, tint.setHSL(0.25 + t * 0.06, 0.24, 0.10 + rnd() * 0.07)); });
-    const parked = shapes.jets.slice().sort((a, b) => Math.hypot(a[0] - 1200, a[1]) - Math.hypot(b[0] - 1200, b[1])).slice(0, phone ? 24 : 110).map(([x, y, heading], i) => { const k = [0.62, 1, 0.86, 0.62, 0.9][i % 5], back = 30 * k; return [x - back * Math.cos(heading), y - back * Math.sin(heading), heading, k, (i * 5) % 9]; });
+    const parked = shapes.jets.slice().sort((a, b) => Math.hypot(a[0] - 1200, a[1]) - Math.hypot(b[0] - 1200, b[1])).slice(0, phone ? 24 : light ? 45 : 110).map(([x, y, heading], i) => { const k = [0.62, 1, 0.86, 0.62, 0.9][i % 5], back = 30 * k; return [x - back * Math.cos(heading), y - back * Math.sin(heading), heading, k, (i * 5) % 9]; });
     // Traffic: one airliner landing on the parallel runway every two minutes, one taxiing home
     const fleet = buildJets(code === "HND" ? [...parked, [0, 0, 0, 1, 2], [0, 0, 0, 0.9, 5]] : parked, at); group.add(fleet.group);
-    const old = group.userData.update; group.userData.update = (t, weather) => {
-      old?.(t, weather); fleet.shade.opacity = 0.36 * (1 - air.overcast.value) * (1 - air.night.value) * (1 - 0.5 * air.golden.value); if (code !== "HND") return;
+    const old = group.userData.update; group.userData.update = (t, weather, camera) => {
+      old?.(t, weather); for (const b of blocks) if (b.cast) b.cast.visible = casting && camera.position.distanceTo(b.middle) - b.reach < 7000; fleet.shade.opacity = 0.36 * (1 - air.overcast.value) * (1 - air.night.value) * (1 - 0.5 * air.golden.value); if (code !== "HND") return;
       const q = (t + 48) % 125, touch = -290, v = 72, x = q < 95 ? -7000 + v * q : 0, rolled = x - touch, s = rolled < 0 ? x : 0;
       if (q < 95 && rolled < 0) fleet.move(parked.length, x, 1699, -s < 0 ? 0 : Math.max(0, (touch - x) * 0.0524), 0, 0.06); else { const u = Math.min(q - (touch + 7000) / v, 50); fleet.move(parked.length, touch + v * u - (0.5 * v * u * u) / 50, 1699, 0, 0); }
       const d = (t * 8) % 2400; fleet.move(parked.length + 1, 2600 - d, 1512, 0, Math.PI);
