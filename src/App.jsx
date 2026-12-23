@@ -1,203 +1,216 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createAudio } from "./audio.js";
+import { createDaily, dayId } from "./data/daily.js";
 import { MISSIONS, createMission } from "./data/missions.js";
-import { createKeyboard } from "./input/keyboard.js";
+import { createInputs } from "./input/inputs.js";
 import { createClock } from "./loop.js";
 import { drawInstruments } from "./render/instruments.js";
 import { createWorld } from "./render/world.js";
+import { createRecorder, duration, sample } from "./replay.js";
+import { loadReplay, saveReplay } from "./replay-store.js";
+import { nextMission, recordFlight } from "./rules/career.js";
 import { ASSIST_FACTOR, createJudge } from "./rules/judge.js";
 import { createTakeoffJudge } from "./rules/takeoff-judge.js";
 import { nextAction, overdue } from "./sim/guidance.js";
 import { createLanding, createTakeoff } from "./sim/state.js";
 import { step } from "./sim/step.js";
 import { FT, KT } from "./sim/units.js";
-import { loadProgress, saveBest, saveProgress } from "./storage.js";
-import { landingSummary, takeoffSummary } from "./ui/result.js";
-import { ACTIONS, REFUSED } from "./ui/strings.js";
+import { loadProgress, saveProgress } from "./storage.js";
+import { A350 } from "./data/a350.js";
+import { KEY, PAD, TOUCH } from "./ui/keys.js";
+import { LANGS, chooseLang } from "./ui/lang/index.js";
+import { Controls } from "./ui/bits.jsx";
+import Logbook from "./ui/Logbook.jsx";
+import Menu from "./ui/Menu.jsx";
+import Replay from "./ui/Replay.jsx";
+import Result from "./ui/Result.jsx";
+import Touch from "./ui/Touch.jsx";
 
-const MODES = [["landing", "Hạ cánh"], ["takeoff", "Cất cánh"]];
-const RUNWAY_OPTIONS = [["HND34L", "Haneda 34L"], ["HAN11R", "Nội Bài 11R"]];
-const WINDS = [["calm", "Lặng gió", {}], ["cross", "Gió ngang 12 kt", { cross: 12 * KT, head: 6 * KT }], ["gust", "Gió giật 15–25 kt", { cross: 13 * KT, head: 9 * KT, gust: 9 * KT }]];
-const SKIES = [["clear", "Trời đẹp", {}], ["rain", "Mưa", { cloudBase: 1100 * FT, visibility: 5200, wet: true, rain: 0.8 }], ["low", "Mây thấp", { cloudBase: 330 * FT, visibility: 2600, wet: true, rain: 0.1 }], ["night", "Đêm", { night: true, visibility: 18000 }]];
-const HELP = [["student", "Học viên", "Tự giữ tốc độ, vạch dẫn đường và nhắc từng bước."], ["officer", "Cơ phó", "Tự giữ tốc độ, chỉ nhắc khi trễ."], ["captain", "Cơ trưởng", "Tự chỉnh ga, không nhắc. Đủ điểm để đạt 3 sao."]];
-const pick = (list, id) => list.find(([k]) => k === id)[2];
+const WINDS = { calm: {}, cross: { cross: 12 * KT, head: 6 * KT }, gust: { cross: 13 * KT, head: 9 * KT, gust: 9 * KT } };
+const SKIES = { clear: {}, rain: { cloudBase: 1100 * FT, visibility: 5200, wet: true, rain: 0.8 }, low: { cloudBase: 330 * FT, visibility: 2600, wet: true, rain: 0.1 }, night: { night: true, visibility: 18000 } };
 const store = { getItem: (k) => window.localStorage.getItem(k), setItem: (k, v) => window.localStorage.setItem(k, v) };
+const isPhone = () => matchMedia("(pointer: coarse)").matches;
+const isUpright = () => isPhone() && matchMedia("(orientation: portrait)").matches;
+const gamepads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
 
 /** Builds the aircraft state for the chosen flight; `approach` counts from 1 after each go-around. */
-function create(o, seed, approach, first = true) {
+function create(o, { seed, day, first = true }, approach) {
   const assist = { autothrust: o.help !== "captain", autobrake: true, groundSteer: true, director: o.help === "student" };
+  if (o.mission === "daily") return createDaily(day, approach, assist);
   if (o.mission) return createMission(MISSIONS.find((m) => m.id === o.mission), seed, approach, first, assist);
-  const common = { runway: o.runway, seed: seed + approach, wind: pick(WINDS, o.wind), weather: pick(SKIES, o.sky), assist };
+  const common = { runway: o.runway, seed: seed + approach, wind: WINDS[o.wind], weather: SKIES[o.sky], assist };
   return o.mode === "takeoff" ? createTakeoff(common) : createLanding(common);
 }
-
-function Choice({ label, options, value, onChange }) {
-  return (
-    <fieldset className="choice"><legend>{label}</legend>
-      <div>{options.map(([id, name]) => <label key={id} className={value === id ? "on" : ""}><input type="radio" name={label} checked={value === id} onChange={() => onChange(id)} />{name}</label>)}</div>
-    </fieldset>
-  );
-}
+const reported = ({ cross, head }) => `WIND ${head || cross ? `${head >= 0 ? "HEAD" : "TAIL"} ${Math.round(Math.abs(head) / KT)}  ${cross > 0 ? "R" : "L"} ${Math.round(Math.abs(cross) / KT)}` : "CALM"}`;
+const systems = (s) => ({ flaps: A350.flapNames[s.flaps], gear: s.gear > 0.99 ? "DOWN" : s.gear < 0.01 ? "UP" : "···", spoiler: s.spoiler > 0.05 ? "EXT" : s.spoilerArmed ? "ARM" : "OFF", reverse: s.reverse, wind: reported(s.wind) });
 
 export default function App() {
   const view = useRef(null), panel = useRef(null), frameRef = useRef(null), game = useRef({});
-  const [progress, setProgress] = useState(() => loadProgress(store));
+  const [progress, setProgress] = useState(() => loadProgress(store)), progressRef = useRef(progress);
+  const commit = useCallback((p) => { progressRef.current = saveProgress(store, p); setProgress(progressRef.current); }, []);
+  const [lang, setLangState] = useState(() => chooseLang(progress.settings.lang, navigator.languages)), L = LANGS[lang];
   const [options, setOptions] = useState(() => {
     const { help, invert, muted } = progress.settings;
-    return { mission: "first", mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", help: help in ASSIST_FACTOR ? help : "student", invert: invert === true, muted: muted === true };
+    return { mission: nextMission(progress.best).id, mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", help: Object.hasOwn(ASSIST_FACTOR, help ?? "") ? help : "student", invert: invert === true, muted: muted === true };
   });
-  const [phase, setPhase] = useState("menu");
-  const [action, setAction] = useState(null), [late, setLate] = useState(false), [callout, setCallout] = useState(null), [notice, setNotice] = useState(null), [result, setResult] = useState(null);
+  const [phase, setPhase] = useState("menu"), [device, setDevice] = useState(() => (isPhone() ? "touch" : "keys")), [sys, setSys] = useState({});
+  const [action, setAction] = useState(null), [late, setLate] = useState(false), [callout, setCallout] = useState(null), [notice, setNotice] = useState(null), [result, setResult] = useState(null), [replay, setReplay] = useState(null), [bestTrack, setBestTrack] = useState(null);
   const phaseRef = useRef(phase); phaseRef.current = phase;
+  const deviceRef = useRef(device); deviceRef.current = device;
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  const start = useCallback((o = options) => {
-    const g = game.current;
-    g.options = o; g.seed = Math.floor(Math.random() * 1e6); g.approach = 1; g.first = !progress.best[o.mission];
-    g.s = create(o, g.seed, 1, g.first); g.judge = (g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.events = []; g.clock = createClock(); g.world.load(g.s.runway);
+  const remember = (changes) => { const { help, invert, muted } = { ...options, ...changes }; commit({ ...progressRef.current, settings: { help, invert, muted, lang: changes.lang ?? lang } }); };
+  const set = (changes) => { setOptions((o) => ({ ...o, ...changes })); if ("help" in changes || "invert" in changes || "muted" in changes) remember(changes); };
+  const setLang = (id) => { setLangState(id); remember({ lang: id }); };
+  const mute = () => { set({ muted: !options.muted }); game.current.audio.setMuted(!options.muted); };
+
+  const start = (changes = {}) => {
+    const g = game.current, o = { ...options, ...changes };
+    if (changes.mission !== undefined) setOptions(o);
+    Object.assign(g, { options: o, seed: Math.floor(Math.random() * 1e6), day: dayId(Date.now()), first: !progressRef.current.best[o.mission], approach: 1, seconds: 0, clock: createClock(), rec: createRecorder(), replay: null });
+    g.s = create(o, g, 1); g.judge = (g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); g.world.look(0, 0);
     g.audio.setMuted(o.muted); g.audio.start();
-    g.keys?.dispose(); g.keys = createKeyboard(window, { invertPitch: o.invert });
+    g.inputs.dispose(); g.inputs = createInputs(window, { invertPitch: o.invert, gamepads }); g.inputs.pad.poll(); g.inputs.releaseAll(); // whatever started the flight must not act in it
     document.activeElement?.blur?.();
-    setResult(null); setCallout(null); setNotice(null); setPhase("flying");
-  }, [options, progress]);
-  const startRef = useRef(start); startRef.current = start;
-  const remember = (o) => setProgress((p) => saveProgress(store, { ...p, settings: { help: o.help, invert: o.invert, muted: o.muted } }));
-  const mute = () => { const o = { ...options, muted: !options.muted }; setOptions(o); remember(o); game.current.audio.setMuted(o.muted); };
-  const muteRef = useRef(mute); muteRef.current = mute;
-  const finish = (s) => {
-    const g = game.current; g.keys.releaseAll();
-    const judged = g.judge.result(s), { mission } = g.options, old = mission && progress.best[mission];
-    setResult({ ...(s.mode === "takeoff" ? takeoffSummary : landingSummary)(judged), record: Boolean(mission && judged.ok && (!old || judged.score > old.score)) });
-    if (mission && judged.ok) setProgress((p) => saveBest(store, p, mission, judged));
-    setPhase("result");
+    if (isPhone()) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape")).catch(() => {}); // not offered on every phone
+    setResult(null); setReplay(null); setCallout(null); setNotice(null); setPhase("flying");
   };
-  const finishRef = useRef(finish); finishRef.current = finish;
-  useEffect(() => { if (phase !== "flying") { const t = setTimeout(() => game.current.audio?.quiet(), phase === "result" ? 1200 : 0); return () => clearTimeout(t); } if (game.current.clock) game.current.audio.start(); }, [phase]);
+  const finish = (s) => {
+    const g = game.current, { mission: id } = g.options, judged = g.judge.result(s); g.inputs.releaseAll();
+    const track = g.rec.finish(s, { id, day: g.day, score: judged.score });
+    const { progress: next, ...news } = recordFlight(progressRef.current, { id, day: g.day, at: Date.now(), mode: s.mode, runway: s.runway, seconds: g.seconds + s.t, goArounds: g.approach - 1 }, judged);
+    commit(next); if (news.record) saveReplay(id, track);
+    setResult({ judged, mode: s.mode, track, ...news, streak: id === "daily" && judged.ok ? next.daily.streak : 0 }); setPhase("result");
+  };
+  const watch = (track, from) => { const g = game.current; g.replay = { track, t: 0, playing: true, view: "chase", next: 0 }; g.world.load(track.head.runway); g.audio.setMuted(options.muted); setReplay({ track, from, view: "chase", playing: true }); setCallout(null); setPhase("replay"); };
+  const tune = (changes) => { Object.assign(game.current.replay, changes); setReplay((r) => ({ ...r, ...changes })); if ("playing" in changes) game.current.audio[changes.playing ? "start" : "quiet"](); };
+  const toggle = () => { const r = game.current.replay; if (!r.playing && r.t >= duration(r.track)) { r.t = 0; r.next = 0; } tune({ playing: !r.playing }); };
+  const seek = (t) => { const r = game.current.replay; r.t = t; r.next = r.track.events.findIndex((e) => e.t > t); if (r.next < 0) r.next = r.track.events.length; };
+  const closeReplay = () => { const { from } = replay, g = game.current; g.replay = null; g.world.look(0, 0); g.world.load(g.s.runway); setPhase(from); };
+  const pause = () => { game.current.inputs.releaseAll(); if (phaseRef.current === "flying") setPhase("paused"); };
+  const act = useRef({}); act.current = { start, finish, mute, pause, toggle, closeReplay, tune };
+
+  useEffect(() => {
+    const { audio } = game.current;
+    if (phase === "flying" || phase === "replay") { if (game.current.clock || phase === "replay") audio.start(); return undefined; }
+    const t = setTimeout(() => audio?.quiet(), phase === "result" ? 1200 : 0); return () => clearTimeout(t);
+  }, [phase]);
+  // The best replay of the selected mission, if this browser still has it.
+  useEffect(() => {
+    setBestTrack(null); if (phase !== "menu" || !options.mission) return undefined;
+    let wanted = true; loadReplay(options.mission).then((t) => { if (wanted && t && (options.mission !== "daily" || t.meta.day === dayId(Date.now()))) setBestTrack(t); });
+    return () => { wanted = false; };
+  }, [phase, options.mission]);
 
   useEffect(() => {
     const g = game.current;
     g.world = createWorld(view.current, { reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches });
-    g.audio = createAudio();
-    g.s = create({ mission: "first", help: "student" }, 1, 1); g.world.load("HND34L");
+    g.audio = createAudio(); g.inputs = createInputs(window, { gamepads });
+    g.s = create({ mission: "first", help: "student" }, { seed: 1 }, 1); g.world.load("HND34L");
     const fit = () => g.world.resize(view.current.clientWidth, view.current.clientHeight);
     const ro = new ResizeObserver(fit); ro.observe(view.current); fit();
-    let raf, last = performance.now(), shownAction = null;
+    let raf, last = performance.now(), shownAction = null, shownSys = "", padLook = false;
     const timers = {};
-    const flash = (name, set, value, ms) => { clearTimeout(timers[name]); set(value); timers[name] = setTimeout(() => set(null), ms); };
+    const flash = (name, put, value, ms) => { clearTimeout(timers[name]); put(value); timers[name] = setTimeout(() => put(null), ms); };
+    const using = (name) => { if (deviceRef.current !== name) setDevice(name); };
+    const feel = (e) => { g.audio.event(e); if (e.type === "callout") flash("call", setCallout, e.text, 1300); if (e.type === "touchdown" || e.type === "bounce") g.world.jolt(e.fpm / 500); if (e.type === "crash") g.world.jolt(1); };
+
+    const gamepad = () => {
+      const fresh = g.inputs.pad.poll(), p = phaseRef.current, a = act.current; if (!fresh) return;
+      if (g.inputs.pad.active()) using("pad");
+      const go = fresh.has(0) || fresh.has(9);
+      if (p === "flying" && fresh.has(9)) a.pause(); else if (p === "paused" && go) { g.inputs.pad.clear(); setPhase("flying"); }
+      else if ((p === "menu" && fresh.has(9)) || (p === "result" && go)) a.start(); else if (p === "replay" && fresh.has(1)) a.closeReplay(); else if (p === "replay" && go) a.toggle();
+      const [x, y] = g.inputs.pad.look(); if ((x || y || padLook) && !drag) { padLook = Boolean(x || y); g.world.look(x * 1.3, y * -0.35); }
+    };
+    const fly = (dt) => {
+      const s = g.s;
+      for (let n = g.clock.steps(dt); n > 0 && !s.finished; n--) {
+        const now = step(s, g.controls?.(s) ?? g.inputs.read());
+        g.judge.observe(s, now); g.rec.observe(s, now);
+        for (const e of now) { feel(e); if (e.type === "refused") flash("note", setNotice, { text: ["refused", e.reason] }, 2600); if (e.type === "overspeed") flash("note", setNotice, { text: ["notice", "overspeed"] }, 2600); }
+      }
+      g.audio.update(s); g.onLever?.(s.lever);
+      if (s.finished && s.goAround && !s.crashed) {
+        const good = g.judge.nextApproach(); g.approach++; g.seconds += s.t;
+        g.s = create(g.options, g, g.approach); g.rec = createRecorder(); g.inputs.releaseAll();
+        flash("note", setNotice, { calm: true, text: ["notice", good ? "goodGoAround" : "goAround"] }, 4500);
+      } else if (s.finished) act.current.finish(s);
+      const a = nextAction(g.s), isLate = Boolean(a && overdue(g.s, a)), key = `${a}${isLate}`;
+      if (key !== shownAction) { shownAction = key; setAction(a); setLate(isLate); }
+      const now = systems(g.s), id = JSON.stringify(now); if (id !== shownSys) { shownSys = id; setSys(now); }
+    };
+    const playBack = (dt) => {
+      const r = g.replay, end = duration(r.track);
+      if (r.playing) {
+        r.t = Math.min(r.t + dt, end);
+        for (; r.next < r.track.events.length && r.track.events[r.next].t <= r.t; r.next++) feel(r.track.events[r.next]);
+        if (r.t >= end) act.current.tune({ playing: false });
+      }
+      const s = sample(r.track, r.t); if (r.playing) g.audio.update(s);
+      g.onReplay?.(r.t, s); return s;
+    };
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.min((now - last) / 1000, 0.1); last = now;
-      const s = g.s;
-      if (phaseRef.current === "flying" && !s.finished) {
-        for (let n = g.clock.steps(dt); n > 0 && !s.finished; n--) {
-          const now = step(s, g.controls?.(s) ?? g.keys.read());
-          g.judge.observe(s, now);
-          for (const e of now) {
-            g.events.push(e); g.audio.event(e);
-            if (e.type === "callout") flash("call", setCallout, e.text, 1300);
-            if (e.type === "refused") flash("note", setNotice, { text: REFUSED[e.reason] }, 2600);
-            if (e.type === "overspeed") flash("note", setNotice, { text: "OVERSPEED: giảm tốc độ" }, 2600);
-            if (e.type === "touchdown" || e.type === "bounce") g.world.jolt(e.fpm / 500);
-            if (e.type === "crash") g.world.jolt(1);
-          }
-        }
-        g.audio.update(s);
-        if (s.finished && s.goAround && !s.crashed) {
-          const good = g.judge.nextApproach(); g.approach++;
-          g.s = create(g.options, g.seed, g.approach, g.first); g.keys.releaseAll();
-          flash("note", setNotice, { calm: true, text: good ? "Bay lại đúng lúc, giữ trọn điểm ổn định. Bắt đầu lần tiếp cận mới." : "Bắt đầu lần tiếp cận mới." }, 4500);
-        } else if (s.finished) finishRef.current(s);
-        const a = nextAction(g.s), isLate = Boolean(a && overdue(g.s, a)), key = `${a}${isLate}`;
-        if (key !== shownAction) { shownAction = key; setAction(a); setLate(isLate); }
-      }
-      g.world.render(g.s, phaseRef.current === "paused" ? 0 : dt);
+      const dt = Math.min((now - last) / 1000, 0.1), p = phaseRef.current; last = now;
+      gamepad();
+      if (p === "flying" && !g.s.finished && !isUpright()) fly(dt);
+      const back = p === "replay" && g.replay, s = back ? playBack(dt) : g.s, from = back ? g.replay.view : "cockpit";
+      g.world.render(s, p === "paused" ? 0 : dt, from);
       frameRef.current.style.transform = `translateX(${(g.world.headYaw() * -70).toFixed(2)}%)`;
-      drawInstruments(panel.current, g.s);
+      if (from === "cockpit") drawInstruments(panel.current, s, deviceRef.current === "touch" && p === "flying");
     };
     raf = requestAnimationFrame(frame);
-    // Drag on the windshield to look around; let go and the head turns back.
-    let drag = null;
-    const glass = view.current;
-    const press = (e) => { drag = [e.clientX, e.clientY]; glass.setPointerCapture(e.pointerId); };
-    const move = (e) => drag && g.world.look((e.clientX - drag[0]) * -0.0042, (e.clientY - drag[1]) * 0.0025);
-    const release = () => { drag = null; g.world.look(0, 0); };
+    // Drag on the windshield to look around; in the cockpit the head turns back when you let go.
+    let drag = null, turned = [0, 0];
+    const glass = view.current, orbiting = () => g.replay?.view === "chase";
+    const press = (e) => { if (!orbiting()) turned = [0, 0]; drag = [e.clientX, e.clientY]; glass.setPointerCapture(e.pointerId); };
+    const move = (e) => { if (drag) g.world.look(turned[0] + (e.clientX - drag[0]) * -0.0042, turned[1] + (e.clientY - drag[1]) * 0.0025); };
+    const release = () => { if (!drag) return; drag = null; if (orbiting()) { const l = g.world.look(...g.world.looking()); turned = [l.yaw, l.tilt]; } else g.world.look(0, 0); };
     glass.addEventListener("pointerdown", press); glass.addEventListener("pointermove", move); glass.addEventListener("pointerup", release); glass.addEventListener("pointercancel", release);
-    const pause = () => { g.keys?.releaseAll(); if (phaseRef.current === "flying") setPhase("paused"); };
-    const hidden = () => document.hidden && pause();
+    const blur = () => act.current.pause(), hidden = () => document.hidden && blur();
+    const touched = (e) => { if (e.pointerType === "touch") using("touch"); };
     const onKey = (e) => {
-      if (e.repeat || e.metaKey || e.ctrlKey) return;
-      const p = phaseRef.current;
-      if (e.code === "Escape" || e.code === "KeyP") { if (p === "flying") pause(); else if (p === "paused") setPhase("flying"); }
-      if (e.code === "KeyM") muteRef.current();
-      if (e.code === "Enter" && p === "result") { e.preventDefault(); startRef.current(); }
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const p = phaseRef.current, a = act.current; if (p === "flying") using("keys");
+      if (e.code === "Escape" || e.code === "KeyP") { if (p === "flying") a.pause(); else if (p === "paused") setPhase("flying"); else if (p === "replay" && e.code === "Escape") a.closeReplay(); else if (p === "logbook" && e.code === "Escape") setPhase("menu"); }
+      if (e.code === "KeyM" && !/^(SELECT|INPUT)$/.test(e.target.tagName ?? "")) a.mute();
+      if (e.code === "Enter" && p === "result" && e.target.tagName !== "BUTTON") { e.preventDefault(); a.start(); }
     };
-    window.addEventListener("blur", pause); document.addEventListener("visibilitychange", hidden); window.addEventListener("keydown", onKey);
+    const turnedPhone = () => { if (phaseRef.current === "flying") g.audio[isUpright() ? "quiet" : "start"](); }, upright = matchMedia("(orientation: portrait)");
+    window.addEventListener("blur", blur); document.addEventListener("visibilitychange", hidden); window.addEventListener("keydown", onKey); window.addEventListener("pointerdown", touched, true); upright.addEventListener("change", turnedPhone);
     if (location.hash === "#test") window.stormfinal = g;
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); g.keys?.dispose(); g.world.dispose(); Object.values(timers).forEach(clearTimeout); window.removeEventListener("blur", pause); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("keydown", onKey); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); g.inputs.dispose(); g.world.dispose(); Object.values(timers).forEach(clearTimeout); window.removeEventListener("blur", blur); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", touched, true); upright.removeEventListener("change", turnedPhone); };
   }, []);
 
-  const set = (key) => (value) => setOptions((o) => ({ ...o, [key]: value }));
-  const wanted = action && (options.help === "student" || (options.help === "officer" && late));
-  const hint = phase === "flying" && wanted && ACTIONS[action];
-  const mission = MISSIONS.find((m) => m.id === options.mission);
+  const { ui } = L, flying = phase === "flying", touch = device === "touch" && (flying || phase === "paused");
+  const wanted = flying && action && (options.help === "student" || (options.help === "officer" && late)) ? action : null;
+  const label = wanted && (device === "keys" ? KEY : device === "pad" ? PAD : {})[wanted];
+  const touchInput = useCallback(() => game.current.inputs.touch, []);
+  const nextUp = result?.judged.ok && result.mode && options.mission && options.mission !== "daily" ? nextMission(progress.best).id : null;
   return (
-    <main className={`game phase-${phase}`}>
+    <main className={`game phase-${phase}${touch ? " touching" : ""}${phase === "replay" ? ` view-${replay.view}` : ""}`}>
       <div className="windshield">
-        <canvas ref={view} aria-label="Cảnh ngoài buồng lái" />
+        <canvas ref={view} aria-label={ui.outside} />
         <div className="frame" ref={frameRef}><div className="post left" /><div className="post right" /></div>
-        {phase === "flying" && <div className="corner"><button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? "Bật tiếng" : "Tắt tiếng"}</button><button onClick={() => { game.current.keys?.releaseAll(); setPhase("paused"); }}>Tạm dừng</button></div>}
+        {flying && <div className="corner"><button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? ui.unmute : ui.mute}</button><button onClick={pause}>{ui.pause}</button></div>}
         <div className="messages" aria-live="polite">
-          {phase === "flying" && callout && <p className="callout">{callout}</p>}
-          {phase === "flying" && notice && <p className={notice.calm ? "" : "notice"}>{notice.text}</p>}
-          {!notice && hint && <p className="hint">{hint[0] && <kbd>{hint[0]}</kbd>}{hint[1]}</p>}
+          {(flying || phase === "replay") && callout && <p className="callout">{callout}</p>}
+          {flying && notice && <p className={notice.calm ? "" : "notice"}>{L[notice.text[0]][notice.text[1]]}</p>}
+          {!notice && wanted && <p className="hint">{label && <kbd>{label}</kbd>}{L.actions[wanted]}</p>}
         </div>
       </div>
       <div className="glareshield" />
-      <canvas ref={panel} className="panel" aria-label="Đồng hồ buồng lái" />
+      <canvas ref={panel} className="panel" aria-label={ui.panel} />
+      {touch && flying && <p className="reported">{sys.wind}</p>}
+      {touch && flying && <Touch L={L} api={touchInput} glow={wanted ? TOUCH[wanted] ?? [] : []} sys={sys} game={game} />}
+      {flying && <p className="upright">{ui.rotate}</p>}
 
-      {phase === "menu" && (
-        <section className="sheet menu">
-          <h1>Stormfinal</h1>
-          <p className="lead">Tự tay cất cánh và hạ cánh chiếc A350-1000.</p>
-          <div className="missions" role="group" aria-label="Nhiệm vụ">
-            {MISSIONS.map((m) => { const b = progress.best[m.id]; return (
-              <button key={m.id} aria-pressed={options.mission === m.id} onClick={() => set("mission")(m.id)}><span>{m.title}</span><Stars n={b?.stars ?? 0} />{b && <small>{b.score}</small>}</button>); })}
-            <button aria-pressed={!options.mission} onClick={() => set("mission")(null)}><span>Bay tự do</span></button>
-          </div>
-          {mission ? <p className="brief">{mission.brief}</p> : <div className="free">
-            <Choice label="Chuyến bay" options={MODES} value={options.mode} onChange={set("mode")} />
-            <Choice label="Đường băng" options={RUNWAY_OPTIONS} value={options.runway} onChange={set("runway")} />
-            <Choice label="Gió" options={WINDS} value={options.wind} onChange={set("wind")} />
-            <Choice label="Thời tiết" options={SKIES} value={options.sky} onChange={set("sky")} />
-          </div>}
-          <Choice label="Cách lái" options={HELP} value={options.help} onChange={(v) => { set("help")(v); remember({ ...options, help: v }); }} />
-          <p className="note">{pick(HELP, options.help)} Điểm nhân {String(ASSIST_FACTOR[options.help]).replace(".", ",")}.</p>
-          <label className="check"><input type="checkbox" checked={options.invert} onChange={(e) => { set("invert")(e.target.checked); remember({ ...options, invert: e.target.checked }); }} />Đảo cần lái (↓ nâng mũi)</label>
-          <button className="go" onClick={() => start()}>Bắt đầu bay</button>
-          {!progress.saved && <p className="note">Trình duyệt đang chặn lưu trữ nên điểm sẽ mất khi đóng trang.</p>}
-          <details><summary>Phím điều khiển</summary><Keys /></details>
-          <p className="fine">Bản bay thử. Game giải trí, không dùng để huấn luyện bay và không liên kết với Airbus.</p>
-        </section>
-      )}
-      {phase === "paused" && <section className="sheet"><h2>Đang tạm dừng</h2><Keys /><button className="go" autoFocus onClick={() => setPhase("flying")}>Bay tiếp</button><div className="row"><button onClick={() => start()}>Bay lại từ đầu</button><button onClick={() => setPhase("menu")}>Về menu</button></div></section>}
-      {phase === "result" && result && (
-        <section className={`sheet result ${result.ok ? "ok" : "bad"}`}>
-          <div className="total"><strong>{result.score}</strong><Stars n={result.stars} />{result.record && <em>Kỷ lục mới</em>}</div>
-          <h2>{result.title}</h2><p className="lead">{result.tip}</p>
-          {result.bars.length > 0 && <ul className="bars">{result.bars.map((b) => <li key={b.key}><span>{b.name}</span><span>{b.detail}</span><meter min="0" max={b.max} low={b.max * 0.5} high={b.max * 0.8} optimum={b.max} value={b.points} /><b>{b.points}</b></li>)}</ul>}
-          {result.ok && result.raw !== result.score && <p className="note">Điểm gốc {result.raw}, nhân {String(ASSIST_FACTOR[options.help]).replace(".", ",")} vì có trợ giúp.</p>}
-          <button className="go" onClick={() => start()}>Bay lại <kbd>Enter</kbd></button>
-          <div className="row"><button onClick={() => setPhase("menu")}>Đổi chuyến bay</button></div>
-        </section>
-      )}
+      {phase === "menu" && <Menu {...{ L, setLang, progress, options, set, bestTrack }} start={() => start()} watch={(t) => watch(t, "menu")} openLogbook={() => setPhase("logbook")} />}
+      {phase === "logbook" && <Logbook {...{ L, progress, commit }} close={() => setPhase("menu")} />}
+      {phase === "paused" && <section className="sheet"><h2>{ui.paused}</h2><button className="go" autoFocus onClick={() => setPhase("flying")}>{ui.resume}</button><div className="row"><button onClick={() => start()}>{ui.restart}</button><button onClick={() => setPhase("menu")}>{ui.menu}</button></div><details open={device !== "touch"}><summary>{ui.controls}</summary><Controls L={L} /></details></section>}
+      {phase === "result" && result && <Result {...{ L, result }} help={game.current.options.help} again={() => start()} next={nextUp && nextUp !== options.mission ? { id: nextUp, fly: () => start({ mission: nextUp }) } : null} watch={() => watch(result.track, "result")} toMenu={() => setPhase("menu")} />}
+      {phase === "replay" && <Replay {...{ L, toggle, seek, game }} track={replay.track} view={replay.view} playing={replay.playing} setView={(v) => tune({ view: v })} close={closeReplay} />}
     </main>
   );
-}
-
-function Stars({ n }) {
-  return <span className="stars" role="img" aria-label={`${n} trên 3 sao`}>{[1, 2, 3].map((i) => <span key={i} className={i <= n ? "on" : ""}>★</span>)}</span>;
-}
-
-function Keys() {
-  const rows = [["↑ ↓", "Nâng / hạ mũi"], ["← →", "Nghiêng trái / phải"], ["Q E", "Rudder"], ["W S", "Tăng / giảm ga"], ["F V", "Flaps ra / vào"], ["G", "Càng"], ["B", "Đặt spoiler"], ["R", "Reverse"], ["Space", "Phanh"], ["T", "Bay lại, thoát windshear"], ["M", "Bật / tắt tiếng"], ["Chuột", "Kéo để nhìn quanh"], ["Esc", "Tạm dừng"]];
-  return <ul className="keys">{rows.map(([k, v]) => <li key={k}><kbd>{k}</kbd>{v}</li>)}</ul>;
 }

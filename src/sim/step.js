@@ -48,8 +48,9 @@ function moveControls(s, c, events) {
     const releasing = Math.abs(target) < Math.abs(stick[axis]) || target * stick[axis] < 0;
     stick[axis] = approach(stick[axis], target, (releasing ? 5 : build) * DT);
   }
-  if (c.lever !== null) { s.lever = clamp(c.lever, 0, 1); s.autothrust = false; }
-  else if (c.throttle && !(s.autothrust && s.h > 100 * FT)) { // the speed assist ignores stray lever keys until the flare
+  const held = s.autothrust && s.h > 100 * FT; // the speed assist ignores stray lever input until the flare
+  if (c.lever !== null && !held) { s.lever = clamp(c.lever, 0, 1); s.autothrust = false; }
+  else if (c.throttle && !held) {
     s.lever = clamp(s.lever + c.throttle * 0.42 * DT, 0, 1); s.autothrust = false; }
   s.brake = clamp(Math.max(c.brake, autobrake(s)), 0, 1);
 

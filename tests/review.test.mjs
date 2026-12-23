@@ -4,7 +4,7 @@ import { createLanding, createTakeoff } from "../src/sim/state.js";
 import { step, neutralControls } from "../src/sim/step.js";
 import { nextAction } from "../src/sim/guidance.js";
 import { landingSummary, takeoffSummary } from "../src/ui/result.js";
-import { ACTIONS, CRASH } from "../src/ui/strings.js";
+import vi from "../src/ui/lang/vi.js";
 import { FT, KT } from "../src/sim/units.js";
 import { flyLanding } from "./pilot.mjs";
 
@@ -27,7 +27,7 @@ test("takeoff prompts flap retraction before the flap limit speed", () => {
   assert.equal(nextAction(s), "flapsUp"); s.flaps = 1; assert.equal(nextAction(s), "climb");
 });
 test("every ending produces a readable result", () => {
-  for (const reason of Object.keys(CRASH)) { const r = landingSummary({ ok: false, reason }); assert.ok(r.title && r.tip && !r.ok); }
-  for (const reason of Object.keys(CRASH)) assert.ok(takeoffSummary({ ok: false, reason }).tip);
-  for (const [, text] of Object.values(ACTIONS)) assert.ok(text);
+  for (const reason of Object.keys(vi.crash)) { const r = landingSummary({ ok: false, reason }); assert.ok(r.title && r.tip && !r.ok); }
+  for (const reason of Object.keys(vi.crash)) assert.ok(takeoffSummary({ ok: false, reason }).tip);
+  for (const text of Object.values(vi.actions)) assert.ok(text);
 });

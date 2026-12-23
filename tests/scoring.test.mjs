@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MISSIONS, missionFlight } from "../src/data/missions.js";
 import { createJudge, scoreParts, starsFor } from "../src/rules/judge.js";
-import { loadProgress, saveBest } from "../src/storage.js";
+import { emptyLog } from "../src/rules/career.js";
+import { loadProgress, saveProgress } from "../src/storage.js";
 import { createLanding } from "../src/sim/state.js";
 import { step, neutralControls } from "../src/sim/step.js";
 import { stability } from "../src/sim/stability.js";
@@ -70,11 +71,7 @@ test("stability reports each criterion", () => {
 test("a crash scores zero", () => {
   const s = createLanding({ seed: 1 }), j = createJudge({ assistLevel: "captain" }); s.crashed = "short"; s.finished = true; const r = j.result(s); assert.deepEqual([r.ok, r.score, r.stars, r.reason], [false, 0, 0, "short"]);
 });
-test("best results are kept, and broken or blocked storage never stops the game", () => {
-  const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  let p = loadProgress(store); p = saveBest(store, p, "first", { score: 700, stars: 2 }); p = saveBest(store, p, "first", { score: 500, stars: 1 });
-  assert.deepEqual(loadProgress(store).best.first, { score: 700, stars: 2 });
-  mem.set([...mem.keys()][0], "{oops"); assert.deepEqual(loadProgress(store).best, {});
-  const blocked = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
-  const q = saveBest(blocked, loadProgress(blocked), "first", { score: 1, stars: 1 }); assert.equal(q.best.first.score, 1); assert.equal(q.saved, false);
+test("broken or blocked storage never stops the game", () => {
+  const fresh = { version: 1, best: {}, daily: null, log: emptyLog(), settings: {}, saved: true }, blocked = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
+  assert.deepEqual(loadProgress(blocked), fresh); const p = saveProgress(blocked, { ...fresh, best: { first: { score: 800, stars: 2 } } }); assert.equal(p.saved, false); assert.equal(p.best.first.score, 800);
 });

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { takeoffSummary } from "../src/ui/result.js";
 import { takeoffParts } from "../src/rules/takeoff-judge.js";
-import { ACTIONS } from "../src/ui/strings.js";
+import vi from "../src/ui/lang/vi.js";
 import { KT } from "../src/sim/units.js";
 
 const flown = { rejected: false, deviation: 1, rotateError: 0, rotateRate: 3, climb: 1, steps: 3, decision: true };
@@ -23,7 +23,7 @@ test("a rejected takeoff explains right and wrong decisions", () => {
 });
 test("every takeoff failure has a text and every new prompt exists", () => {
   for (const reason of ["off-runway", "overrun", "tail", "impact", "wing-strike", "gear-up", "lost", "short"]) assert.ok(takeoffSummary({ ok: false, reason }).title);
-  for (const a of ["reject", "climbThrust", "windshear", "escape", "engineOutGround"]) assert.ok(ACTIONS[a], a);
+  for (const a of ["reject", "climbThrust", "windshear", "escape", "engineOutGround"]) assert.ok(vi.actions[a], a);
 });
 test("reaction time counts from the failure, not from an earlier touch of the lever", async () => {
   const { createTakeoffJudge } = await import("../src/rules/takeoff-judge.js"); const { createTakeoff } = await import("../src/sim/state.js");

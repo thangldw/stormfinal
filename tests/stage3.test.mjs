@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MISSIONS, missionFlight, createMission } from "../src/data/missions.js";
+import { LANGS } from "../src/ui/lang/index.js";
 import { createTakeoffJudge, takeoffParts } from "../src/rules/takeoff-judge.js";
 import { createJudge } from "../src/rules/judge.js";
 import { createLanding, createTakeoff } from "../src/sim/state.js";
@@ -23,7 +24,7 @@ test("the test pilot completes all twelve missions, first time and on replays", 
 });
 test("missions 9 and 10 hide their failure, script it once, then vary it", () => {
   for (const [id, before] of [["early", true], ["heavy-departure", false]]) {
-    const m = mission(id); assert.doesNotMatch(m.title + m.brief, /hỏng|mất động cơ/i);
+    const m = mission(id); for (const L of Object.values(LANGS)) assert.doesNotMatch(L.missions[id].join(" "), /hỏng|mất động cơ|fail|故障/i);
     const f = missionFlight(m, 5, 1, true).failure; assert.equal(f.atV1Plus < 0, before);
     const kinds = new Set(); for (let s = 0; s < 40; s++) { const q = missionFlight(m, s, 1, false).failure; kinds.add(!q ? "none" : q.atV1Plus < 0 ? "before" : "after"); } assert.equal(kinds.size, 3);
   }

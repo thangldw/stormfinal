@@ -138,12 +138,14 @@ function approachView(g, s) {
   text(g, `${Math.abs(Math.round(s.y))} M ${s.y > 0.5 ? "RIGHT" : s.y < -0.5 ? "LEFT" : "ON CL"}`, 14, 286, 12, Math.abs(s.y) < 5 ? C.green : C.amber);
 }
 
-export function drawInstruments(canvas, s) {
+/** `small` keeps only the primary display, for phones. */
+export function drawInstruments(canvas, s, small = false) {
+  if (!canvas.clientWidth) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
   const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   const units = [[approachView, 300], [pfd, 400], [engine, 300]], gap = 16;
-  const list = W / H > 3.0 ? units : W / H > 1.9 ? units.slice(1) : units.slice(1, 2);
+  const list = small ? units.slice(1, 2) : W / H > 3.0 ? units : W / H > 1.9 ? units.slice(1) : units.slice(1, 2);
   const total = list.reduce((a, [, w]) => a + w, 0) + gap * (list.length - 1), k = Math.min((H - 20) / 300, (W - 20) / total);
   let x = (W - total * k) / 2; const y = (H - 300 * k) / 2;
   for (const [draw, w] of list) {

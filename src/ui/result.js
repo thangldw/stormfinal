@@ -1,59 +1,59 @@
 import { MAX_POINTS } from "../rules/judge.js";
 import { REJECT_POINTS, TAKEOFF_POINTS } from "../rules/takeoff-judge.js";
 import { KT } from "../sim/units.js";
-import { CRASH, PART_NAMES, TAKEOFF_NAMES } from "./strings.js";
+import vi from "./lang/vi.js";
 
-const TIPS = {
-  soft: (r) => (r.touchdown.fpm > 180 ? "Chạm đất hơi mạnh. Bắt đầu kéo mũi ở khoảng 30 ft và giữ đến khi chạm." : "Rất êm, nhưng máy bay lướt lâu. Để nó chạm dứt khoát hơn một chút."),
-  zone: (r) => (r.touchdown.x > 600 ? "Chạm đất hơi xa. Giảm hết ga khi nghe RETARD và đừng kéo mũi quá nhiều." : "Chạm đất sát đầu đường băng. Giữ đúng dốc 3° tới 50 ft."),
-  centre: (r) => `Lệch ${r.touchdown.y < 0 ? "trái" : "phải"} ${Math.abs(r.touchdown.y).toFixed(0)} m. Sửa hướng xong trước khi xuống 100 ft.`,
-  speed: (r) => (r.speedError > 0 ? "Qua 50 ft còn nhanh. Giảm ga sớm hơn để về Vapp trước 500 ft." : "Qua 50 ft hơi chậm. Đừng giảm ga trước 50 ft."),
-  stable: () => "Tiếp cận chưa ổn định. Xong càng và flaps trước 1.000 ft, giữ hai kim ILS ở giữa từ 500 ft.",
-  procedure: () => "Thiếu bước trong quy trình: càng, flaps FULL, đặt spoiler, rồi reverse sau khi chạm.",
-};
+const signed = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v)}`;
+const failed = ([title, tip]) => ({ ok: false, title, tip, stars: 0, score: 0, bars: [] });
+const worst = (points, parts, among = Object.keys(points)) => among.map((k) => [k, points[k] - parts[k]]).sort((a, b) => b[1] - a[1])[0];
+const bars = (points, parts, L, detail) => Object.keys(points).map((k) => ({ key: k, name: L.parts[k], points: parts[k], max: points[k], detail: detail[k] }));
+
+function landingTip(r, L) {
+  const { tips } = L, t = r.touchdown, [part, lost] = worst(MAX_POINTS, r.parts);
+  if (r.bounces) return tips.bounce;
+  if (lost < 12) return tips.perfect;
+  if (part === "soft") return t.fpm > 180 ? tips.hard : tips.float;
+  if (part === "zone") return t.x > 600 ? tips.long : tips.short;
+  if (part === "centre") return tips.centre(t.y < 0, Math.abs(t.y).toFixed(0));
+  if (part === "speed") return r.speedError > 0 ? tips.fast : tips.slow;
+  return tips[part];
+}
 
 /** Title, one tip and the point breakdown for a judged landing. */
-export function landingSummary(r) {
-  if (!r.ok) { const [title, tip] = CRASH[r.reason]; return { ok: false, title, tip, stars: 0, score: 0, bars: [] }; }
-  const lost = Object.keys(MAX_POINTS).map((k) => [k, MAX_POINTS[k] - r.parts[k]]).sort((a, b) => b[1] - a[1])[0];
-  const t = r.touchdown, detail = {
-    soft: `${t.fpm} ft/phút`, zone: `${Math.round(t.x)} m`, centre: `${Math.abs(t.y).toFixed(1)} m`,
-    speed: `Vapp ${r.speedError >= 0 ? "+" : "−"}${Math.abs(Math.round(r.speedError / KT))} kt`, stable: r.credit ? "Bay lại đúng lúc" : `${Math.round((r.parts.stable / MAX_POINTS.stable) * 100)}%`, procedure: `${Math.round(r.parts.procedure / 12.5)}/4 bước`,
-  };
+export function landingSummary(r, L = vi) {
+  if (!r.ok) return failed(L.crash[r.reason]);
+  const t = r.touchdown;
   return {
-    ok: true, stars: r.stars, score: r.score, raw: r.raw,
-    title: t.fpm > 600 ? "Hạ cánh cứng" : t.fpm > 360 ? "Hạ cánh hơi mạnh" : t.fpm > 180 ? "Hạ cánh tốt" : "Hạ cánh rất êm",
-    tip: r.bounces ? "Máy bay nảy lên. Giữ nguyên góc mũi sau khi chạm, đừng đẩy xuống." : lost[1] < 12 ? "Gần như hoàn hảo." : TIPS[lost[0]](r),
-    bars: Object.keys(MAX_POINTS).map((k) => ({ key: k, name: PART_NAMES[k], points: r.parts[k], max: MAX_POINTS[k], detail: detail[k] })),
+    ok: true, stars: r.stars, score: r.score, raw: r.raw, tip: landingTip(r, L),
+    title: L.titles[t.fpm > 600 ? "hard" : t.fpm > 360 ? "firm" : t.fpm > 180 ? "good" : "soft"],
+    bars: bars(MAX_POINTS, r.parts, L, {
+      soft: `${t.fpm} ${L.perMinute}`, zone: `${Math.round(t.x)} m`, centre: `${Math.abs(t.y).toFixed(1)} m`, speed: `Vapp ${signed(Math.round(r.speedError / KT))} kt`,
+      stable: r.credit ? L.details.credit : `${Math.round((r.parts.stable / MAX_POINTS.stable) * 100)}%`, procedure: L.details.steps(Math.round(r.parts.procedure / 12.5), 4),
+    }),
   };
 }
 
-const TAKEOFF_TIPS = {
-  centre: (m) => `Có lúc lệch tim đường ${m.deviation.toFixed(0)} m. Sửa bằng những lần nhấn ngắn, sớm hơn.`,
-  rotate: (m) => (m.rotateError > 7 * KT ? "Nâng mũi muộn. Kéo ngay khi nghe ROTATE." : m.rotateError < -4 * KT ? "Nâng mũi quá sớm. Chờ ROTATE rồi mới kéo." : m.rotateRate > 4.2 ? "Nâng mũi hơi gắt, dễ quệt đuôi. Kéo đều khoảng 3° mỗi giây." : "Nâng mũi hơi chậm. Giữ đều khoảng 3° mỗi giây."),
-  climb: () => "Tốc độ leo chưa ổn. Nhanh quá thì nâng mũi, chậm quá thì hạ mũi.",
-  reaction: () => "Giảm ga hơi chậm. Hỏng trước V1 thì kéo hết ga về ngay.",
-  margin: () => "Dừng khá sát cuối đường băng. Quyết định và phanh sớm hơn.",
-  steps: (m) => (m.rejected ? "Thiếu bước khi hủy cất cánh: spoiler, reverse, phanh." : "Thiếu bước: thu càng trước 600 ft, giảm về ga leo sau 800 ft, không để quá tốc flaps."),
-};
+function takeoffTip(r, points, L) {
+  const { tips } = L, m = r.measured;
+  if (!m.decision) return m.rejected ? (r.failed ? tips.stoppedLate : tips.stoppedForNothing) : tips.wentOn;
+  const [part, lost] = worst(points, r.parts, Object.keys(points).filter((k) => k !== "decision"));
+  if (lost < 12) return tips.perfect;
+  if (part === "centre") return tips.drift(m.deviation.toFixed(0));
+  if (part === "rotate") return m.rotateError > 7 * KT ? tips.rotateLate : m.rotateError < -4 * KT ? tips.rotateEarly : m.rotateRate > 4.2 ? tips.rotateFast : tips.rotateSlow;
+  if (part === "steps") return m.rejected ? tips.stopSteps : tips.climbSteps;
+  return tips[part];
+}
 
 /** Title, tip and point breakdown for a judged takeoff, flown or rejected. */
-export function takeoffSummary(r) {
-  if (!r.ok) {
-    const [title, tip] = r.reason === "tail" ? ["Đuôi chạm đường băng", "Nâng mũi chậm hơn và dừng ở khoảng 9° cho tới khi rời đất."] : r.reason === "overrun" ? ["Lao khỏi cuối đường băng", "Trước V1 thì dừng ngay, sau V1 thì phải bay tiếp."] : CRASH[r.reason];
-    return { ok: false, title, tip, stars: 0, score: 0, bars: [] };
-  }
-  const m = r.measured, points = m.rejected ? REJECT_POINTS : TAKEOFF_POINTS;
-  const lost = Object.keys(points).filter((k) => TAKEOFF_TIPS[k]).map((k) => [k, points[k] - r.parts[k]]).sort((a, b) => b[1] - a[1])[0];
-  const kt = Math.round((m.rotateError ?? 0) / KT), detail = {
-    centre: `lệch ${m.deviation.toFixed(1)} m`, rotate: `VR ${kt >= 0 ? "+" : "−"}${Math.abs(kt)} kt, ${(m.rotateRate ?? 0).toFixed(1)}°/giây`, climb: `${Math.round((m.climb ?? 0) * 100)}%`,
-    reaction: m.reaction < 60 ? `${m.reaction.toFixed(1)} giây` : "không có hỏng hóc", margin: `${Math.round(m.margin ?? 0)} m`, steps: `${m.steps}/3 bước`, decision: m.decision ? "đúng" : "sai",
-  };
-  const wrong = m.rejected ? (r.failed ? "Hỏng sau V1 thì phải bay tiếp. Lần này còn đủ đường để dừng là nhờ may." : "Máy bay không hỏng gì. Chỉ hủy cất cánh khi có lý do rõ ràng.") : "Hỏng trước V1 thì phải dừng. Lần này bay tiếp được, nhưng biên an toàn rất mỏng.";
+export function takeoffSummary(r, L = vi) {
+  if (!r.ok) return failed(L.takeoffCrash[r.reason] ?? L.crash[r.reason]);
+  const m = r.measured, points = m.rejected ? REJECT_POINTS : TAKEOFF_POINTS, d = L.details;
   return {
-    ok: true, stars: r.stars, score: r.score, raw: r.raw,
-    title: m.rejected ? "Đã dừng trong đường băng" : r.failed ? "Cất cánh với một động cơ" : "Cất cánh an toàn",
-    tip: !m.decision ? wrong : lost[1] < 12 ? "Gần như hoàn hảo." : TAKEOFF_TIPS[lost[0]](m),
-    bars: Object.keys(points).map((k) => ({ key: k, name: TAKEOFF_NAMES[k], points: r.parts[k], max: points[k], detail: detail[k] })),
+    ok: true, stars: r.stars, score: r.score, raw: r.raw, tip: takeoffTip(r, points, L),
+    title: L.titles[m.rejected ? "stopped" : r.failed ? "oneEngine" : "takeoff"],
+    bars: bars(points, r.parts, L, {
+      centre: d.off(m.deviation.toFixed(1)), rotate: `VR ${signed(Math.round((m.rotateError ?? 0) / KT))} kt, ${(m.rotateRate ?? 0).toFixed(1)}°/s`, climb: `${Math.round((m.climb ?? 0) * 100)}%`,
+      reaction: m.reaction < 60 ? `${m.reaction.toFixed(1)} ${L.seconds}` : d.noFailure, margin: `${Math.round(m.margin ?? 0)} m`, steps: d.steps(m.steps, 3), decision: m.decision ? d.right : d.wrong,
+    }),
   };
 }
