@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dailyFlight, dayId } from "../data/daily.js";
 import { MISSIONS } from "../data/missions.js";
 import { RANK_STARS, isOpen, rankOf, streakOn, totalStars } from "../rules/career.js";
@@ -20,34 +20,45 @@ function Daily({ progress, L, now }) {
 }
 
 export default function Menu({ L, setLang, progress, options, set, start, openLogbook, bestTrack, watch }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now()), list = useRef(null);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(t); }, []);
-  const { ui } = L, { best } = progress, today = progress.daily?.day === dayId(now) ? progress.daily : null;
-  const row = (id, title, r) => <button key={id} aria-pressed={options.mission === id} onClick={() => set({ mission: id })}><span>{title}</span>{r && <Stars n={r.stars} L={L} />}{r?.score > 0 && <small>{r.score}</small>}</button>;
+  useEffect(() => { list.current.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); }, []);
+  const { ui } = L, { best } = progress, id = options.mission, today = progress.daily?.day === dayId(now) ? progress.daily : null;
+  const row = (key, title, r) => <button key={key} aria-pressed={id === key} onClick={() => set({ mission: key })}><span>{title}</span>{r && <Stars n={r.stars} L={L} />}</button>;
+  const mine = id === "daily" ? today : best[id];
   return (
-    <section className="sheet menu">
-      <header><h1>Stormfinal</h1><select aria-label={ui.language} value={L.code} onChange={(e) => setLang(e.target.value)}>{entries(LANGS).map(([id, l]) => <option key={id} value={id}>{l.name}</option>)}</select></header>
-      <p className="lead">{ui.tagline}</p>
-      <Rank best={best} L={L} />
-      <div className="missions" role="group" aria-label={ui.missions}>
-        {MISSIONS.map((m) => { const title = L.missions[m.id][0], need = RANK_STARS[Math.floor((m.number - 1) / 3)];
-          return isOpen(best, m) ? row(m.id, title, best[m.id] ?? { stars: 0 }) : <button key={m.id} disabled title={ui.locked(need)} aria-label={`${title}. ${ui.locked(need)}`}><span>{title}</span><em>{need} ★</em></button>; })}
+    <section className="hub">
+      <header>
+        <h1>Stormfinal</h1><Rank best={best} L={L} />
+        <button onClick={openLogbook}>{ui.logbook}</button>
+        <select aria-label={ui.language} value={L.code} onChange={(e) => setLang(e.target.value)}>{entries(LANGS).map(([key, l]) => <option key={key} value={key}>{l.name}</option>)}</select>
+      </header>
+      <nav className="missions" ref={list} aria-label={ui.missions}>
         {row("daily", ui.dailyTitle, today ?? { stars: 0 })}{row(null, ui.free)}
+        {[0, 1, 2, 3].map((g) => { const group = MISSIONS.slice(g * 3, g * 3 + 3), locked = group.some((m) => !isOpen(best, m)); return (
+          <div key={g} role="group" aria-labelledby={`group-${g}`}>
+            <h2 id={`group-${g}`}>{L.ranks[g]}{locked && <small>{ui.locked(RANK_STARS[g])}</small>}</h2>
+            {group.map((m) => (isOpen(best, m) ? row(m.id, L.missions[m.id][0], best[m.id] ?? { stars: 0 }) : <button key={m.id} disabled><span>{L.missions[m.id][0]}</span></button>))}
+          </div>); })}
+      </nav>
+      <div className="card">
+        <div className="scroll">
+          <h2>{id === "daily" ? ui.dailyTitle : id ? L.missions[id][0] : ui.free}</h2>
+          {mine && <p className="mine"><Stars n={mine.stars} L={L} /><b>{mine.score}</b>{bestTrack && <button onClick={() => watch(bestTrack)}>{ui.watchBest}</button>}</p>}
+          {id === "daily" ? <Daily progress={progress} L={L} now={now} /> : id ? <p className="brief">{L.missions[id][1]}</p> : <div className="free">
+            <Choice label={ui.flight} options={entries(L.modes)} value={options.mode} onChange={(mode) => set({ mode })} />
+            <Choice label={ui.runway} options={entries(L.runways)} value={options.runway} onChange={(runway) => set({ runway })} />
+            <Choice label={ui.wind} options={entries(L.winds)} value={options.wind} onChange={(wind) => set({ wind })} />
+            <Choice label={ui.weather} options={["clear", "rain", "low", "night"].map((k) => [k, L.skies[k]])} value={options.sky} onChange={(sky) => set({ sky })} />
+          </div>}
+          <Choice label={ui.helpLevel} options={entries(L.help).map(([k, [name]]) => [k, name])} value={options.help} onChange={(help) => set({ help })} />
+          <p className="note">{L.help[options.help][1]} {ui.factor(number(L, ASSIST_FACTOR[options.help]))}</p>
+          <details><summary>{ui.controls}</summary><label className="check"><input type="checkbox" checked={options.invert} onChange={(e) => set({ invert: e.target.checked })} />{ui.invert}</label><Controls L={L} /></details>
+          {!progress.saved && <p className="note">{ui.noSave}</p>}
+          <p className="fine">{ui.fine}</p>
+        </div>
+        <button className="go" onClick={() => start()}>{ui.start}</button>
       </div>
-      {options.mission === "daily" ? <Daily progress={progress} L={L} now={now} /> : options.mission ? <p className="brief">{L.missions[options.mission][1]}</p> : <div className="free">
-        <Choice label={ui.flight} options={entries(L.modes)} value={options.mode} onChange={(mode) => set({ mode })} />
-        <Choice label={ui.runway} options={entries(L.runways)} value={options.runway} onChange={(runway) => set({ runway })} />
-        <Choice label={ui.wind} options={entries(L.winds)} value={options.wind} onChange={(wind) => set({ wind })} />
-        <Choice label={ui.weather} options={["clear", "rain", "low", "night"].map((k) => [k, L.skies[k]])} value={options.sky} onChange={(sky) => set({ sky })} />
-      </div>}
-      <Choice label={ui.helpLevel} options={entries(L.help).map(([k, [name]]) => [k, name])} value={options.help} onChange={(help) => set({ help })} />
-      <p className="note">{L.help[options.help][1]} {ui.factor(number(L, ASSIST_FACTOR[options.help]))}</p>
-      <label className="check"><input type="checkbox" checked={options.invert} onChange={(e) => set({ invert: e.target.checked })} />{ui.invert}</label>
-      <button className="go" onClick={() => start()}>{ui.start}</button>
-      <div className="row">{bestTrack && <button onClick={() => watch(bestTrack)}>{ui.watchBest}</button>}<button onClick={openLogbook}>{ui.logbook}</button></div>
-      {!progress.saved && <p className="note">{ui.noSave}</p>}
-      <details><summary>{ui.controls}</summary><Controls L={L} /></details>
-      <p className="fine">{ui.fine}</p>
     </section>
   );
 }

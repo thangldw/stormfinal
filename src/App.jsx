@@ -14,9 +14,10 @@ import { createTakeoffJudge } from "./rules/takeoff-judge.js";
 import { nextAction, overdue } from "./sim/guidance.js";
 import { createLanding, createTakeoff } from "./sim/state.js";
 import { step } from "./sim/step.js";
-import { FT, KT } from "./sim/units.js";
+import { DEG, FT, KT } from "./sim/units.js";
 import { loadProgress, saveProgress } from "./storage.js";
 import { A350 } from "./data/a350.js";
+import { AIM_X } from "./data/runways.js";
 import { KEY, PAD, TOUCH } from "./ui/keys.js";
 import { LANGS, chooseLang } from "./ui/lang/index.js";
 import { Controls } from "./ui/bits.jsx";
@@ -42,6 +43,16 @@ function create(o, { seed, day, first = true }, approach) {
   return o.mode === "takeoff" ? createTakeoff(common) : createLanding(common);
 }
 const reported = ({ cross, head }) => `WIND ${head || cross ? `${head >= 0 ? "HEAD" : "TAIL"} ${Math.round(Math.abs(head) / KT)}  ${cross > 0 ? "R" : "L"} ${Math.round(Math.abs(cross) / KT)}` : "CALM"}`;
+/** An aircraft to look at behind the menu, in the airport and weather of the selected flight, always below the cloud. */
+function preview(o) {
+  const s = create(o, { seed: 1, day: dayId(Date.now()) }, 1);
+  if (s.mode === "landing") { s.h = Math.min(260, s.weather.cloudBase * 0.6); s.x = AIM_X - s.h / Math.tan(3 * DEG); s.gear = 1; s.from = { x: s.x, h: s.h }; }
+  return s;
+}
+function drift(s, dt) {
+  s.t += dt; if (!s.from) return;
+  s.x += s.vx * dt; s.h += s.vz * dt; if (s.h < s.from.h * 0.4) { s.x = s.from.x; s.h = s.from.h; }
+}
 const systems = (s) => ({ flaps: A350.flapNames[s.flaps], gear: s.gear > 0.99 ? "DOWN" : s.gear < 0.01 ? "UP" : "···", spoiler: s.spoiler > 0.05 ? "EXT" : s.spoilerArmed ? "ARM" : "OFF", reverse: s.reverse, wind: reported(s.wind) });
 
 export default function App() {
@@ -104,9 +115,8 @@ export default function App() {
 
   useEffect(() => {
     const g = game.current;
-    g.world = createWorld(view.current, { reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches });
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches; g.world = createWorld(view.current, { reducedMotion: still });
     g.audio = createAudio(); g.inputs = createInputs(window, { gamepads });
-    g.s = create({ mission: "first", help: "student" }, { seed: 1 }, 1); g.world.load("HND34L");
     const fit = () => g.world.resize(view.current.clientWidth, view.current.clientHeight);
     const ro = new ResizeObserver(fit); ro.observe(view.current); fit();
     let raf, last = performance.now(), shownAction = null, shownSys = "", padLook = false;
@@ -155,18 +165,20 @@ export default function App() {
       const dt = Math.min((now - last) / 1000, 0.1), p = phaseRef.current; last = now;
       gamepad();
       if (p === "flying" && !g.s.finished && !isUpright()) fly(dt);
-      const back = p === "replay" && g.replay, s = back ? playBack(dt) : g.s, from = back ? g.replay.view : "cockpit";
+      const back = p === "replay" && g.replay, s = back ? playBack(dt) : g.s, hub = p === "menu" || p === "logbook", from = back ? g.replay.view : hub ? "chase" : "cockpit";
+      if (!s) return;
+      if (hub && !still) { drift(s, dt); if (!drag && !touchedView) g.world.look(0.25 + Math.sin(now / 9000) * 0.45, 0); }
       g.world.render(s, p === "paused" ? 0 : dt, from);
       frameRef.current.style.transform = `translateX(${(g.world.headYaw() * -70).toFixed(2)}%)`;
       if (from === "cockpit") drawInstruments(panel.current, s, deviceRef.current === "touch" && p === "flying");
     };
     raf = requestAnimationFrame(frame);
     // Drag on the windshield to look around; in the cockpit the head turns back when you let go.
-    let drag = null, turned = [0, 0];
-    const glass = view.current, orbiting = () => g.replay?.view === "chase";
-    const press = (e) => { if (!orbiting()) turned = [0, 0]; drag = [e.clientX, e.clientY]; glass.setPointerCapture(e.pointerId); };
+    let drag = null, touchedView = false, turned = [0, 0];
+    const glass = view.current, orbiting = () => g.replay?.view === "chase" || phaseRef.current === "menu";
+    const press = (e) => { touchedView = phaseRef.current === "menu"; turned = orbiting() ? g.world.looking() : [0, 0]; drag = [e.clientX, e.clientY]; glass.setPointerCapture(e.pointerId); };
     const move = (e) => { if (drag) g.world.look(turned[0] + (e.clientX - drag[0]) * -0.0042, turned[1] + (e.clientY - drag[1]) * 0.0025); };
-    const release = () => { if (!drag) return; drag = null; if (orbiting()) { const l = g.world.look(...g.world.looking()); turned = [l.yaw, l.tilt]; } else g.world.look(0, 0); };
+    const release = () => { if (!drag) return; drag = null; if (!orbiting()) g.world.look(0, 0); };
     glass.addEventListener("pointerdown", press); glass.addEventListener("pointermove", move); glass.addEventListener("pointerup", release); glass.addEventListener("pointercancel", release);
     const blur = () => act.current.pause(), hidden = () => document.hidden && blur();
     const touched = (e) => { if (e.pointerType === "touch") using("touch"); };
@@ -183,6 +195,12 @@ export default function App() {
     return () => { cancelAnimationFrame(raf); ro.disconnect(); g.inputs.dispose(); g.world.dispose(); Object.values(timers).forEach(clearTimeout); window.removeEventListener("blur", blur); document.removeEventListener("visibilitychange", hidden); window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", touched, true); upright.removeEventListener("change", turnedPhone); };
   }, []);
 
+  // Behind the menu: the selected flight, seen from outside.
+  const { mission, mode, runway, wind, sky } = options;
+  useEffect(() => {
+    if (phase !== "menu" && phase !== "logbook") return;
+    const g = game.current; g.s = preview({ mission, mode, runway, wind, sky, help: "captain" }); g.world.load(g.s.runway);
+  }, [phase, mission, mode, runway, wind, sky]);
   const { ui } = L, flying = phase === "flying", touch = device === "touch" && (flying || phase === "paused");
   const wanted = flying && action && (options.help === "student" || (options.help === "officer" && late)) ? action : null;
   const label = wanted && (device === "keys" ? KEY : device === "pad" ? PAD : {})[wanted];

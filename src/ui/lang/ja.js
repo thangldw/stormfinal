@@ -69,7 +69,7 @@ export default {
   },
   daily: ({ mode, runway, tonnes, sky, cross, gust, oneEngine }) => `${runway} ${mode}、${tonnes}トン。${sky}、${cross ? `横風 ${cross} kt` : "横風なし"}${gust ? "、突風あり" : ""}。${oneEngine ? "エンジン1基は停止しています。" : ""}`,
   ui: {
-    tagline: "A350-1000 を自分の手で離着陸。", missions: "ミッション", dailyTitle: "今日のチャレンジ", dailyNote: (left) => `全員が同じ条件で飛びます。次のフライトまで ${left}。`, streak: (n) => `${n}日連続`, hours: (h, m) => `${h}時間${m}分`,
+    missions: "ミッション", dailyTitle: "今日のチャレンジ", dailyNote: (left) => `全員が同じ条件で飛びます。次のフライトまで ${left}。`, streak: (n) => `${n}日連続`, hours: (h, m) => `${h}時間${m}分`,
     free: "フリーフライト", flight: "フライト", runway: "滑走路", wind: "風", weather: "天気", helpLevel: "操縦の補助", factor: (x) => `得点 × ${x}。`, invert: "上下を反転(下に引くと機首上げ)", start: "フライト開始",
     locked: (n) => `星${n}個、または前のグループの完了が必要`, starsOf: (n, of) => `星 ${n}/${of}`, toNext: (n, rank) => `あと星${n}個で${rank}`, topRank: "最高ランクに到達",
     noSave: "ブラウザが保存をブロックしているため、ページを閉じると記録が消えます。", controls: "操作方法", fine: "試験版です。娯楽用のゲームで、飛行訓練には使えません。Airbus とは関係ありません。",

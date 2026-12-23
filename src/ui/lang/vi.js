@@ -69,7 +69,7 @@ export default {
   },
   daily: ({ mode, runway, tonnes, sky, cross, gust, oneEngine }) => `${mode} ${runway}, ${tonnes} tấn. ${sky}, ${cross ? `gió ngang ${cross} kt` : "không có gió ngang"}${gust ? ", có gió giật" : ""}.${oneEngine ? " Một động cơ đã tắt." : ""}`,
   ui: {
-    tagline: "Tự tay cất cánh và hạ cánh chiếc A350-1000.", missions: "Nhiệm vụ", dailyTitle: "Thử thách hôm nay", dailyNote: (left) => `Mọi người bay cùng điều kiện. Còn ${left} nữa là đổi chuyến mới.`, streak: (n) => `${n} ngày liên tiếp`, hours: (h, m) => `${h} giờ ${m} phút`,
+    missions: "Nhiệm vụ", dailyTitle: "Thử thách hôm nay", dailyNote: (left) => `Mọi người bay cùng điều kiện. Còn ${left} nữa là đổi chuyến mới.`, streak: (n) => `${n} ngày liên tiếp`, hours: (h, m) => `${h} giờ ${m} phút`,
     free: "Bay tự do", flight: "Chuyến bay", runway: "Đường băng", wind: "Gió", weather: "Thời tiết", helpLevel: "Cách lái", factor: (x) => `Điểm nhân ${x}.`, invert: "Đảo cần lái (kéo xuống là nâng mũi)", start: "Bắt đầu bay",
     locked: (n) => `Cần ${n} sao hoặc xong nhóm trước`, starsOf: (n, of) => `${n} trên ${of} sao`, toNext: (n, rank) => `Thêm ${n} sao để lên ${rank}`, topRank: "Đã đạt cấp cao nhất",
     noSave: "Trình duyệt đang chặn lưu trữ nên điểm sẽ mất khi đóng trang.", controls: "Cách điều khiển", fine: "Bản bay thử. Game giải trí, không dùng để huấn luyện bay và không liên kết với Airbus.",

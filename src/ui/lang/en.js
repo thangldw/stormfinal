@@ -69,7 +69,7 @@ export default {
   },
   daily: ({ mode, runway, tonnes, sky, cross, gust, oneEngine }) => `${mode}, ${runway}, ${tonnes} t. ${sky}, ${cross ? `${cross} kt crosswind` : "no crosswind"}${gust ? ", gusts" : ""}.${oneEngine ? " One engine is shut down." : ""}`,
   ui: {
-    tagline: "Take off and land an A350-1000 by hand.", missions: "Missions", dailyTitle: "Today's challenge", dailyNote: (left) => `Everyone flies the same conditions. A new flight arrives in ${left}.`, streak: (n) => `${n}-day streak`, hours: (h, m) => `${h} h ${m} min`,
+    missions: "Missions", dailyTitle: "Today's challenge", dailyNote: (left) => `Everyone flies the same conditions. A new flight arrives in ${left}.`, streak: (n) => `${n}-day streak`, hours: (h, m) => `${h} h ${m} min`,
     free: "Free flight", flight: "Flight", runway: "Runway", wind: "Wind", weather: "Weather", helpLevel: "Assistance", factor: (x) => `Score × ${x}.`, invert: "Invert pitch (pull down to raise the nose)", start: "Start flight",
     locked: (n) => `Needs ${n} stars or the previous group completed`, starsOf: (n, of) => `${n} of ${of} stars`, toNext: (n, rank) => `${n} more ${n === 1 ? "star" : "stars"} to ${rank}`, topRank: "Highest rank reached",
     noSave: "Your browser is blocking storage, so scores will be lost when you close the page.", controls: "Controls", fine: "Preview version. For entertainment only: not for flight training and not affiliated with Airbus.",

@@ -41,8 +41,10 @@ const fly = async (p, shots = {}) => {
   for (const k of held) await p.keyboard.up(k);
   return last;
 };
+// The menu must fit the window: nothing cut off sideways, list and card apart, start button visible.
+const fits = async (p) => { const v = await p.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), l = b(".hub .missions"), c = b(".card"), g = b(".card .go"); return { apart: l.right <= c.left || l.bottom <= c.top, inside: [l, c, g, b(".hub header select")].every((r) => r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height > 20), wide: document.documentElement.scrollWidth <= innerWidth }; }); assert.ok(v.apart && v.inside && v.wide, JSON.stringify(v)); };
 const landing = async () => {
-  const p = await open({ width: 1440, height: 860 }); await p.screenshot({ path: "work/menu.png" });
+  const p = await open({ width: 1440, height: 860 }); await p.screenshot({ path: "work/menu.png" }); await fits(p);
   await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(700); await p.screenshot({ path: "work/start.png" });
   await p.evaluate(() => { const s = window.stormfinal.s; const k = (s.h - 165) / Math.tan(0.05236); s.x += k; s.h = 165; }); // join at 540 ft to keep the check short
   const sound = p.evaluate(async () => { let rms = 0, peak = 0; for (let i = 0; i < 60; i++) { const l = window.stormfinal.audio.level(); rms = Math.max(rms, l.rms); peak = Math.max(peak, l.peak); await new Promise((r) => setTimeout(r, 200)); } return { rms, peak }; });
@@ -60,7 +62,7 @@ const landing = async () => {
   await p.getByRole("button", { name: "Bay tiếp" }).click(); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => window.stormfinal.s.stick.pitch) < 0.05, "key released on blur");
   const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 1500 ? requestAnimationFrame(f) : r(n / 1.5); }; f(); })); console.log("fps:", Math.round(fps));
 };
-const start = async (p, name) => { await p.getByRole("button", { name }).click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(400); };
+const start = async (p, name) => { await p.getByRole("button", { name }).click(); await p.waitForTimeout(300); await p.screenshot({ path: `work/hub-${String(name).replace(/\W+/g, "")}.png` }); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(400); };
 // Free takeoff at Nội Bài: full power, rotate, gear up, climb thrust, then the scored result.
 const takeoff = async () => {
   const p = await open({ width: 1440, height: 860 });
@@ -90,7 +92,7 @@ const night = async () => {
   await p.waitForFunction(() => window.stormfinal.s.windshear, null, { timeout: 15000 }); await p.waitForTimeout(200); assert.match(await p.locator(".hint").innerText(), /WINDSHEAR/); await p.screenshot({ path: "work/windshear.png" }); await p.keyboard.press("t"); await p.waitForTimeout(300); assert.match(await p.locator(".hint").innerText(), /Giữ mũi cao/); console.log("windshear ok");
 };
 const small = async () => {
-  const p = await open({ width: 900, height: 560 }); await p.getByRole("button", { name: /Gió giật, đường ướt/ }).click(); await p.locator("fieldset").getByText("Cơ trưởng", { exact: true }).click(); await p.screenshot({ path: "work/small-menu.png" });
+  const p = await open({ width: 900, height: 560 }); await p.getByRole("button", { name: /Gió giật, đường ướt/ }).click(); await p.locator("fieldset").getByText("Cơ trưởng", { exact: true }).click(); await p.screenshot({ path: "work/small-menu.png" }); await fits(p);
   await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(500);
   await p.evaluate(() => { const s = window.stormfinal.s; s.h = 80; s.x = 291 - 80 / 0.0524; }); await p.waitForTimeout(700); await p.screenshot({ path: "work/storm.png" });
 };
@@ -105,7 +107,7 @@ const clouds = async () => {
 };
 // A phone held sideways: two fingers at once, buttons, then upright.
 const phone = async () => {
-  const p = await open({ width: 844, height: 390 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), cdp = await p.context().newCDPSession(p); await p.screenshot({ path: "work/phone-menu.png" });
+  const p = await open({ width: 844, height: 390 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), cdp = await p.context().newCDPSession(p); await p.screenshot({ path: "work/phone-menu.png" }); await fits(p);
   await p.getByRole("button", { name: "Bắt đầu bay" }).tap(); await p.waitForSelector(".touch"); await p.waitForTimeout(500); assert.ok(await p.locator('.pads button.glow').first().isVisible(), "the wanted button lights up"); await p.screenshot({ path: "work/phone.png" });
   const middle = async (q) => { const b = await p.locator(q).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; }, stick = await middle(".stick"), lever = await middle(".lever");
   const touch = (type, ...points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) });
@@ -114,13 +116,13 @@ const phone = async () => {
   const v = await p.evaluate(() => { const { s } = window.stormfinal; return { roll: s.stick.roll, pitch: s.stick.pitch, lever: s.lever, auto: s.autothrust }; }); assert.ok(v.roll > 0.2 && v.pitch > 0.2 && v.lever === 0 && !v.auto, JSON.stringify(v));
   await touch("touchEnd"); await p.waitForTimeout(400); assert.ok(Math.abs(await p.evaluate(() => window.stormfinal.s.stick.roll)) < 0.05);
   await p.getByRole("button", { name: /^FLAPS \+/ }).tap(); await p.waitForTimeout(100); assert.equal(await p.evaluate(() => window.stormfinal.s.flaps), 3);
-  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); const t = await p.evaluate(() => window.stormfinal.s.t); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => window.stormfinal.s.t), t, "upright phone holds the flight"); assert.ok(await p.locator(".upright").isVisible()); await p.screenshot({ path: "work/phone-upright.png" }); console.log("phone ok");
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); const t = await p.evaluate(() => window.stormfinal.s.t); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => window.stormfinal.s.t), t, "upright phone holds the flight"); assert.ok(await p.locator(".upright").isVisible()); await p.screenshot({ path: "work/phone-upright.png" }); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world); await p.waitForTimeout(500); await p.screenshot({ path: "work/phone-menu-upright.png" }); await fits(p); console.log("phone ok");
 };
 // A new player: locked missions, language choice kept, daily flight, logbook, export and import, gamepad.
 const career = async () => {
   const p = await open({ width: 1280, height: 860 }, { saved: null, locale: "en-GB", init: () => { window.pad = null; navigator.getGamepads = () => [window.pad]; window.press = (i, on = true) => { window.pad ??= { connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }; } });
-  assert.equal(await p.locator(".missions button:disabled").count(), 9); await p.getByRole("button", { name: /Today/ }).click(); await p.screenshot({ path: "work/menu-en.png" });
-  await p.getByLabel("Language").selectOption("ja"); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world); assert.match(await p.locator(".menu").innerText(), /今日のチャレンジ/); assert.equal(await p.evaluate(() => document.documentElement.lang), "ja"); await p.screenshot({ path: "work/menu-ja.png" });
+  assert.equal(await p.locator(".missions button:disabled").count(), 9); await p.getByRole("button", { name: /Today/ }).click(); await p.waitForTimeout(500); await p.screenshot({ path: "work/menu-en.png" });
+  await p.getByLabel("Language").selectOption("ja"); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world); assert.match(await p.locator(".hub").innerText(), /今日のチャレンジ/); assert.equal(await p.evaluate(() => document.documentElement.lang), "ja"); await p.screenshot({ path: "work/menu-ja.png" });
   await p.evaluate(() => window.press(9)); await p.waitForSelector(".phase-flying"); await p.waitForTimeout(200); await p.evaluate(() => { window.press(9, false); window.press(3); window.pad.axes[0] = 1; }); await p.waitForTimeout(400);
   const v = await p.evaluate(() => [window.stormfinal.s.gearDown, window.stormfinal.s.stick.roll]); assert.ok(v[0] && v[1] > 0.3, "gamepad flies"); await p.evaluate(() => { window.pad = null; window.stormfinal.s.h = -2; window.stormfinal.s.x = -900; });
   await p.waitForSelector(".result.bad"); await p.screenshot({ path: "work/result-ja.png" }); await p.getByRole("button", { name: "別のフライトを選ぶ" }).click(); await p.getByRole("button", { name: "フライト記録" }).click();

@@ -10,7 +10,7 @@ export default function Logbook({ L, progress, commit, close }) {
   const save = () => { const a = document.createElement("a"), url = URL.createObjectURL(new Blob([exportProgress(progress)], { type: "application/json" })); a.href = url; a.download = "stormfinal-progress.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
   const load = async (e) => { const input = e.target, file = input.files[0]; if (!file) return; const merged = file.size < 1e6 ? importProgress(progress, await file.text().catch(() => "")) : null; input.value = ""; if (merged) commit(merged); setMessage(merged ? ui.imported : ui.badFile); };
   return (
-    <section className="sheet menu logbook">
+    <section className="sheet logbook">
       <h2>{ui.logbook}</h2>
       <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <h3>{ui.recent}</h3>
