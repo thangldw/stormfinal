@@ -3,30 +3,25 @@ import * as THREE from "three";
 // Haneda laid out from the published runway coordinates (OurAirports), relative to the 34L threshold:
 // C 34R/16L runs parallel 1,699 m to the right, D 05/23 sits on its own platform to the south-east,
 // B 04/22 crosses the far end. Land, water, buildings and mountains come from open data (see scenery.js).
-export function buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMarkings, numberTexture, lights, at, PAPI_X, seeded }) {
+export function buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMaterial, runwayMarkings, numberTexture, lights, at, PAPI_X }) {
   /** A strip between two points, as x/y in runway axes. */
   const strip = ([x0, y0], [x1, y1], width, material, order, grow = 0) => {
     const len = Math.hypot(x1 - x0, y1 - y0) + grow * 2, m = layer(group, quads([[-grow, len - grow, -width / 2, width / 2]]), material, order);
     m.position.copy(at(x0, y0)); m.rotation.y = -Math.atan2(y1 - y0, x1 - x0); return m;
   };
-  const asphalt = groundMaterial("#666a6c", 0.45, 0.14), shoulder = groundMaterial("#74777a", 0.3, 0.1);
+  const L = rw.length, W = rw.width, asphalt = runwayMaterial(L, W), shoulder = groundMaterial("#74777a", 0.3, 0.1);
   const paint = new THREE.MeshLambertMaterial({ color: "#e9ebe8", transparent: true, opacity: 0.93, depthTest: false, depthWrite: false });
 
   // Main runway first, then the others with their own paint
   const others = [{ a: [-583, 1699], b: [2777, 1699], number: "34", side: "R", w: 60 }, { a: [2302, -1223], b: [3362, 1046], number: "04", side: "", w: 60 }, { a: [-2020, 695], b: [-1266, 3082], number: "05", side: "", w: 60 }];
   for (const o of others) {
     const len = Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]);
-    strip(o.a, o.b, o.w + 15, shoulder, -6.5, 50); strip(o.a, o.b, o.w, asphalt, -6);
+    strip(o.a, o.b, o.w + 15, shoulder, -6.5, 50); strip(o.a, o.b, o.w, others.surface ??= runwayMaterial(3000, 60), -6);
     const m = layer(group, quads(runwayMarkings({ length: len, width: o.w })), paint, -5.8); m.position.copy(at(...o.a)); m.rotation.y = -Math.atan2(o.b[1] - o.a[1], o.b[0] - o.a[0]);
   }
-  const L = rw.length, W = rw.width;
   layer(group, quads([[-60, L + 60, -W / 2 - 7.5, W / 2 + 7.5]]), shoulder, -5.5);
   layer(group, quads([[0, L, -W / 2, W / 2]]), asphalt, -5);
   layer(group, quads(runwayMarkings(rw)), paint, -4);
-  const rnd = seeded(41), streaks = [];
-  for (let i = 0; i < 60; i++) { const x = 220 + rnd() * 420, y = (rnd() < 0.5 ? -1 : 1) * (4.2 + rnd() * 2.8); streaks.push([x, x + 80 + rnd() * 190, y - 0.35, y + 0.35]); }
-  const rubber = new THREE.MeshBasicMaterial({ color: "#15171a", transparent: true, opacity: 0.17, depthTest: false, depthWrite: false });
-  layer(group, quads(streaks), rubber, -3);
   const number = new THREE.Mesh(new THREE.PlaneGeometry(15, 30).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: numberTexture(rw), transparent: true, depthTest: false, depthWrite: false }));
   number.position.copy(at(64, 0)); number.renderOrder = -4; group.add(number);
 
@@ -64,7 +59,7 @@ export function buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMar
   }
   // Apron and side-runway lights
   const pts = []; for (const o of others) { const len = Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]), ux = (o.b[0] - o.a[0]) / len, uy = (o.b[1] - o.a[1]) / len; for (let d = 0; d <= len; d += 60) for (const q of [-31, 31]) pts.push([o.a[0] + ux * d - uy * q, o.a[1] + uy * d + ux * q, 0.5, "#ffe9c4", 0.8]); }
-  for (let x = 0; x < 2900; x += 55) { pts.push([x, 182, 0.3, "#3f7dff", 0.6]); pts.push([x, 1512, 0.3, "#3f7dff", 0.6]); }
+  for (let x = 0; x < 2900; x += 60) for (const y of [170, 194, 1500, 1524]) pts.push([x, y, 0.4, "#3f7dff", 0.55]);
   const side = lights(pts); group.add(side);
   const beacon = lights([[1000, 820, 113, "#ffffff", 2.4]]); group.add(beacon);
 
@@ -73,6 +68,6 @@ export function buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMar
   const dry = new THREE.Color("#666a6c"), wet = new THREE.Color("#2f3438");
   group.userData.update = (t, weather) => {
     for (const { s, x, y, v } of ships) s.position.copy(at(x, y + v * t));
-    beacon.visible = t % 1.6 < 0.16; asphalt.color.copy(weather.wet ? wet : dry); glass.emissiveIntensity = weather.night ? 0.28 : 0;
+    beacon.visible = t % 1.6 < 0.16; asphalt.color.copy(weather.wet ? wet : dry); others.surface.color.copy(asphalt.color); glass.emissiveIntensity = weather.night ? 0.28 : weather.time === "dusk" ? 0.2 : 0;
   };
 }

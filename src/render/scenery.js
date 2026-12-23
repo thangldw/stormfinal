@@ -8,14 +8,20 @@ const LEVELS = {
 };
 const HEIGHTS = 512, small = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
+/** The sharpest photo, 0.5 m to a pixel: first x, first y, length and width of what it covers. */
+const NEAR = { HND: [-600, -700, 4096, 2048] };
+
 /** Colour of the photographed ground and how wet it is, at x/z in world axes. */
 const GROUND = `
+uniform sampler2D near; uniform vec4 l3; uniform float sharp;
 uniform sampler2D map0, map1, map2, wet0, wet1, wet2; uniform vec3 l0, l1, l2;
 vec2 inLevel(vec3 l, vec2 w){ return vec2((w.x - l.y) / l.z, (l.x + l.z + w.y) / l.z); }
 float cover(vec2 u, float soft){ vec2 e = min(u, 1.0 - u); return smoothstep(0.0, soft, min(e.x, e.y)); }
+/** 1 where the sharpest photo covers the ground. */
+float covered(vec2 w){ vec2 d = vec2((w.x - l3.y) / l3.w, (l3.x + l3.z + w.y) / l3.z), e = min(d, 1.0 - d); return sharp * smoothstep(0.0, 0.02, e.y) * smoothstep(0.0, 0.035, e.x); }
 vec4 ground(vec2 w){ vec2 a = inLevel(l0, w), b = inLevel(l1, w), c = inLevel(l2, w);
   vec4 g = vec4(texture2D(map0, a).rgb, texture2D(wet0, a).r), g1 = vec4(texture2D(map1, b).rgb, texture2D(wet1, b).r), g2 = vec4(texture2D(map2, c).rgb, texture2D(wet2, c).r);
-  return mix(mix(g, g1, cover(b, 0.06)), g2, cover(c, 0.05)); }`;
+  g = mix(mix(g, g1, cover(b, 0.06)), g2, cover(c, 0.05)); vec3 g3 = texture2D(near, vec2((w.x - l3.y) / l3.w, (l3.x + l3.z + w.y) / l3.z)).rgb; g.rgb = mix(g.rgb, g3, covered(w)); return g; }`;
 
 async function texture(url, color, limit) {
   const blob = await (await fetch(url)).blob(); let image = await createImageBitmap(blob, { colorSpaceConversion: "none" });
@@ -26,15 +32,18 @@ async function texture(url, color, limit) {
 const numbers = async (url) => new Int16Array(await (await fetch(url)).arrayBuffer());
 
 /** Fetches everything, then returns a function that puts it into the group in one go. */
-export async function loadScenery({ code, group, air, glsl, at, lights, parkedJet, seeded }) {
-  const { NOISE, WATER, HAZED } = glsl, base = `${import.meta.env?.BASE_URL ?? "./"}scenery/${code}/`, phone = small(), limit = phone ? 2048 : 4096;
-  const [map0, map1, map2, wet0, wet1, wet2, heights, far, boxes, shapes, woods] = await Promise.all([
+export async function loadScenery({ code, group, air, glsl, at, lights, buildJets, seeded, most = 4096 }) {
+  const { NOISE, WATER, HAZED, TINTED } = glsl, base = `${import.meta.env?.BASE_URL ?? "./"}scenery/${code}/`, phone = small(), limit = phone ? 2048 : 4096;
+  const fine = !phone && most >= 8192 ? NEAR[code] : null;
+  const [near, extras, map0, map1, map2, wet0, wet1, wet2, heights, far, boxes, shapes, woods] = await Promise.all([
+    fine ? texture(`${base}near.webp`, true, 8192).catch(() => null) : null, NEAR[code] ? fetch(`${base}near.json`).then((r) => r.json()).catch(() => null) : null,
     ...[0, 1, 2].map((i) => texture(`${base}map${i}.webp`, true, limit)), ...[0, 1, 2].map((i) => texture(`${base}wet${i}.webp`, false, limit)),
     numbers(`${base}ground.bin`), numbers(`${base}far.bin`), numbers(`${base}buildings.bin`), fetch(`${base}shapes.json`).then((r) => r.json()), code === "HAN" ? numbers(`${base}trees.bin`) : new Int16Array(),
   ]);
   const photos = { map0, map1, map2, wet0, wet1, wet2 }, levels = LEVELS[code];
   const uniforms = { ...air, ...Object.fromEntries(Object.entries(photos).map(([k, value]) => [k, { value }])), ...Object.fromEntries(levels.map((l, i) => [`l${i}`, { value: new THREE.Vector3(...l) }])) };
-  const HEAD = `uniform vec3 sun, haze; uniform float time, density, overcast, night; ${NOISE} ${HAZED} ${GROUND}`;
+  uniforms.near = { value: near ?? map2 }; uniforms.sharp = { value: near ? 1 : 0 }; uniforms.l3 = { value: new THREE.Vector4(...(fine ?? [0, 0, 1, 1])) }; if (near) photos.near = near;
+  const HEAD = `uniform vec3 sun, haze; uniform float time, density, overcast, night, golden, glowing; ${NOISE} ${HAZED} ${GROUND}`;
   const TAIL = "gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n";
   const [x0, y0, side] = levels[0];
   const heightAt = (x, y) => {
@@ -57,10 +66,15 @@ export async function loadScenery({ code, group, air, glsl, at, lights, parkedJe
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8,
       fragmentShader: `varying vec3 w, nn; ${HEAD} ${WATER}
         void main(){ vec3 v = cameraPosition - w; float dist = length(v); v /= dist; vec4 g = ground(w.xz); vec3 n = normalize(nn);
-          float near = exp(-dist / 900.0), mid = exp(-dist / 3500.0); vec3 c = g.rgb;
-          c *= 1.0 + (noise(w.xz * 1.7) - 0.5) * 0.35 * near + (fbm(w.xz * 0.16) - 0.5) * 0.5 * mid;
-          float day = max(dot(n, sun), 0.0) / sun.y; c *= mix(mix(0.45 + 0.55 * day, 1.0, 0.25), 0.55, overcast) * 0.86; c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), ${code === "HND" ? "0.04" : "0.30"} + 0.2 * overcast);
-          c *= mix(vec3(1.0), vec3(0.016, 0.019, 0.030), night); float town = smoothstep(0.05, 0.0, max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b))) * smoothstep(0.03, 0.12, g.g); c += vec3(1.0,0.62,0.30) * town * fbm(w.xz * 0.006) * 0.035 * night * (1.0 - near);
+          float around = exp(-dist / 900.0), mid = exp(-dist / 3500.0); vec3 c = g.rgb;
+          float close = exp(-dist / 260.0), clear = covered(w.xz), leafy = smoothstep(0.004, 0.030, g.g - max(g.r, g.b) * 0.98), pale = smoothstep(0.26, 0.40, min(g.r, g.b));
+          c *= 1.0 + (fbm(w.xz * 0.16) - 0.5) * 0.5 * mid * (1.0 - 0.75 * clear);
+          // Close up the photo runs out: blades and clumps in the grass, grain and slab joints on concrete
+          float clump = fbm(w.xz * vec2(1.1, 0.9)), blades = noise(w.xz * vec2(9.0, 5.0)) * 0.6 + noise(w.xz * 23.0) * 0.4, grain = noise(w.xz * 14.0) * 0.5 + noise(w.xz * 3.1) * 0.5;
+          c *= 1.0 + mix((grain - 0.5) * 0.24 * close, (clump - 0.5) * 0.55 * around + (blades - 0.5) * 0.6 * close, leafy);
+          vec2 slab = abs(fract(w.xz / 7.5) - 0.5) * 7.5, thin = fwidth(w.xz) * 1.2 + 0.035; c *= 1.0 - 0.16 * pale * around * (1.0 - leafy) * clamp(smoothstep(3.75 - thin.x, 3.75, slab.x) + smoothstep(3.75 - thin.y, 3.75, slab.y), 0.0, 1.0);
+          float day = max(dot(n, sun), 0.0) / max(sun.y, 0.24); c *= mix(mix(0.45 + 0.55 * day, 1.0, 0.25), 0.55, overcast) * 0.86; c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), ${code === "HND" ? "0.04" : "0.30"} + 0.2 * overcast); c *= mix(vec3(1.0), vec3(1.02,0.80,0.72), golden * (1.0 - overcast));
+          c *= mix(vec3(1.0), vec3(0.016, 0.019, 0.030), night); float town = smoothstep(0.05, 0.0, max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b))) * smoothstep(0.03, 0.12, g.g); c += vec3(1.0,0.62,0.30) * town * fbm(w.xz * 0.006) * 0.035 * night * (1.0 - around);
           float wet = smoothstep(0.50, 0.60, g.a) * step(w.y, 400.0); if (wet > 0.0) c = mix(c, waterColor(w, v, dist, ${code === "HND" ? "vec3(0.030,0.105,0.140)" : "mix(vec3(0.05,0.09,0.08), g.rgb, 0.6)"}), wet);
           c = hazed(c, dist); ${TAIL} }`,
     });
@@ -76,8 +90,8 @@ export async function loadScenery({ code, group, air, glsl, at, lights, parkedJe
           float slab = step(0.5, hash(floor(q.xy * 0.37) + 3.0)); // some have separate windows, some have ribbons of glass
           float pane = step(0.30, f.x + slab) * step(f.x - slab, 0.74) * step(0.34, f.y) * step(f.y, 0.74); float homes = smoothstep(13.0, 24.0, q.w); float k = mix(0.18 + 0.12 * slab, pane, seen) * mix(0.35, 1.0, homes);
           c = mix(c, vec3(0.05,0.075,0.10) + 0.10 * haze * s, k * 0.6); glow = mix(0.12, step(0.72, hash(id + floor(q.xy))), seen) * k; c *= 0.72 + 0.28 * smoothstep(0.0, 14.0, q.z); }
-        float direct = max(dot(n, sun), 0.0); c *= mix(vec3(0.36,0.43,0.54) + vec3(1.35,1.16,0.90) * direct, vec3(0.62), overcast);
-        c *= mix(1.0, 0.02, night); c += vec3(1.0,0.72,0.38) * glow * night * 0.8;
+        float direct = max(dot(n, sun), 0.0); c *= mix(vec3(0.36,0.43,0.54) * (1.0 - 0.18 * golden) + mix(vec3(1.35,1.16,0.90), vec3(1.55,0.86,0.46), golden) * direct, vec3(0.62), overcast);
+        c *= mix(1.0, 0.02, night); c += vec3(1.0,0.72,0.38) * glow * max(night, glowing) * 0.8;
         c = hazed(c, dist); ${TAIL} }`;
     const total = boxes.length / 6, count = phone ? Math.min(total, 24000) : total, place = new Float32Array(count * 4), size = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
@@ -103,7 +117,7 @@ export async function loadScenery({ code, group, air, glsl, at, lights, parkedJe
       const cast = (attributes, solid) => new THREE.ShaderMaterial({
         uniforms: air, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
         vertexShader: `${attributes} uniform vec3 sun; varying float far; void main(){ ${solid} w.xz -= sun.xz / max(sun.y, 0.2) * up; w.y = floorY + 0.12; far = distance(cameraPosition, w); gl_Position = far > 7000.0 ? vec4(0.0, 0.0, -9.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
-        fragmentShader: "uniform float overcast, night; varying float far; void main(){ float a = 0.42 * (1.0 - overcast) * (1.0 - night) * (1.0 - smoothstep(2500.0, 6500.0, far)); if (a < 0.01) discard; gl_FragColor = vec4(0.02, 0.035, 0.06, a); }",
+        fragmentShader: "uniform float overcast, night, golden; varying float far; void main(){ float a = (0.42 - 0.14 * golden) * (1.0 - overcast) * (1.0 - night) * (1.0 - smoothstep(2500.0, 6500.0, far)); if (a < 0.01) discard; gl_FragColor = vec4(0.02, 0.035, 0.06, a); }",
       });
       add(new THREE.Mesh(many, cast("attribute vec4 place, size;", "float c = cos(place.w), s = sin(place.w); vec3 p = position * size.xyz; float up = max(p.y - 1.0, 0.0), floorY = place.y + 1.0; vec3 w = vec3(c * p.x - s * p.z, 0.0, s * p.x + c * p.z) + place.xyz;")), -1);
       add(new THREE.Mesh(halls, cast("", "vec3 w = position; float up = w.y, floorY = 0.0;")), -1);
@@ -115,7 +129,22 @@ export async function loadScenery({ code, group, air, glsl, at, lights, parkedJe
     solid(new THREE.CylinderGeometry(0.93, 1, 1, 18), shapes.things.filter((t) => t[4] < 330), (mesh, [kind, x, y, r, h], i) => { mesh.setMatrixAt(i, m.compose(v.set(y, heightAt(x, y) + h / 2, -x), turn.identity(), scale.set(r, h, r))); mesh.setColorAt(i, tint.set(kind === 2 ? "#dfe2df" : i % 2 ? "#c9c9c4" : "#c0674a")); });
     const tree = new THREE.IcosahedronGeometry(0.6, 1), tp = tree.attributes.position; for (let i = 0; i < tp.count; i++) { const k = 0.82 + 0.3 * Math.abs(Math.sin(tp.getX(i) * 19 + tp.getY(i) * 31 + tp.getZ(i) * 23)); tp.setXYZ(i, tp.getX(i) * k, tp.getY(i) * k, tp.getZ(i) * k); } tree.computeVertexNormals();
     solid(tree, Array.from({ length: Math.floor(woods.length / (phone ? 6 : 2)) }, (_, i) => i), (mesh, i) => { const x = woods[i * 2] / 1.5, y = woods[i * 2 + 1] / 1.5, h = 3.5 + rnd() * 5, t = rnd(); mesh.setMatrixAt(i, m.compose(v.set(y, heightAt(x, y) + h * 0.42, -x), turn.setFromAxisAngle(up, t * 6), scale.set(h * 1.05, h, h * 1.05))); mesh.setColorAt(i, tint.setHSL(0.25 + t * 0.06, 0.24, 0.10 + rnd() * 0.07)); });
-    for (const [x, y, heading] of shapes.jets.slice().sort((a, b) => Math.hypot(a[0] - 1200, a[1]) - Math.hypot(b[0] - 1200, b[1])).slice(0, phone ? 14 : 70)) group.add(parkedJet(x - 24 * Math.cos(heading), y - 24 * Math.sin(heading), heading));
+    const parked = shapes.jets.slice().sort((a, b) => Math.hypot(a[0] - 1200, a[1]) - Math.hypot(b[0] - 1200, b[1])).slice(0, phone ? 24 : 110).map(([x, y, heading], i) => { const k = [0.62, 1, 0.86, 0.62, 0.9][i % 5], back = 30 * k; return [x - back * Math.cos(heading), y - back * Math.sin(heading), heading, k, (i * 5) % 9]; });
+    // Traffic: one airliner landing on the parallel runway every two minutes, one taxiing home
+    const fleet = buildJets(code === "HND" ? [...parked, [0, 0, 0, 1, 2], [0, 0, 0, 0.9, 5]] : parked, at); group.add(fleet.group);
+    const old = group.userData.update; group.userData.update = (t, weather) => {
+      old?.(t, weather); fleet.shade.opacity = 0.36 * (1 - air.overcast.value) * (1 - air.night.value) * (1 - 0.5 * air.golden.value); if (code !== "HND") return;
+      const q = (t + 48) % 125, touch = -290, v = 72, x = q < 95 ? -7000 + v * q : 0, rolled = x - touch, s = rolled < 0 ? x : 0;
+      if (q < 95 && rolled < 0) fleet.move(parked.length, x, 1699, -s < 0 ? 0 : Math.max(0, (touch - x) * 0.0524), 0, 0.06); else { const u = Math.min(q - (touch + 7000) / v, 50); fleet.move(parked.length, touch + v * u - (0.5 * v * u * u) / 50, 1699, 0, 0); }
+      const d = (t * 8) % 2400; fleet.move(parked.length + 1, 2600 - d, 1512, 0, Math.PI);
+    };
+    if (extras) {
+      // Passenger bridges: a tunnel on legs from the terminal to the door
+      const legs = extras.bridges.flatMap((p) => Array.from({ length: p.length / 2 - 1 }, (_, i) => p.slice(i * 2, i * 2 + 4))), slabs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: "#cfd5d8" }), legs.length * 2); const place = new THREE.Matrix4(), spin = new THREE.Quaternion(), y1 = new THREE.Vector3(0, 1, 0);
+      legs.forEach(([ax, ay, bx, by], i) => { const l = Math.hypot(bx - ax, by - ay), a = Math.atan2(by - ay, bx - ax); spin.setFromAxisAngle(y1, -a); slabs.setMatrixAt(i * 2, place.compose(at((ax + bx) / 2, (ay + by) / 2, 5.6), spin, new THREE.Vector3(3, 2.8, l))); slabs.setMatrixAt(i * 2 + 1, place.compose(at(bx, by, 2.1), spin, new THREE.Vector3(2.2, 4.2, 0.8))); });
+      add(slabs);
+      const green = []; for (let i = 0; i < extras.taxi.length; i += phone ? 4 : 2) green.push([extras.taxi[i], extras.taxi[i + 1], 0.2, "#35e07c", 0.5]); const guide = lights(green, 5000); guide.visible = false; add(guide, 5); group.userData.guide = guide;
+    }
 
     // Mountains past the map, pulled in to fit the drawing distance; seen from the airport the angles stay true
     const A = 720, R = 48, peaks = new Float32Array((A + 1) * R * 3), extra = new Float32Array((A + 1) * R * 2), faces = [];
@@ -126,10 +155,10 @@ export async function loadScenery({ code, group, air, glsl, at, lights, parkedJe
     }
     const ridge = new THREE.BufferGeometry(); ridge.setAttribute("position", new THREE.BufferAttribute(peaks, 3)); ridge.setAttribute("extra", new THREE.BufferAttribute(extra, 2)); ridge.setIndex(faces); ridge.computeVertexNormals();
     const rock = new THREE.ShaderMaterial({
-      uniforms: air, side: THREE.DoubleSide, vertexShader: "attribute vec2 extra; varying vec2 k; varying vec3 nn; void main(){ k = extra; nn = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `varying vec2 k; varying vec3 nn; uniform vec3 sun, haze; uniform float night; ${NOISE}
+      uniforms: air, side: THREE.DoubleSide, vertexShader: "attribute vec2 extra; varying vec2 k; varying vec3 nn, w; void main(){ w = position; k = extra; nn = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `varying vec2 k; varying vec3 nn, w; uniform vec3 sun, haze; uniform float night, golden, overcast; ${NOISE} ${TINTED}
         void main(){ if (k.x < 2.0) discard; vec3 n = normalize(nn); if (n.y < 0.0) n = -n; vec3 c = mix(vec3(0.10,0.15,0.12), vec3(0.20,0.19,0.18), smoothstep(900.0, 2200.0, k.x)); c = mix(c, vec3(1.9,1.92,1.98), smoothstep(${code === "HND" ? "1900.0, 2500.0" : "5000.0, 6000.0"}, k.x));
-          c *= 0.55 + 0.75 * max(dot(n, sun), 0.0) ; float veil = 1.0 - exp(-k.y / 130000.0) * 0.92; veil *= mix(0.92, 0.38, smoothstep(700.0, 2300.0, k.x)); c = mix(c * (1.0 - night * 0.97), haze * mix(vec3(0.55,0.70,0.90), vec3(1.0), veil * veil), veil); ${TAIL} }`,
+          c *= 0.55 + 0.75 * max(dot(n, sun), 0.0) ; float veil = 1.0 - exp(-k.y / 130000.0) * 0.92; veil *= mix(0.92, 0.38, smoothstep(700.0, 2300.0, k.x)); c = mix(c * (1.0 - night * 0.97), tinted(w - cameraPosition) * mix(mix(vec3(0.55,0.70,0.90), vec3(0.50,0.46,0.66), golden), vec3(1.0), veil * veil), veil); ${TAIL} }`,
     });
     rock.color = new THREE.Color(); const range = add(new THREE.Mesh(ridge, rock), -9.5); range.userData.far = true;
 
