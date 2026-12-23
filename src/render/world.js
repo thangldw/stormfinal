@@ -281,7 +281,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
   // Slow machines get fewer pixels, never slower physics.
   let quality = 1, pace = 1 / 60, settled = 0, width = 1, height = 1, wide = 48;
   // With the 3D flight deck the windshield is the upper part of the picture and the panel the rest.
-  const PANEL = 0.42; let deck = false, seated = null;
+  const PANEL = 0.36; let deck = false, seated = null;
   const wideFor = (aspect) => clamp(48 * Math.sqrt(1.9 / aspect), 34, 66);
   function seat(inside) {
     const share = inside && deck ? PANEL : 0, high = height * (1 - share); if (seated === `${inside}${width}x${height}${share}`) return; seated = `${inside}${width}x${height}${share}`;
