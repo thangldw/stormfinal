@@ -73,8 +73,6 @@ export function buildCockpit(mirror, { sharp = 2 } = {}) {
   plate(0.044, 0.02, label(0.044, 0.02, "A/THR"), CENTRE, 0.03, 0.0422); const armed = put(new THREE.PlaneGeometry(0.026, 0.0028), new THREE.MeshBasicMaterial({ color: "#52ff8f", toneMapped: false }), CENTRE, 0.0405, 0.0424);
   const hits = [], unseen = new THREE.MeshBasicMaterial({ visible: false }), hit = (act, w, h, d, x, y, z, parent = deck) => { const m = put(new THREE.BoxGeometry(w, h, d), unseen, x, y, z, parent); m.userData.act = act; hits.push(m); };
   hit("gear", 0.06, 0.15, 0.08, 0.69, row + 0.01, 0.02); hit("speedDown", 0.03, 0.05, 0.03, CENTRE - 0.131, 0.045, 0.05); hit("speedUp", 0.03, 0.05, 0.03, CENTRE - 0.1, 0.045, 0.05); hit("athr", 0.05, 0.028, 0.02, CENTRE, 0.033, 0.045);
-  hit("thrust", 0.13, 0.2, 0.17, 0, 0.12, 0.15, pedestal); hit("toga", 0.09, 0.02, 0.04, 0, 0.012, 0.022, pedestal); hit("reverse", 0.09, 0.02, 0.05, 0, 0.012, 0.287, pedestal);
-  hit("flapsUp", 0.09, 0.11, 0.09, 0.17, 0.055, 0.485, pedestal); hit("flapsDown", 0.09, 0.11, 0.13, 0.17, 0.055, 0.597, pedestal); hit("spoiler", 0.09, 0.12, 0.2, -0.17, 0.055, 0.55, pedestal);
 
   // Left console with the sidestick and the steering wheel for taxiing
   const side = new THREE.Group(); side.position.set(-0.56, -0.36, 0.42); deck.add(side); box(0.36, 0.3, 0.95, blue, 0, -0.15, 0, side); box(0.33, 0.012, 0.9, slate, 0, 0.002, 0, side); box(0.07, 0.35, 1.2, blue, -0.2, 0.08, 0, side, 0, 0, -0.16);

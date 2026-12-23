@@ -363,7 +363,7 @@ export function createWorld(canvas, { reducedMotion = false } = {}) {
     render(s, dt, view = "cockpit") {
       watchSpeed(dt);
       if (view !== shown) { shown = view; limit = view === "chase" ? [2, 0.8] : [1.35, 0.35]; look.yaw = look.tilt = yaw = tilt = 0; seated = null; }
-      const inside = view === "cockpit"; seat(inside); if (inside && deck) limit = [1.35, 1.05]; jet.group.visible = jet.shadow.visible = !inside; sun.castShadow = !inside;
+      const inside = view === "cockpit"; seat(inside); if (inside && deck) limit = [1.35, 0.75]; jet.group.visible = jet.shadow.visible = !inside; sun.castShadow = !inside;
       const ct = Math.cos(s.theta), st = Math.sin(s.theta), cp = Math.cos(s.psi), sp = Math.sin(s.psi);
       const { forward, up } = A350.eye;
       let ex = s.x + (forward * ct - up * st) * cp, ey = s.y + (forward * ct - up * st) * sp;

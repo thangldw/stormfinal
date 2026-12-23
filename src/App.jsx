@@ -40,7 +40,6 @@ const isPhone = () => matchMedia("(pointer: coarse)").matches;
 const isUpright = () => isPhone() && matchMedia("(orientation: portrait)").matches;
 const gamepads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
 
-const DOWN = [0.64, -0.88]; // where to look for the pedestal
 const DARE = "#c=", dareIn = () => (location.hash.startsWith(DARE) ? challengeIn(location.hash) ?? "bad" : null);
 /** What a menu choice means: a challenge stands for the flight inside it, and a hard flight limits the help. */
 function plan(o, dare) {
@@ -79,7 +78,7 @@ export default function App() {
     return { ghost: ghost !== false, voices: voices !== false, mission: dareIn() ? "challenge" : nextMission(progress.best).id, mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", help: Object.hasOwn(ASSIST_FACTOR, help ?? "") ? help : "student", invert: invert === true, muted: muted === true };
   });
   const [phase, setPhase] = useState("menu"), [device, setDevice] = useState(() => (isPhone() ? "touch" : "keys")), [sys, setSys] = useState({});
-  const [dare, setDare] = useState(dareIn), [radio, setRadio] = useState(null), [down, setDown] = useState(false);
+  const [dare, setDare] = useState(dareIn), [radio, setRadio] = useState(null);
   const [action, setAction] = useState(null), [late, setLate] = useState(false), [callout, setCallout] = useState(null), [notice, setNotice] = useState(null), [result, setResult] = useState(null), [replay, setReplay] = useState(null), [bestTrack, setBestTrack] = useState(null);
   const phaseRef = useRef(phase); phaseRef.current = phase;
   const deviceRef = useRef(device); deviceRef.current = device;
@@ -90,14 +89,13 @@ export default function App() {
   const setLang = (id) => { setLangState(id); remember({ lang: id }); };
   const mute = () => { set({ muted: !options.muted }); game.current.audio.setMuted(!options.muted); };
 
-  const peer = (on) => { if (tip.current) tip.current.hidden = true; game.current.home = on ? DOWN : [0, 0]; game.current.world.look(...game.current.home); setDown(on); };
   const start = ({ level, ...changes } = {}) => {
     const g = game.current, chosen = { ...options, ...changes }, theirs = chosen.mission === "challenge" ? dare : null, o = plan(chosen, theirs), best = progressRef.current;
     if (theirs === "bad") return; if (changes.mission !== undefined) setOptions(chosen);
     // A new run on the ladder begins at the last checkpoint; starting over in the middle of one goes back to it too
     const rung = theirs?.level ?? level ?? startRung(phase === "menu" || !g.level ? best.ladder ?? 0 : g.level - 1);
     Object.assign(g, { options: o, dare: theirs, level: rung, seed: theirs?.seed ?? Math.floor(Math.random() * 1e6), day: theirs?.day ?? dayId(Date.now()), first: theirs ? theirs.first : !best.best[o.mission], approach: theirs?.approach ?? 1, seconds: 0, clock: createClock(), rec: createRecorder(), radio: createRadio(), touches: [], ghost: theirs?.ghost ?? null, replay: null });
-    g.from = g.approach; g.s = create(o, g, g.approach); g.judge = (g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); peer(false); const mine = g.s;
+    g.from = g.approach; g.s = create(o, g, g.approach); g.judge = (g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); g.world.look(0, 0); if (tip.current) tip.current.hidden = true; const mine = g.s;
     if (!theirs && o.ghost && o.mission && o.mission !== "ladder") loadReplay(o.mission).then((t) => { if (t && g.s === mine && t.head.mode === mine.mode && t.head.runway === mine.runway && (o.mission !== "daily" || t.meta.day === g.day)) g.ghost = ghostOf(t); });
     g.audio.setMuted(o.muted); g.audio.start();
     g.inputs.dispose(); g.inputs = createInputs(window, { invertPitch: o.invert, gamepads }); g.inputs.pad.poll(); g.inputs.releaseAll(); // whatever started the flight must not act in it
@@ -135,7 +133,7 @@ export default function App() {
   }).current;
   const closeMoment = () => { const g = game.current; g.tape = null; g.replay = null; g.world.load(g.s.runway); setPhase("result"); };
   const pause = () => { game.current.inputs.releaseAll(); if (phaseRef.current === "flying") setPhase("paused"); };
-  const act = useRef({}); act.current = { start, again, peer, voices: options.voices, finish, mute, pause, toggle, closeReplay, closeMoment, tune };
+  const act = useRef({}); act.current = { start, again, voices: options.voices, finish, mute, pause, toggle, closeReplay, closeMoment, tune };
 
   useEffect(() => {
     const { audio } = game.current;
@@ -159,7 +157,7 @@ export default function App() {
     const timers = {};
     const flash = (name, put, value, ms) => { clearTimeout(timers[name]); put(value); timers[name] = setTimeout(() => put(null), ms); };
     const using = (name) => { if (deviceRef.current !== name) setDevice(name); };
-    g.announce = (text) => flash("note", setNotice, { calm: true, say: text }, 6500); g.home = [0, 0]; g.touches = [];
+    g.announce = (text) => flash("note", setNotice, { calm: true, say: text }, 6500); g.touches = [];
     const feel = (e) => { g.audio.event(e); if (e.type === "callout") flash("call", setCallout, e.text, 1300); if (e.type === "touchdown" || e.type === "bounce") g.world.jolt(e.fpm / 500); if (e.type === "crash") g.world.jolt(1); };
 
     const gamepad = () => {
@@ -214,14 +212,14 @@ export default function App() {
     // Drag on the windshield to look around; in the cockpit the head turns back when you let go.
     let drag = null, touchedView = false, turned = [0, 0];
     const glass = view.current, orbiting = () => g.replay?.view === "chase" || phaseRef.current === "menu";
-    // Controls of the flight deck: a click presses them, the thrust levers follow the mouse.
-    let held = null; const under = (e) => { if (phaseRef.current !== "flying" || e.pointerType === "touch") return null; const b = glass.getBoundingClientRect(); return g.world.pick((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); };
+    // Controls of the flight deck: a click presses them.
+    const under = (e) => { if (phaseRef.current !== "flying" || e.pointerType === "touch") return null; const b = glass.getBoundingClientRect(); return g.world.pick((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); };
     const point = (e, name) => { const el = tip.current; if (!el) return; glass.classList.toggle("on-control", Boolean(name)); el.hidden = !name; if (name) { el.textContent = deckNames.current[name]; el.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - 240)}px, ${e.clientY - 40}px)`; } };
     const use = (name) => (name === "speedUp" || name === "speedDown" ? g.inputs.touch.press("speed", name === "speedUp" ? 1 : -1) : g.inputs.touch.press(name));
     const turn = (e) => { const name = under(e); if (name === "speedUp" || name === "speedDown") { e.preventDefault(); use(e.deltaY < 0 ? "speedUp" : "speedDown"); } };
-    const press = (e) => { const name = under(e); if (name) { if (name === "thrust") held = [e.clientY, g.s.lever]; else use(name); glass.setPointerCapture(e.pointerId); return; } touchedView = phaseRef.current === "menu"; turned = orbiting() ? g.world.looking() : g.home; drag = [e.clientX, e.clientY]; glass.setPointerCapture(e.pointerId); };
-    const move = (e) => { if (held) { const v = held[1] + (held[0] - e.clientY) / 260; g.inputs.touch.set({ lever: v < 0.03 ? 0 : v > 0.97 ? 1 : v }); return; } if (!drag) { point(e, under(e)); return; } g.world.look(turned[0] + (e.clientX - drag[0]) * -0.0042, turned[1] + (e.clientY - drag[1]) * 0.0025); };
-    const release = () => { held = null; if (!drag) return; drag = null; if (!orbiting()) g.world.look(...g.home); }, away = (e) => point(e, null);
+    const press = (e) => { const name = under(e); if (name) { use(name); glass.setPointerCapture(e.pointerId); return; } touchedView = phaseRef.current === "menu"; turned = orbiting() ? g.world.looking() : [0, 0]; drag = [e.clientX, e.clientY]; glass.setPointerCapture(e.pointerId); };
+    const move = (e) => { if (!drag) { point(e, under(e)); return; } g.world.look(turned[0] + (e.clientX - drag[0]) * -0.0042, turned[1] + (e.clientY - drag[1]) * 0.0025); };
+    const release = () => { if (!drag) return; drag = null; if (!orbiting()) g.world.look(0, 0); }, away = (e) => point(e, null);
     glass.addEventListener("wheel", turn, { passive: false }); glass.addEventListener("pointerleave", away);
     glass.addEventListener("pointerdown", press); glass.addEventListener("pointermove", move); glass.addEventListener("pointerup", release); glass.addEventListener("pointercancel", release);
     const blur = () => act.current.pause(), hidden = () => document.hidden && blur();
@@ -231,7 +229,6 @@ export default function App() {
       const p = phaseRef.current, a = act.current; if (p === "flying") using("keys");
       if (e.code === "Escape" || e.code === "KeyP") { if (p === "flying") a.pause(); else if (p === "paused") setPhase("flying"); else if (p === "replay" && e.code === "Escape") a.closeReplay(); else if (p === "logbook" && e.code === "Escape") setPhase("menu"); else if (p === "moment" && e.code === "Escape") a.closeMoment(); }
       if (e.code === "KeyM" && !/^(SELECT|INPUT)$/.test(e.target.tagName ?? "")) a.mute();
-      if (e.code === "KeyC" && p === "flying") a.peer(g.home[0] === 0);
       if (e.code === "Enter" && p === "result" && e.target.tagName !== "BUTTON") { e.preventDefault(); a.again(); }
     };
     const turnedPhone = () => { if (phaseRef.current === "flying") g.audio[isUpright() ? "quiet" : "start"](); }, upright = matchMedia("(orientation: portrait)");
@@ -258,7 +255,7 @@ export default function App() {
     <main className={`game phase-${phase}${touch ? " touching" : ""}${device === "touch" ? "" : " deck"}${phase === "replay" ? ` view-${replay.view}` : ""}`}>
       <div className="windshield">
         <canvas ref={view} aria-label={ui.outside} />
-        {flying && <div className="corner">{device !== "touch" && <button aria-pressed={down} onClick={(e) => { peer(!down); e.currentTarget.blur(); }}>{down ? ui.lookAhead : ui.lookDown}</button>}<button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? ui.unmute : ui.mute}</button><button onClick={pause}>{ui.pause}</button></div>}
+        {flying && <div className="corner"><button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? ui.unmute : ui.mute}</button><button onClick={pause}>{ui.pause}</button></div>}
         <div className="messages" aria-live="polite">
           {(flying || phase === "replay") && callout && <p className="callout">{callout}</p>}
           {flying && notice && <p className={notice.calm ? "" : "notice"}>{notice.say ?? L[notice.text[0]][notice.text[1]]}</p>}
