@@ -7,6 +7,7 @@ import { buildAircraft } from "./aircraft.js";
 import { buildGhost, buildSmoke } from "./effects.js";
 import { buildCockpit } from "./cockpit.js";
 import { buildDanang } from "./danang.js";
+import { gradually } from "./gradual.js";
 import { buildHaneda } from "./haneda.js";
 import { buildNoibai } from "./noibai.js";
 import { buildJets } from "./parked.js";
@@ -260,6 +261,7 @@ function rainStreaks() {
   return lines;
 }
 
+const FADE = 180; // ms, as in styles.css
 const TOWER = { HND34L: [1000, 820, 112], HAN11R: [1660, 660, 94], DAD35R: [1867, 289, 52] }; // eye of the outside observer
 
 export function createWorld(canvas, { reducedMotion = false, graphics = "auto", tuned } = {}) {
@@ -281,7 +283,7 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
   // Reflections: the sky, blurred once
   const studio = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer); studio.add(sky()); let mirror = pmrem.fromScene(studio, 0, 0.1, 100), hour = "day";
   const papi = Array.from({ length: 4 }, () => [PAPI_X, 0, 0.9, "#ffffff", 1.9]);
-  let ready = Promise.resolve(), group = null, lightPoints = null, papiPoints = null, current = null, jolt = 0, sway = 0, ratio = 1, yaw = 0, tilt = 0;
+  let ready = Promise.resolve(), group = null, papiPoints = null, current = null, wanted = null, turn = 0, hidden = false, frozen = false, whole = false, rehearse = false, warming = null, jolt = 0, sway = 0, ratio = 1, yaw = 0, tilt = 0;
   const look = { yaw: 0, tilt: 0 }, target = new THREE.Vector3(), jet = buildAircraft(lights, { detail: Math.min(renderer.capabilities.maxTextureSize, handheld ? 2048 : (navigator.deviceMemory ?? 8) >= 8 && renderer.capabilities.maxTextureSize >= 16384 ? 8192 : 4096, LEVELS[speed.level].hull), fine: !handheld && speed.level !== "low" }), ghost = buildGhost(jet, AIR); scene.add(jet.group, jet.shadow, ghost.group); let touches = [], moment = null;
   jet.group.traverse((o) => { if (o.material?.isMeshStandardMaterial) o.material.envMap = mirror.texture; });
   const cockpit = buildCockpit(mirror.texture, { sharp: Math.min(LEVELS[speed.level].sharp, Math.max(1.4, window.devicePixelRatio || 1)) }), attitude = new THREE.Quaternion(); renderer.autoClear = false; renderer.info.autoReset = false;
@@ -329,18 +331,56 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
   }
 
   const release = (g) => g?.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.userData.textures?.forEach((t) => t.dispose()); o.material.dispose(); } });
-  function load(id) {
-    if (current === id) return; AIR.landed.value = 0;
-    if (group) { scene.remove(group); release(group); }
-    const rw = RUNWAYS[id]; current = id; group = new THREE.Group();
-    airfield(rw, group); const mine = group;
-    ready = loadScenery({ code: rw.airport, group, air: AIR, glsl: { NOISE, WATER, HAZED, TINTED }, at, lights, buildJets, seeded, most: renderer.capabilities.maxTextureSize, light: speed.level === "low", detail: () => LEVELS[speed.level] }).then((settle) => { if (group === mine) { settle(); AIR.landed.value = 1; speed.fresh(); } else release(mine); }).catch((error) => console.warn("Scenery did not load", error));
-    lightPoints = lights(airfieldLights(rw)); group.add(lightPoints);
-    papi.forEach((p, i) => { p[1] = -rw.width / 2 - 15 - i * 9; });
-    papiPoints = lights(papi); group.add(papiPoints);
+  /** Fades the picture out or in. The browser does it by itself, so it stays smooth whatever happens here. */
+  const veil = (on) => { hidden = frozen = on; canvas.classList.toggle("veiled", on); };
+  /** Gets the shaders of some objects ready beside the game instead of in the middle of a picture. */
+  function* shaders(root, view, within, waiting) {
+    const done = new Set(), all = []; root.traverse((o) => { if (o.material) all.push(o); });
+    for (const o of all) { if (done.has(o.material)) continue; done.add(o.material); const kids = o.children; o.children = []; try { waiting.push(renderer.compileAsync(o, view, within)); } finally { o.children = kids; } yield; }
+  }
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms)), compiled = (waiting) => Promise.race([Promise.all(waiting), pause(4000)]);
+  /** Runway, paint, lights and the simple surroundings, before any photo. */
+  function ground(id) {
+    const rw = RUNWAYS[id], g = new THREE.Group(); airfield(rw, g); g.add(lights(airfieldLights(rw)));
+    papi.forEach((p, i) => { p[1] = -rw.width / 2 - 15 - i * 9; }); g.add(g.userData.papi = lights(papi));
     // Paint is transparent, so it is drawn after solid objects: let it be hidden by whatever stands on it.
-    group.traverse((o) => { if (o.material?.transparent) o.material.depthTest = true; });
-    scene.add(group);
+    g.traverse((o) => { if (o.material?.transparent) o.material.depthTest = true; });
+    return g;
+  }
+  function place(id, g) { if (group && group !== g) { scene.remove(group); release(group); } group = g; current = id; papiPoints = g.userData.papi; AIR.landed.value = 0; whole = false; scene.add(g); }
+  /**
+   * Brings in an airport. The last one stays in view while files arrive; then the picture fades for a moment, and the work is
+   * spread over many pictures. On a slow connection the bare airfield comes first and the photos join it later.
+   */
+  async function bring(id, mine) {
+    const asked = () => mine === turn, budget = () => (hidden ? 11 : 4), g = ground(id), land = new THREE.Group(); let parts = null, shown = false;
+    const show = () => { shown = true; place(id, g); };
+    const give = () => { if (!shown) release(g); release(land); parts?.drop(); };
+    try {
+      const files = loadScenery({ code: RUNWAYS[id].airport, group: g, renderer, air: AIR, glsl: { NOISE, WATER, HAZED, TINTED }, at, lights, buildJets, seeded, most: renderer.capabilities.maxTextureSize, light: speed.level === "low", detail: () => LEVELS[speed.level] });
+      if (!group) { show(); veil(true); warm(); }
+      if (!(await Promise.race([files.then(() => true), pause(2500)]))) {
+        if (!asked()) { files.then((p) => p.drop(), () => {}); give(); return; }
+        if (!shown) { veil(true); await pause(FADE); if (!asked()) { files.then((p) => p.drop(), () => {}); give(); return; } show(); }
+        veil(false);
+      }
+      parts = await files; if (!asked()) { give(); return; }
+      if (!shown) { veil(true); await pause(FADE); if (!asked()) { give(); return; } show(); } // one airport at a time in the memory of the graphics card
+      const waiting = [], made = await gradually(parts.build(land), { budget, wanted: asked }) && await gradually(shaders(g, camera, scene, waiting), { budget, wanted: asked }) && await gradually(shaders(land, camera, scene, waiting), { budget, wanted: asked });
+      if (!made) { give(); return; }
+      await compiled(waiting); await warming; if (!asked()) { give(); return; }
+      g.add(land); AIR.landed.value = 1; whole = true; speed.fresh();
+      if (hidden) { frozen = false; await pause(70); if (!asked()) return; veil(false); } // the first pictures are the slow ones: draw them unseen
+      await gradually(parts.sharpen(), { wanted: () => group === g });
+    } catch (error) { console.warn("Scenery did not load", error); if (asked()) { if (!shown) show(); veil(false); } }
+  }
+  function load(id) {
+    if (wanted === id) return; wanted = id; turn++;
+    if (current === id && whole) { veil(false); ready = Promise.resolve(); } else ready = bring(id, turn);
+  }
+  /** Prepares the flight deck and the aircraft while the menu is up, so that a flight starts at once. */
+  function warm() {
+    const waiting = []; warming = (async () => { await gradually(shaders(cockpit.scene, cockpit.camera, cockpit.scene, waiting), { budget: () => 8 }); await gradually(shaders(scene, camera, scene, waiting), { budget: () => 8 }); await compiled(waiting); rehearse = true; })().catch(() => {});
   }
   const white = new THREE.Color("#fff6e6"), red = new THREE.Color("#ff2416");
   const eye = new THREE.Vector3();
@@ -350,10 +390,12 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
   return {
     load,
     ready: () => ready,
+    /** Whether the airport asked for is still being put in place: time should stand still. */
+    busy: () => hidden || current !== wanted,
     /** The step the picture has settled on, to start from next time. */
     tuned: () => speed.notch,
     /** Changes the graphics setting, and fetches the scenery again if it needs other files. */
-    setGraphics(choice) { const was = speed.level === "low"; speed.choose(choice); suit(); if (current && was !== (speed.level === "low")) { const id = current; current = null; load(id); } },
+    setGraphics(choice) { const was = speed.level === "low"; speed.choose(choice); suit(); if (wanted && was !== (speed.level === "low")) { const id = wanted; wanted = null; whole = false; load(id); } },
     /** Drawing cost of the last picture, for checks. */
     cost: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, ratio, level }),
     /** Head movement in radians; the view eases toward it. */
@@ -377,9 +419,11 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
     setDeck(on) { deck = on; },
     /** `calm` marks a moment when the picture may change without disturbing anyone. */
     render(s, dt, view = "cockpit", calm = false) {
+      if (!group) return; if (!calm && current !== wanted && !hidden) veil(true); // a flight never starts over the wrong airport
+      if (frozen) return;
       if (speed.frame(dt, calm)) suit();
       if (view !== shown) { shown = view; limit = view === "chase" ? [2, 0.8] : [1.35, 0.35]; look.yaw = look.tilt = yaw = tilt = 0; seated = null; }
-      const inside = view === "cockpit"; seat(inside); if (inside && deck) limit = [1.35, 0.75]; jet.group.visible = jet.shadow.visible = !inside; sun.castShadow = !inside && LEVELS[level].shadow > 0;
+      const inside = view === "cockpit"; seat(inside); if (inside && deck) limit = [1.35, 0.75]; jet.group.visible = jet.shadow.visible = !inside; sun.castShadow = LEVELS[level].shadow > 0; renderer.shadowMap.autoUpdate = !inside; // the same lights in every view, or all shaders would be made again
       const ct = Math.cos(s.theta), st = Math.sin(s.theta), cp = Math.cos(s.psi), sp = Math.sin(s.psi);
       const { forward, up } = A350.eye;
       let ex = s.x + (forward * ct - up * st) * cp, ey = s.y + (forward * ct - up * st) * sp;
@@ -405,7 +449,7 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
       const night = w.night ? 1 : 0; AIR.night.value = night;
       if (night) HAZE.copy(NIGHT_HAZE).lerp(NIGHT_CLOUD, inCloud);
       scene.fog.color.copy(HAZE); AIR.density.value = scene.fog.density = 1.73 / seen; AIR.overcast.value = Math.max(dull, inCloud);
-      AIR.inside.value = inCloud; for (const o of group.children) if (o.userData.far) { o.visible = seen > 15000; o.material.color.setScalar(night ? 0.03 : 1); }
+      AIR.inside.value = inCloud; const { far } = group.userData; if (far) { far.visible = seen > 15000; far.material.color.setScalar(night ? 0.03 : 1); }
       AIR.glowing.value = Math.max(light.glowing, AIR.overcast.value * 0.25); sun.intensity = light.power * (1 - 0.93 * AIR.overcast.value); fill.intensity = light.fill - 0.25 * dull;
       const shine = night ? 0.03 : 0.6 - 0.3 * AIR.overcast.value; jet.group.traverse((o) => { if (o.material?.envMap) o.material.envMapIntensity = shine; });
       if (night) { sun.intensity = 0.06; fill.intensity = 0.2; }
@@ -424,10 +468,12 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
       col.needsUpdate = true;
       // Skip the part of the outside that the panel hides while looking ahead
       const plain = inside && deck && Math.abs(yaw) < 0.03 && Math.abs(tilt) < 0.03, open = Math.ceil(height * (1 - PANEL)) + 4;
+      const panel = (on) => { cockpit.update(s, attitude, SUN, { night, dull: AIR.overcast.value, yaw, tilt, shake: reducedMotion ? 0 : shake }); if (on) renderer.clearDepth(); renderer.render(cockpit.scene, cockpit.camera); };
+      if (rehearse) { rehearse = false; if (!inside) { seat(true); panel(false); seat(false); } } // covered at once by the real picture
       renderer.info.reset(); renderer.clear(); if (plain) { renderer.setScissorTest(true); renderer.setScissor(0, height - open, width, open); }
       renderer.render(scene, camera); renderer.setScissorTest(false);
-      if (inside) { cockpit.update(s, attitude, SUN, { night, dull: AIR.overcast.value, yaw, tilt, shake: reducedMotion ? 0 : shake }); renderer.clearDepth(); renderer.render(cockpit.scene, cockpit.camera); }
+      if (inside) panel(true);
     },
-    dispose() { release(scene); release(cockpit.scene); release(studio); mirror.dispose(); pmrem.dispose(); renderer.dispose(); },
+    dispose() { turn++; release(scene); release(cockpit.scene); release(studio); mirror.dispose(); pmrem.dispose(); renderer.dispose(); },
   };
 }

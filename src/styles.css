@@ -7,7 +7,9 @@ kbd { font: 400 0.82em "B612 Mono", monospace; padding: 0.15em 0.5em; border: 1p
 :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
 .game { position: relative; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) 14px clamp(190px, 37dvh, 380px); background: var(--shell); }
 .windshield { position: relative; overflow: hidden; }
-.windshield > canvas { width: 100%; height: 100%; display: block; }
+.windshield { background: linear-gradient(#5f86ad, #b9c9d6 62%, #7f8f98); }
+.windshield > canvas { width: 100%; height: 100%; display: block; transition: opacity 0.45s ease-out; } .windshield > canvas.veiled { opacity: 0; transition: opacity 0.18s ease-in; }
+.loading { position: absolute; inset: 46% 0 auto; margin: 0; text-align: center; color: #fff; text-shadow: 0 1px 6px #0009; opacity: 0; pointer-events: none; } .phase-flying .veiled ~ .loading, .phase-replay .veiled ~ .loading { opacity: 1; transition: opacity 0.2s 0.5s; }
 .glareshield { background: linear-gradient(#050607, #2a3238 70%, #101417); box-shadow: 0 -10px 24px #0008; z-index: 1; }
 .panel { width: 100%; height: 100%; display: block; background: linear-gradient(var(--shell-2), var(--shell)); }
 .corner { position: absolute; top: 14px; right: 6%; display: flex; gap: 8px; }

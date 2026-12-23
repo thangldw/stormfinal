@@ -153,7 +153,7 @@ export default function App() {
   useEffect(() => {
     const g = game.current;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches; g.world = createWorld(view.current, { reducedMotion: still, graphics: progressRef.current.settings.graphics, tuned: progressRef.current.settings.tuned });
-    g.audio = createAudio(); g.inputs = createInputs(window, { gamepads });
+    g.audio = createAudio(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(g.audio.prepare))); g.inputs = createInputs(window, { gamepads });
     const fit = () => g.world.resize(view.current.clientWidth, view.current.clientHeight);
     const ro = new ResizeObserver(fit); ro.observe(view.current); fit();
     let raf, last = performance.now(), shownAction = null, shownSys = "", padLook = false;
@@ -201,10 +201,10 @@ export default function App() {
     };
     const frame = (now) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.min((now - last) / 1000, 0.1), p = phaseRef.current; last = now;
+      const dt = Math.min((now - last) / 1000, 0.1), p = phaseRef.current, busy = g.world.busy(); last = now;
       gamepad();
-      if (p === "flying" && !g.s.finished && !isUpright()) fly(dt);
-      const back = (p === "replay" || p === "moment") && g.replay, s = back ? playBack(dt) : g.s, hub = p === "menu" || p === "logbook", from = back ? g.replay.view : hub ? "chase" : "cockpit";
+      if (p === "flying" && !g.s.finished && !isUpright() && !busy) fly(dt);
+      const back = (p === "replay" || p === "moment") && g.replay, s = back ? playBack(busy ? 0 : dt) : g.s, hub = p === "menu" || p === "logbook", from = back ? g.replay.view : hub ? "chase" : "cockpit";
       if (!s) return;
       if (hub && !still) { drift(s, dt); if (!drag && !touchedView) g.world.look(0.25 + Math.sin(now / 9000) * 0.45, 0); }
       const seen = !back && !hub && g.ghost && g.s.t + LEAD < g.ghost.end ? g.ghost.at(g.s.t + LEAD) : null; g.world.setGhost(seen); if (!back) g.world.setTouches(hub ? [] : g.touches);
@@ -258,6 +258,7 @@ export default function App() {
     <main className={`game phase-${phase}${touch ? " touching" : ""}${device === "touch" ? "" : " deck"}${phase === "replay" ? ` view-${replay.view}` : ""}`}>
       <div className="windshield">
         <canvas ref={view} aria-label={ui.outside} />
+        <p className="loading" aria-hidden="true">{ui.loading}</p>
         {flying && <div className="corner"><button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? ui.unmute : ui.mute}</button><button onClick={pause}>{ui.pause}</button></div>}
         <div className="messages" aria-live="polite">
           {(flying || phase === "replay") && callout && <p className="callout">{callout}</p>}

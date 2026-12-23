@@ -18,6 +18,8 @@ const open = async (viewport, { saved = seeded, init, ...context } = {}) => {
   await p.goto(`http://localhost:${port}/#test`); await p.waitForFunction(() => window.stormfinal?.world); await p.evaluate(() => window.stormfinal.world.ready()); await p.waitForTimeout(600);
   return p;
 };
+// A flight is held until its airport is in place.
+const arrived = (p) => p.waitForFunction(() => !window.stormfinal.world.busy(), null, { timeout: 15000 });
 // Follows the flight director with real key presses, like a player with the assists on.
 const fly = async (p, shots = {}) => {
   const held = new Set();
@@ -45,7 +47,7 @@ const fly = async (p, shots = {}) => {
 const fits = async (p) => { const v = await p.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(), l = b(".hub .missions"), c = b(".card"), g = b(".card .go"); return { apart: l.right <= c.left || l.bottom <= c.top, inside: [l, c, g, b(".hub header select")].every((r) => r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height > 20), wide: document.documentElement.scrollWidth <= innerWidth }; }); assert.ok(v.apart && v.inside && v.wide, JSON.stringify(v)); };
 const landing = async () => {
   const p = await open({ width: 1440, height: 860 }); await p.screenshot({ path: "work/menu.png" }); await fits(p);
-  await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(700); await p.screenshot({ path: "work/start.png" });
+  await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(p); await p.waitForTimeout(700); await p.screenshot({ path: "work/start.png" });
   await p.evaluate(() => { const s = window.stormfinal.s; const k = (s.h - 165) / Math.tan(0.05236); s.x += k; s.h = 165; }); // join at 540 ft to keep the check short
   const sound = p.evaluate(async () => { let rms = 0, peak = 0; for (let i = 0; i < 60; i++) { const l = window.stormfinal.audio.level(); rms = Math.max(rms, l.rms); peak = Math.max(peak, l.peak); await new Promise((r) => setTimeout(r, 200)); } return { rms, peak }; });
   await fly(p, { mid: 130, short: 45, flare: 9 }); const level = await sound; console.log("sound:", JSON.stringify(level)); assert.ok(level.rms > 0.01 && level.peak < 1, "audible, no clipping");
@@ -62,11 +64,11 @@ const landing = async () => {
   await p.getByRole("button", { name: "Bay tiếp" }).click(); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => window.stormfinal.s.stick.pitch) < 0.05, "key released on blur");
   const fps = await p.evaluate(() => new Promise((r) => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 1500 ? requestAnimationFrame(f) : r(n / 1.5); }; f(); })); console.log("fps:", Math.round(fps));
 };
-const start = async (p, name) => { await p.getByRole("button", { name }).click(); await p.waitForTimeout(300); await p.screenshot({ path: `work/hub-${String(name).replace(/\W+/g, "")}.png` }); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(400); };
+const start = async (p, name) => { await p.getByRole("button", { name }).click(); await p.waitForTimeout(300); await p.screenshot({ path: `work/hub-${String(name).replace(/\W+/g, "")}.png` }); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(p); await p.waitForTimeout(400); };
 // Free takeoff at Nội Bài: full power, rotate, gear up, climb thrust, then the scored result.
 const takeoff = async () => {
   const p = await open({ width: 1440, height: 860 });
-  await p.getByRole("button", { name: "Bay tự do" }).click(); await p.getByText("Cất cánh", { exact: true }).click(); await p.getByText("Nội Bài 11R").click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click();
+  await p.getByRole("button", { name: "Bay tự do" }).click(); await p.getByText("Cất cánh", { exact: true }).click(); await p.getByText("Nội Bài 11R").click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(p);
   await p.waitForTimeout(400); await p.screenshot({ path: "work/takeoff.png" }); await p.keyboard.down("w"); await p.waitForTimeout(3000); await p.evaluate(() => { window.stormfinal.s.vx = 50; });
   await p.waitForFunction(() => window.stormfinal.s.ias > window.stormfinal.s.speeds.vr, null, { timeout: 60000 }); await p.keyboard.up("w"); await p.keyboard.down("ArrowUp");
   await p.waitForFunction(() => window.stormfinal.s.theta > 0.17 || window.stormfinal.s.finished, null, { timeout: 20000 }); await p.keyboard.up("ArrowUp"); await p.waitForFunction(() => window.stormfinal.s.h > 10, null, { timeout: 20000 }); await p.keyboard.press("g"); await p.screenshot({ path: "work/climb.png" }); await p.evaluate(() => { window.stormfinal.s.h = 200; });
@@ -93,11 +95,11 @@ const night = async () => {
 };
 const small = async () => {
   const p = await open({ width: 900, height: 560 }); await p.getByRole("button", { name: /Gió giật, đường ướt/ }).click(); await p.locator("fieldset").getByText("Cơ trưởng", { exact: true }).click(); await p.screenshot({ path: "work/small-menu.png" }); await fits(p);
-  await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(500);
+  await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(p); await p.waitForTimeout(500);
   await p.evaluate(() => { const s = window.stormfinal.s; s.h = 80; s.x = 291 - 80 / 0.0524; }); await p.waitForTimeout(700); await p.screenshot({ path: "work/storm.png" });
 };
 const clouds = async () => {
-  const p = await open({ width: 1280, height: 760 }); await p.getByRole("button", { name: /Minimum/ }).click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(400); await p.screenshot({ path: "work/cloud.png" });
+  const p = await open({ width: 1280, height: 760 }); await p.getByRole("button", { name: /Minimum/ }).click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(p); await p.waitForTimeout(400); await p.screenshot({ path: "work/cloud.png" });
   await p.evaluate(() => { const s = window.stormfinal.s; Object.assign(s.weather, { cloudBase: 30, visibility: 550 }); s.h = 58; s.x = 291 - 58 / 0.0524; }); await p.waitForTimeout(400);
   assert.match(await p.locator(".hint").innerText(), /bay lại/); await p.screenshot({ path: "work/minimum.png" });
   // With the runway hidden the windshield must be blank: compare columns across the horizon, inside one pane.
@@ -108,7 +110,7 @@ const clouds = async () => {
 // A phone held sideways: two fingers at once, buttons, then upright.
 const phone = async () => {
   const p = await open({ width: 844, height: 390 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), cdp = await p.context().newCDPSession(p); await p.screenshot({ path: "work/phone-menu.png" }); await fits(p);
-  await p.getByRole("button", { name: "Bắt đầu bay" }).tap(); await p.waitForSelector(".touch"); await p.waitForTimeout(500); assert.ok(await p.locator('.pads button.glow').first().isVisible(), "the wanted button lights up"); await p.screenshot({ path: "work/phone.png" });
+  await p.getByRole("button", { name: "Bắt đầu bay" }).tap(); await arrived(p); await p.waitForSelector(".touch"); await p.waitForTimeout(500); assert.ok(await p.locator('.pads button.glow').first().isVisible(), "the wanted button lights up"); await p.screenshot({ path: "work/phone.png" });
   const middle = async (q) => { const b = await p.locator(q).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b }; }, stick = await middle(".stick"), lever = await middle(".lever");
   const touch = (type, ...points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) });
   await p.evaluate(() => { window.stormfinal.s.h = 25; window.stormfinal.s.x = 0; });
@@ -123,7 +125,7 @@ const career = async () => {
   const p = await open({ width: 1280, height: 860 }, { saved: null, locale: "en-GB", init: () => { window.pad = null; navigator.getGamepads = () => [window.pad]; window.press = (i, on = true) => { window.pad ??= { connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }; } });
   assert.equal(await p.locator(".missions button:disabled").count(), 18); await p.getByRole("button", { name: /Today/ }).click(); await p.waitForTimeout(500); await p.screenshot({ path: "work/menu-en.png" });
   await p.getByLabel("Language").selectOption("ja"); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world); assert.match(await p.locator(".hub").innerText(), /今日のチャレンジ/); assert.equal(await p.evaluate(() => document.documentElement.lang), "ja"); await p.screenshot({ path: "work/menu-ja.png" });
-  await p.evaluate(() => window.press(9)); await p.waitForSelector(".phase-flying"); await p.waitForTimeout(200); await p.evaluate(() => { window.press(9, false); window.press(3); window.pad.axes[0] = 1; }); await p.waitForTimeout(400);
+  await p.evaluate(() => window.press(9)); await p.waitForSelector(".phase-flying"); await arrived(p); await p.waitForTimeout(200); await p.evaluate(() => { window.press(9, false); window.press(3); window.pad.axes[0] = 1; }); await p.waitForTimeout(400);
   const v = await p.evaluate(() => [window.stormfinal.s.gearDown, window.stormfinal.s.stick.roll]); assert.ok(v[0] && v[1] > 0.3, "gamepad flies"); await p.evaluate(() => { window.pad = null; window.stormfinal.s.h = -2; window.stormfinal.s.x = -900; });
   await p.waitForSelector(".result.bad"); await p.screenshot({ path: "work/result-ja.png" }); await p.getByRole("button", { name: "別のフライトを選ぶ" }).click(); await p.getByRole("button", { name: "フライト記録" }).click();
   await p.locator('input[type="file"]').setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") }); await p.waitForFunction(() => /ではありません/.test(document.querySelector('[role="status"]').textContent));
@@ -140,7 +142,7 @@ const offline = async () => {
   await p.close(); const q = await c.newPage(); q.on("pageerror", (e) => errors.push(e.message)); q.on("console", (m) => m.text().startsWith("Scenery") && errors.push(m.text()));
   await q.goto(`${url}#test`); await q.waitForFunction(() => window.stormfinal?.world); await q.getByRole("button", { name: "Bay tự do" }).click();
   for (const name of [/Nội Bài/, /Đà Nẵng/, /Haneda/]) { await q.locator(".free").getByRole("button", { name }).or(q.locator(".free label").filter({ hasText: name })).first().click(); await q.evaluate(() => window.stormfinal.world.ready()); }
-  await q.getByRole("button", { name: "Bắt đầu bay" }).click(); await q.waitForSelector(".phase-flying"); await q.waitForTimeout(500); await q.screenshot({ path: "work/offline.png" }); await c.close(); console.log("offline ok");
+  await q.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(q); await q.waitForSelector(".phase-flying"); await q.waitForTimeout(500); await q.screenshot({ path: "work/offline.png" }); await c.close(); console.log("offline ok");
 };
 // The storm ladder, then a picture and a clip of the touchdown, then the same flight as a link for a friend.
 const share = async () => {
@@ -152,7 +154,7 @@ const share = async () => {
   await p.getByRole("button", { name: "Quay clip" }).click(); const done = p.getByRole("button", { name: "Tải clip" }); await done.waitFor({ timeout: 30000 }); const [clip] = await Promise.all([p.waitForEvent("download"), done.click()]); await clip.saveAs(`work/${clip.suggestedFilename()}`); const { size } = statSync(`work/${clip.suggestedFilename()}`); console.log("clip:", clip.suggestedFilename(), size); assert.ok(size > 200000);
   await p.getByRole("button", { name: "Đóng" }).click(); assert.ok(await p.locator(".result").count()); await p.close();
   const c = await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: "vi-VN" }), q = await c.newPage(); q.on("pageerror", (e) => errors.push(e.message)); await q.goto(link.replace("/#", "/?test#")); await q.waitForFunction(() => window.stormfinal?.world); await q.evaluate(() => window.stormfinal.world.ready()); await q.waitForTimeout(500); assert.match(await q.locator(".card").innerText(), /Có người vừa đạt/); await q.screenshot({ path: "work/challenge.png" });
-  await q.getByRole("button", { name: "Bắt đầu bay" }).click(); await q.waitForTimeout(1200); assert.ok(await q.evaluate(() => window.stormfinal.ghost && window.stormfinal.dare.level === 1)); await q.screenshot({ path: "work/challenge-fly.png" });
+  await q.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(q); await q.waitForTimeout(1200); assert.ok(await q.evaluate(() => window.stormfinal.ghost && window.stormfinal.dare.level === 1)); await q.screenshot({ path: "work/challenge-fly.png" });
   await q.evaluate(() => { window.stormfinal.s.h = -2; }); await q.waitForSelector(".result.bad"); assert.match(await q.locator(".result").innerText(), /Thua/); await q.goto(`http://localhost:${port}/#c=broken`); await q.reload(); await q.waitForSelector(".card"); assert.match(await q.locator(".card").innerText(), /bị hỏng/); assert.ok(await q.locator(".card .go").isDisabled()); await c.close(); console.log("share ok");
 };
 // The flight deck with a mouse: the speed knob and A/THR.

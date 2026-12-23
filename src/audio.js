@@ -65,9 +65,12 @@ export function createAudio() {
   const hush = () => { lines = []; talking = null; window.speechSynthesis?.cancel(); };
   const safely = (fn) => { try { fn(); } catch { /* sound is optional: never interrupt a flight */ } };
 
+  const prepare = () => safely(() => { if (Context && !ctx) { ctx = new Context(); pickVoice(); } });
   return {
+    /** Opening the sound device takes up to 0.15 s, so it happens while the game loads. It stays silent until start(). */
+    prepare,
     /** Must run inside a click or key press, or the browser keeps the context silent. */
-    start() { safely(() => { if (!Context) return; if (!ctx) { ctx = new Context(); build(); pickVoice(); } ctx.resume(); quietNow = false; set(n.out.gain, muted ? 0 : 0.8, 0.3); }); },
+    start() { safely(() => { if (!Context) return; prepare(); if (!n) build(); ctx.resume(); quietNow = false; set(n.out.gain, muted ? 0 : 0.8, 0.3); }); },
     update(s) {
       if (!n || quietNow) return; if (!muted) safely(converse);
       safely(() => {
