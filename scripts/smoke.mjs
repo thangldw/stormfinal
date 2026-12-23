@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 import { preview } from "vite";
 
 mkdirSync("work", { recursive: true });
-const only = process.argv.slice(2), port = only.length ? 4182 : 4181; // `npm run smoke -- phone languages` runs just those
+const only = process.argv.slice(2), port = Number(process.env.PORT) || (only.length ? 4182 : 4181); // `npm run smoke -- phone languages` runs just those
 const server = await preview({ preview: { port, strictPort: true }, logLevel: "error" });
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu", "--autoplay-policy=no-user-gesture-required"] });
 const errors = [];
@@ -14,8 +14,8 @@ const seeded = { version: 1, best: Object.fromEntries(["departure", "heavy", "cr
 const open = async (viewport, { saved = seeded, init, ...context } = {}) => {
   const c = await browser.newContext({ viewport, locale: "vi-VN", ...context }); if (saved) await c.addInitScript((v) => { if (!localStorage.getItem("stormfinal-progress")) localStorage.setItem("stormfinal-progress", v); }, JSON.stringify(saved)); if (init) await c.addInitScript(init);
   const p = await c.newPage();
-  p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-  await p.goto(`http://localhost:${port}/#test`); await p.waitForFunction(() => window.stormfinal?.world); await p.waitForTimeout(600);
+  p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => (m.type() === "error" || m.text().startsWith("Scenery")) && errors.push(m.text()));
+  await p.goto(`http://localhost:${port}/#test`); await p.waitForFunction(() => window.stormfinal?.world); await p.evaluate(() => window.stormfinal.world.ready()); await p.waitForTimeout(600);
   return p;
 };
 // Follows the flight director with real key presses, like a player with the assists on.
@@ -100,8 +100,8 @@ const clouds = async () => {
   const p = await open({ width: 1280, height: 760 }); await p.getByRole("button", { name: /Minimum/ }).click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await p.waitForTimeout(400); await p.screenshot({ path: "work/cloud.png" });
   await p.evaluate(() => { const s = window.stormfinal.s; Object.assign(s.weather, { cloudBase: 30, visibility: 550 }); s.h = 58; s.x = 291 - 58 / 0.0524; }); await p.waitForTimeout(400);
   assert.match(await p.locator(".hint").innerText(), /bay lại/); await p.screenshot({ path: "work/minimum.png" });
-  // With the runway hidden the windshield must be blank: compare columns across the horizon.
-  const spread = await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const src = document.querySelector(".windshield > canvas"); window.stormfinal.world.render(window.stormfinal.s, 0); const c = document.createElement("canvas"); c.width = 200; c.height = 100; const g = c.getContext("2d"); g.drawImage(src, src.width * 0.2, src.height * 0.35, src.width * 0.6, src.height * 0.3, 0, 0, 200, 100); const d = g.getImageData(0, 0, 200, 100).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } done(hi - lo); }))); console.log("cloud contrast:", spread); assert.ok(spread < 22, "nothing shows through cloud"); await p.keyboard.press("t"); await p.waitForTimeout(300);
+  // With the runway hidden the windshield must be blank: compare columns across the horizon, inside one pane.
+  const spread = await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const src = document.querySelector(".windshield > canvas"); window.stormfinal.world.render(window.stormfinal.s, 0); const c = document.createElement("canvas"); c.width = 200; c.height = 100; const g = c.getContext("2d"); g.drawImage(src, src.width * 0.22, src.height * 0.35, src.width * 0.42, src.height * 0.3, 0, 0, 200, 100); const d = g.getImageData(0, 0, 200, 100).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } done(hi - lo); }))); console.log("cloud contrast:", spread); assert.ok(spread < 22, "nothing shows through cloud"); await p.keyboard.press("t"); await p.waitForTimeout(300);
   await p.evaluate(() => { window.stormfinal.s.h = 456; window.stormfinal.s.vz = 10; }); await p.waitForFunction(() => window.stormfinal.approach === 2); assert.match(await p.locator(".messages").innerText(), /đúng lúc/); console.log("go-around ok");
   await p.evaluate(() => { const s = window.stormfinal.s; Object.assign(s.weather, { cloudBase: 9000, visibility: 33000, rain: 0 }); s.h = 150; s.x = 291 - 150 / 0.0524; }); await p.mouse.move(500, 200); await p.mouse.down(); await p.mouse.move(760, 200, { steps: 4 }); await p.waitForTimeout(700); await p.screenshot({ path: "work/look.png" }); await p.mouse.up();
 };

@@ -6,6 +6,8 @@ import { ASSIST_FACTOR } from "../rules/judge.js";
 import { LANGS } from "./lang/index.js";
 import { Choice, Controls, Stars, number } from "./bits.jsx";
 
+// Credits these data sets ask for. Full list and links in NOTICE.
+const SOURCES = ["Contains modified Copernicus Sentinel data 2024, 2025", "Aerial photos of Haneda: 国土地理院 (GSI Japan), 全国最新写真（シームレス）, edited", "© OpenStreetMap contributors, ODbL", "Buildings: Overture Maps Foundation, with OpenStreetMap, Microsoft and Google data, ODbL", "Heights: Terrain Tiles (SRTM, GMTED2010 courtesy of USGS; ETOPO1 courtesy of NOAA)", "Runways: OurAirports"];
 const entries = (o) => Object.entries(o);
 
 function Rank({ best, L }) {
@@ -56,6 +58,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
           <details><summary>{ui.controls}</summary><label className="check"><input type="checkbox" checked={options.invert} onChange={(e) => set({ invert: e.target.checked })} />{ui.invert}</label><Controls L={L} /></details>
           {!progress.saved && <p className="note">{ui.noSave}</p>}
           <p className="fine">{ui.fine}</p>
+          <details className="fine"><summary>{ui.sources}</summary><p>{ui.sourcesNote}</p><ul>{SOURCES.map((t) => <li key={t} lang="en">{t}</li>)}</ul></details>
         </div>
         <button className="go" onClick={() => start()}>{ui.start}</button>
       </div>

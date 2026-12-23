@@ -20,4 +20,8 @@ npm run smoke -- phone career  # only some of the browser checks
 All text is in `src/ui/lang`; a test keeps the languages complete. Progress stays in `localStorage`, replays in IndexedDB.
 Aircraft numbers are in `src/data/a350.js`, marked as sourced or game value.
 
-Apache License 2.0; see `LICENSE` and `NOTICE`.
+The scenery in `public/scenery` is real: satellite and aerial photos, ground heights, buildings and roads from open data.
+`scripts/scenery/download.py` and `bake.py` make it again (Python with numpy, pillow, scipy, rasterio, pyproj, shapely,
+duckdb; about 200 MB of downloads in `work/geo`). The game only loads its own files, about 11 MB per airport.
+
+Apache License 2.0 for the code, other terms for the scenery; see `LICENSE` and `NOTICE`.

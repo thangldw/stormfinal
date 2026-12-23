@@ -81,6 +81,7 @@ export default {
     views: { cockpit: "操縦席", chase: "機外", tower: "管制塔" }, view: "視点", position: "フライト内の位置", height: "高度", sink: "昇降率", dragLook: "景色をドラッグすると見回せます。",
     stick: "操縦桿", rudder: "ラダー", thrust: "推力",
     keys: { pitch: "機首上げ / 下げ", roll: "左 / 右に傾ける", rudder: "ラダー", thrust: "推力を上げる / 下げる", flaps: "フラップ 出す / 戻す", gear: "ギア", spoiler: "スポイラーをセット", reverse: "逆噴射", brake: "ブレーキ", toga: "復行 (TOGA)", mute: "音のオン / オフ", look: "見回す", pause: "一時停止" }, keyboard: "キーボード", gamepad: "ゲームパッド", mouse: "ドラッグ", leftStick: "左スティック", rightStick: "右スティック",
+    sources: "風景データの出典", sourcesNote: "オープンデータを加工して作成。航法には使用できません。",
     noWebGL: "このブラウザでは WebGL 2 が無効なため、3D の景色を描けません。設定でハードウェアアクセラレーションを有効にするか、最新の Chrome、Edge、Firefox、Safari をお使いください。",
   },
 };

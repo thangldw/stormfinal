@@ -26,7 +26,7 @@ function grow(points, by) {
   const n = points.length, area = points.reduce((s, p, i) => s + p.x * points[(i + 1) % n].y - points[(i + 1) % n].x * p.y, 0), side = Math.sign(area);
   return points.map((p, i) => { const a = points[(i + n - 2) % n], b = points[(i + 2) % n], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return new THREE.Vector2(p.x + (dy / d) * by * side, p.y - (dx / d) * by * side); });
 }
-const RADIUS = 3, toward = ({ x, y }) => [Math.sin(x) * Math.cos(y) * RADIUS, Math.sin(y) * RADIUS, -Math.cos(x) * Math.cos(y) * RADIUS];
+const RADIUS = 9, toward = ({ x, y }) => [Math.sin(x) * Math.cos(y) * RADIUS, Math.sin(y) * RADIUS, -Math.cos(x) * Math.cos(y) * RADIUS];
 
 export function buildCockpit() {
   const group = new THREE.Group(), light = { value: new THREE.Color(1, 1, 1) };

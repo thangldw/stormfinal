@@ -81,6 +81,7 @@ export default {
     views: { cockpit: "Cockpit", chase: "Outside", tower: "Tower" }, view: "View", position: "Position in the flight", height: "Height", sink: "Vertical speed", dragLook: "Drag the scene to look around.",
     stick: "Stick", rudder: "Rudder", thrust: "Thrust",
     keys: { pitch: "Nose up / down", roll: "Bank left / right", rudder: "Rudder", thrust: "Thrust up / down", flaps: "Flaps out / in", gear: "Gear", spoiler: "Arm spoilers", reverse: "Reverse", brake: "Brake", toga: "Go around (TOGA)", mute: "Sound on / off", look: "Look around", pause: "Pause" }, keyboard: "Keyboard", gamepad: "Gamepad", mouse: "Drag mouse", leftStick: "Left stick", rightStick: "Right stick",
+    sources: "Scenery sources", sourcesNote: "Scenery made from open data, modified. Not for navigation.",
     noWebGL: "WebGL 2 is off in this browser, so the 3D scene can't be drawn. Turn on hardware acceleration in the settings, or use a current version of Chrome, Edge, Firefox or Safari.",
   },
 };

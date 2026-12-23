@@ -81,6 +81,7 @@ export default {
     views: { cockpit: "Buồng lái", chase: "Ngoài máy bay", tower: "Đài chỉ huy" }, view: "Góc nhìn", position: "Vị trí trong chuyến bay", height: "Độ cao", sink: "Tốc độ lên xuống", dragLook: "Kéo trên cảnh để nhìn quanh.",
     stick: "Cần lái", rudder: "Rudder", thrust: "Ga",
     keys: { pitch: "Nâng / hạ mũi", roll: "Nghiêng trái / phải", rudder: "Rudder", thrust: "Tăng / giảm ga", flaps: "Flaps ra / vào", gear: "Càng", spoiler: "Đặt spoiler", reverse: "Reverse", brake: "Phanh", toga: "Bay lại (TOGA)", mute: "Bật / tắt tiếng", look: "Nhìn quanh", pause: "Tạm dừng" }, keyboard: "Bàn phím", gamepad: "Tay cầm", mouse: "Kéo chuột", leftStick: "Cần trái", rightStick: "Cần phải",
+    sources: "Nguồn cảnh vật", sourcesNote: "Cảnh dựng từ dữ liệu mở, đã chỉnh sửa. Không dùng để dẫn đường.",
     noWebGL: "Trình duyệt này chưa bật WebGL 2 nên không vẽ được cảnh 3D. Hãy bật tăng tốc phần cứng trong cài đặt, hoặc dùng bản mới của Chrome, Edge, Firefox hay Safari.",
   },
 };

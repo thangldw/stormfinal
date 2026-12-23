@@ -95,3 +95,5 @@ select { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--edge); b
 @media (max-width: 1080px) { .hub { grid-template-columns: minmax(230px, 0.8fr) minmax(0, 1fr); gap: 12px; } .card { grid-column: 2; } .hub .rank span { display: none; } }
 @media (max-height: 480px) { .hub { gap: 8px; padding-bottom: 8px; } .hub header { padding-block: 5px; } .hub h1 { font-size: 21px; } .hub header button, .hub select { padding: 5px 10px; } .hub .missions { padding: 8px; } .card .scroll { padding: 12px 16px 0; } .card h2 { font-size: 20px; margin-bottom: 4px; } .card .go { margin: 8px 16px 10px; padding: 9px; } }
 @media (max-width: 640px) { .hub { grid-template: auto minmax(0, 1fr) minmax(0, auto) / minmax(0, 1fr); padding-inline: 10px; } .hub header { flex-wrap: wrap; gap: 8px 10px; margin-inline: -10px; padding-inline: 14px; } .hub h1 { font-size: 24px; } .hub header button, .hub select { padding: 7px 10px; } .hub h1 { margin-right: auto; } .hub .rank { order: 1; width: 100%; } .card { grid-column: 1; max-height: 52dvh; } }
+
+details.fine ul { margin: 6px 0 0; padding-left: 18px; }
