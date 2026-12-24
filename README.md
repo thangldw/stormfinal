@@ -51,6 +51,8 @@ On a phone, hold it sideways and use the on-screen controls.
 
 A current version of Chrome, Edge, Firefox or Safari with WebGL 2. The graphics adjust to your computer; you can also choose High, Medium or Light under *Controls* in the menu. After the first visit the browser stores the whole game (about 35 MB), so it also works without a network. Your progress stays on your device.
 
+The published game sends anonymous counts to [Umami](https://umami.is): visits, which flights start, how they end, and clicks on the support links. It uses no cookies and no player id. Umami also sees the browser, screen size, language and country, as any web server does. Nothing is sent if your browser asks not to be tracked, or if you turn off *Send anonymous play counts* under *Controls*. The code is in [`src/metrics.js`](src/metrics.js).
+
 ### Support the game
 
 Stormfinal is free, with no ads and nothing to unlock by paying. If you enjoy it, a donation supports further work, such as new airports.
@@ -101,6 +103,8 @@ Stormfinal mô phỏng những phút khó nhất của một chuyến bay: cất
 
 Có ba mức trợ giúp cho người mới đến người đã quen. Chơi bằng bàn phím, tay cầm hoặc điện thoại xoay ngang. Đồ họa tự điều chỉnh theo máy. Sau lần mở đầu tiên, game chơi được cả khi mất mạng.
 
+Game gửi số liệu ẩn danh qua Umami: lượt mở, chuyến nào được bay, kết thúc ra sao và lượt bấm ủng hộ. Không dùng cookie, không định danh người chơi. Bạn có thể tắt trong mục *Điều khiển* ở menu.
+
 ### Ủng hộ Stormfinal
 
 Game miễn phí, không quảng cáo và không có gì phải trả tiền để mở. Nếu bạn thấy vui, một khoản ủng hộ sẽ giúp tôi làm tiếp, chẳng hạn thêm sân bay mới.
@@ -122,6 +126,8 @@ Stormfinal は、旅客機の離陸と着陸のシミュレーションゲーム
 - **自由飛行、リプレイ**、接地の瞬間の写真と動画。
 
 補助は3段階。キーボード、ゲームパッド、横向きのスマートフォンで遊べます。画質は機器に合わせて自動で調整され、一度開けばオフラインでも遊べます。
+
+ゲームは匿名の利用回数（訪問、始めた便とその結果、応援リンクのクリック）を Umami に送ります。Cookie やプレイヤーの識別子は使いません。メニューの操作設定でオフにできます。
 
 ### 開発を支援する
 

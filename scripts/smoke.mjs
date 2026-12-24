@@ -181,6 +181,19 @@ const support = async () => {
   await line.getByRole("button", { name: "Mời cà phê" }).click(); await p.waitForTimeout(200); await p.locator("dialog.support h2").click(); await p.keyboard.press("Enter"); await p.waitForTimeout(200); assert.ok(await p.locator(".result").count(), "Enter in the dialog does not start a flight"); if (await box.count()) await p.keyboard.press("Escape"); await box.waitFor({ state: "detached", timeout: 3000 });
   await line.getByRole("button", { name: "Không nhắc lại" }).click(); assert.equal(await line.count(), 0); assert.equal(await p.evaluate(() => localStorage.getItem("thangldw-support:prompt-muted")), "1"); console.log("support ok");
 };
-const all = { support, graphics, share, deck, landing, takeoff, small, clouds, reject, night, phone, career, offline };
+// The real address, served from this build: what would be counted, caught before it leaves the browser.
+const counts = async () => {
+  const sent = [], site = "https://thangldw.github.io/stormfinal/", c = await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: "vi-VN", serviceWorkers: "block" });
+  await c.route("**/*", async (r) => { const u = r.request().url(); if (u.startsWith("https://gateway.umami.is/")) { if (r.request().method() === "POST") sent.push(r.request().postDataJSON().payload); return r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, json: {} }); } return u.startsWith(site) ? r.fulfill({ response: await r.fetch({ url: u.replace(site, `http://localhost:${port}/`) }) }) : r.abort(); });
+  await c.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+  const p = await c.newPage(); p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => m.type() === "error" && errors.push(m.text())); await p.goto(`${site}?test`); await p.waitForFunction(() => window.stormfinal?.world); await p.evaluate(() => window.stormfinal.world.ready());
+  const names = () => sent.map((e) => [e.name ?? "visit", e.data?.how ?? e.data?.channel ?? e.data?.source ?? e.data?.mission].filter(Boolean).join(" ")), until = async (n) => { for (let i = 0; i < 50 && sent.length < n; i++) await p.waitForTimeout(100); assert.equal(sent.length, n, names().join(", ")); };
+  await until(1); await p.getByRole("button", { name: "Ủng hộ" }).click(); await p.evaluate(() => { for (const a of document.querySelectorAll("dialog a")) { a.removeAttribute("href"); a.click(); } }); await p.keyboard.press("Escape"); await until(5);
+  const go = async () => { await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(p); await p.waitForTimeout(300); }; await go(); await p.keyboard.press("Escape"); await p.getByRole("button", { name: "Về menu" }).click(); await until(7);
+  await go(); await p.evaluate(() => { window.stormfinal.s.h = -2; window.stormfinal.s.x = -900; }); await p.waitForSelector(".result.bad"); await until(9); await p.getByRole("button", { name: "Bay lại" }).click(); await until(10);
+  await p.evaluate(() => window.dispatchEvent(new Event("pagehide"))); await until(11); console.log("counts:", names().join(", "));
+  assert.deepEqual(names(), ["visit", "support_open menu", "support_click vn_qr_save", "support_click kofi", "support_click github_sponsors", "flight_start first", "flight_end menu", "flight_start first", "flight_end failed", "flight_start first", "flight_end closed"]); assert.equal(sent[6].data.phase, "above-1000"); assert.ok(sent.every((e) => e.url === "/stormfinal/")); await c.close();
+};
+const all = { counts, support, graphics, share, deck, landing, takeoff, small, clouds, reject, night, phone, career, offline };
 try { await Promise.all((only.length ? only : Object.keys(all)).map((k) => all[k]())); assert.deepEqual(errors, [], "no page errors"); console.log("smoke ok"); }
 finally { await browser.close(); await server.close(); }

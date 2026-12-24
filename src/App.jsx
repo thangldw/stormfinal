@@ -7,6 +7,7 @@ import { MISSIONS, createMission, helpFor } from "./data/missions.js";
 import { LEAD, ghostOf } from "./ghost.js";
 import { createInputs } from "./input/inputs.js";
 import { createClock } from "./loop.js";
+import { experience, metrics, phaseOf } from "./metrics.js";
 import { drawInstruments } from "./render/instruments.js";
 import { keepOffline } from "./offline.js";
 import { CHOICES } from "./render/quality.js";
@@ -76,8 +77,8 @@ export default function App() {
   const commit = useCallback((p) => { progressRef.current = saveProgress(store, p); setProgress(progressRef.current); }, []);
   const [lang, setLangState] = useState(() => chooseLang(progress.settings.lang, navigator.languages)), L = LANGS[lang];
   const [options, setOptions] = useState(() => {
-    const { help, invert, muted, ghost, voices, graphics } = progress.settings;
-    return { graphics: CHOICES.includes(graphics) ? graphics : "auto", ghost: ghost !== false, voices: voices !== false, mission: dareIn() ? "challenge" : nextMission(progress.best).id, mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", help: Object.hasOwn(ASSIST_FACTOR, help ?? "") ? help : "student", invert: invert === true, muted: muted === true };
+    const { help, invert, muted, ghost, voices, graphics, counts } = progress.settings;
+    return { counts: counts !== false, graphics: CHOICES.includes(graphics) ? graphics : "auto", ghost: ghost !== false, voices: voices !== false, mission: dareIn() ? "challenge" : nextMission(progress.best).id, mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", help: Object.hasOwn(ASSIST_FACTOR, help ?? "") ? help : "student", invert: invert === true, muted: muted === true };
   });
   const [phase, setPhase] = useState("menu"), [device, setDevice] = useState(() => (isPhone() ? "touch" : "keys")), [sys, setSys] = useState({});
   const [dare, setDare] = useState(dareIn), [radio, setRadio] = useState(null);
@@ -86,18 +87,21 @@ export default function App() {
   const deviceRef = useRef(device); deviceRef.current = device;
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  const remember = (changes) => { const { help, invert, muted, ghost, voices, graphics } = { ...options, ...changes }, tuned = graphics === "auto" ? game.current.world?.tuned() : undefined; commit({ ...progressRef.current, settings: { help, invert, muted, ghost, voices, graphics, tuned, lang: changes.lang ?? lang } }); };
-  const set = (changes) => { setOptions((o) => ({ ...o, ...changes })); if (["help", "invert", "muted", "ghost", "voices", "graphics"].some((k) => k in changes)) { if (changes.graphics) game.current.world.setGraphics(changes.graphics); remember(changes); } };
+  const remember = (changes) => { const { help, invert, muted, ghost, voices, graphics, counts } = { ...options, ...changes }, tuned = graphics === "auto" ? game.current.world?.tuned() : undefined; commit({ ...progressRef.current, settings: { help, invert, muted, ghost, voices, graphics, counts, tuned, lang: changes.lang ?? lang } }); };
+  const set = (changes) => { setOptions((o) => ({ ...o, ...changes })); if ("counts" in changes) metrics.allow(changes.counts); if (["help", "invert", "muted", "ghost", "voices", "graphics", "counts"].some((k) => k in changes)) { if (changes.graphics) game.current.world.setGraphics(changes.graphics); remember(changes); } };
   const setLang = (id) => { setLangState(id); remember({ lang: id }); };
   const mute = () => { set({ muted: !options.muted }); game.current.audio.setMuted(!options.muted); };
 
+  /** Counts a flight that stops before its end; does nothing when none is in progress. */
+  const leave = (how) => { const g = game.current; if (metrics.flying()) metrics.end(how, { phase: phaseOf(g.s), seconds: Math.round((g.seconds + g.s.t) / 10) * 10 }); };
   const start = ({ level, ...changes } = {}) => {
     const g = game.current, chosen = { ...options, ...changes }, theirs = chosen.mission === "challenge" ? dare : null, o = plan(chosen, theirs), best = progressRef.current;
-    if (theirs === "bad") return; if (changes.mission !== undefined) setOptions(chosen);
+    if (theirs === "bad") return; leave("restart"); if (changes.mission !== undefined) setOptions(chosen);
     // A new run on the ladder begins at the last checkpoint; starting over in the middle of one goes back to it too
     const rung = theirs?.level ?? level ?? startRung(phase === "menu" || !g.level ? best.ladder ?? 0 : g.level - 1);
     Object.assign(g, { options: o, dare: theirs, level: rung, seed: theirs?.seed ?? Math.floor(Math.random() * 1e6), day: theirs?.day ?? dayId(Date.now()), first: theirs ? theirs.first : !best.best[o.mission], approach: theirs?.approach ?? 1, seconds: 0, clock: createClock(), rec: createRecorder(), radio: createRadio(), touches: [], ghost: theirs?.ghost ?? null, replay: null });
     g.from = g.approach; g.s = create(o, g, g.approach); g.judge = (g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); g.world.look(0, 0); if (tip.current) tip.current.hidden = true; const mine = g.s;
+    metrics.begin({ mission: theirs ? "challenge" : o.mission ?? "free", help: o.help, mode: mine.mode, device: deviceRef.current, flown: experience(best.log.landings + best.log.takeoffs + best.log.failed) });
     if (!theirs && o.ghost && o.mission && o.mission !== "ladder") loadReplay(o.mission).then((t) => { if (t && g.s === mine && t.head.mode === mine.mode && t.head.runway === mine.runway && (o.mission !== "daily" || t.meta.day === g.day)) g.ghost = ghostOf(t); });
     g.audio.setMuted(o.muted); g.audio.start();
     g.inputs.dispose(); g.inputs = createInputs(window, { invertPitch: o.invert, gamepads }); g.inputs.pad.poll(); g.inputs.releaseAll(); // whatever started the flight must not act in it
@@ -111,6 +115,7 @@ export default function App() {
     const need = pointsNeeded(g.level), passed = judged.ok && judged.raw >= need, ladder = mission === "ladder" && !g.dare ? { level: g.level, need, passed, next: passed ? g.level + 1 : startRung(g.level - 1) } : null;
     const track = g.rec.finish(s, { id, day: g.day, score: judged.score });
     const { progress: next, ...news } = recordFlight(progressRef.current, { id, day: g.day, at: Date.now(), mode: s.mode, runway: s.runway, seconds: g.seconds + s.t, goArounds: g.approach - g.from, level: passed ? g.level : 0 }, judged);
+    metrics.end(judged.ok ? "done" : "failed", { stars: judged.stars, reason: judged.reason, seconds: Math.round((g.seconds + s.t) / 10) * 10 });
     commit(next); if (news.record) saveReplay(id, track);
     // The same flight as a link for somebody else, with this one as their ghost
     const link = judged.ok ? `${location.origin}${location.pathname}${DARE}${encodeChallenge({ mission, options: g.options, seed: g.seed, day: g.day, first: g.first, approach: g.approach, level: g.level, judged, track })}` : null;
@@ -135,13 +140,15 @@ export default function App() {
   }).current;
   const closeMoment = () => { const g = game.current; g.tape = null; g.replay = null; g.world.load(g.s.runway); setPhase("result"); };
   const pause = () => { game.current.inputs.releaseAll(); if (phaseRef.current === "flying") setPhase("paused"); };
-  const act = useRef({}); act.current = { start, again, voices: options.voices, finish, mute, pause, toggle, closeReplay, closeMoment, tune };
+  const act = useRef({}); act.current = { leave, start, again, voices: options.voices, finish, mute, pause, toggle, closeReplay, closeMoment, tune };
 
   useEffect(() => {
     const { audio } = game.current;
     if (phase === "flying" || phase === "replay" || phase === "moment") { if (game.current.clock || phase !== "flying") audio.start(); return undefined; }
     const t = setTimeout(() => audio?.quiet(), phase === "result" ? 1200 : 0); return () => clearTimeout(t);
   }, [phase]);
+  useEffect(() => { if (phase === "menu") leave("menu"); }, [phase]);
+  useEffect(() => { metrics.allow(options.counts); metrics.visit(); const closed = () => act.current.leave("closed"); window.addEventListener("pagehide", closed); return () => window.removeEventListener("pagehide", closed); }, []);
   // Start the next visit with the picture this computer could keep up with.
   useEffect(() => { const { graphics, tuned } = progressRef.current.settings; if (phase !== "menu" && phase !== "flying" && (graphics ?? "auto") === "auto" && tuned !== game.current.world?.tuned()) remember({}); }, [phase]);
   // The best replay of the selected mission, if this browser still has it.
