@@ -31,10 +31,10 @@ export default function Roster({ L, best, id, set, dare, today, now, progress, l
         {flight("ladder", ui.ladder, ui.ladderRung(startRung(progress.ladder ?? 0)), "typhoon", { kind: "half" })}
         {flight(null, ui.free, ui.freeAbout, "visual", { kind: "half" })}
       </div>
-      {GROUPS.map((g) => {
+      {GROUPS.map((g, tint) => {
         const group = MISSIONS.slice(g * 3, g * 3 + 3), need = g === DESTINATION ? 4 : RANK_STARS[g], open = group.some((m) => isOpen(best, m)), won = group.reduce((n, m) => n + (best[m.id]?.stars ?? 0), 0);
         return (
-          <section key={g} aria-labelledby={`group-${g}`} className={open ? "group" : "group locked"}>
+          <section key={g} aria-labelledby={`group-${g}`} className={`group tint-${tint}${open ? "" : " locked"}`}>
             <h2 id={`group-${g}`}>{!open && <Lock />}{g === DESTINATION ? ui.destination : L.ranks[g]}<small>{open ? `${won}/9` : `${Math.min(have, need)}/${need}`} <i aria-hidden="true">★</i></small></h2>
             {open ? group.map((m) => (isOpen(best, m)
               ? flight(m.id, L.missions[m.id][0], `${L.modes[m.mode]}, ${L.runways[m.runway]}`, m.id, { stars: best[m.id]?.stars ?? 0 })
