@@ -15,6 +15,7 @@ const SOURCES = ["Contains modified Copernicus Sentinel data 2024, 2025, 2026", 
 const HOME = "https://thangldw.github.io/";
 /** The same line that closes every page of the author's site; it stays in English there too. */
 const Signature = ({ place }) => <p className={`signature ${place}`} lang="en"><span>Crafted with care, stay steadfast, stay free</span><span>© {new Date().getFullYear()} <a href={HOME}>Thang Luu</a></span></p>;
+const Bolt = () => <svg className="bolt" viewBox="0 0 20 27" aria-hidden="true"><path d="M12.5 1 2 15h6.2L6 26 18 10.5h-6.6z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>;
 const entries = (o) => Object.entries(o), HELP = ["student", "officer", "captain"], ALL_STARS = MISSIONS.length * 3;
 
 /** One line about the wind and sky of a rung of the storm ladder. */
@@ -44,7 +45,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
   return (
     <section className="hub">
       <header>
-        <div className="brand"><h1>Stormfinal</h1><a href={HOME} aria-label={ui.home}><span aria-hidden="true">←</span> thangldw.github.io</a></div><Rank best={best} L={L} />
+        <div className="brand"><h1>Stormfinal<Bolt /></h1><a href={HOME} aria-label={ui.home}><span aria-hidden="true">←</span> thangldw.github.io</a></div><Rank best={best} L={L} />
         <SupportButton L={L} /><button onClick={openLogbook}>{ui.logbook}</button>
         <select aria-label={ui.language} value={L.code} onChange={(e) => setLang(e.target.value)}>{entries(LANGS).map(([key, l]) => <option key={key} value={key}>{l.name}</option>)}</select>
       </header>

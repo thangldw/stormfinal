@@ -58,11 +58,13 @@ function create(o, { seed, day, first = true, level = 1 }, approach) {
   const common = { runway: o.runway, seed: seed + approach, wind: WINDS[o.wind], weather: SKIES[o.sky], assist };
   return o.mode === "takeoff" ? createTakeoff(common) : createLanding(common);
 }
+const DUSK = { cloudBase: 9000, visibility: 26000, wet: false, rain: 0, night: false, time: "dusk" };
 const reported = ({ cross, head }) => `WIND ${head || cross ? `${head >= 0 ? "HEAD" : "TAIL"} ${Math.round(Math.abs(head) / KT)}  ${cross > 0 ? "R" : "L"} ${Math.round(Math.abs(cross) / KT)}` : "CALM"}`;
-/** An aircraft to look at behind the menu, in the airport and weather of the selected flight, always below the cloud. */
+/** An aircraft to look at behind the menu, at the airport of the selected flight, always in a clear sunset. */
 function preview(o, dare, level) {
   const s = create(plan(o, dare), { seed: 1, day: dare?.day ?? dayId(Date.now()), level: dare?.level ?? level }, 1);
-  if (s.mode === "landing") { s.h = Math.min(260, s.weather.cloudBase * 0.6); s.x = AIM_X - s.h / Math.tan(3 * DEG); s.gear = 1; s.from = { x: s.x, h: s.h }; }
+  s.weather = { ...s.weather, ...DUSK };
+  if (s.mode === "landing") { s.h = 260; s.x = AIM_X - s.h / Math.tan(3 * DEG); s.gear = 1; s.from = { x: s.x, h: s.h }; }
   return s;
 }
 function drift(s, dt) {
