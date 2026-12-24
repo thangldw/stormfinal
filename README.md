@@ -53,6 +53,50 @@ A current version of Chrome, Edge, Firefox or Safari with WebGL 2. The graphics 
 
 The published game sends anonymous counts to [Umami](https://umami.is): visits, which flights start, how they end, and clicks on the support links. It uses no cookies and no player id. Umami also sees the browser, screen size, language and country, as any web server does. Nothing is sent if your browser asks not to be tracked, or if you turn off *Send anonymous play counts* under *Controls*. The code is in [`src/metrics.js`](src/metrics.js).
 
+### Smooth on modest computers
+
+The flight model always runs at 120 steps per second. Only the picture changes with the computer, so a flight is equally hard on every machine.
+
+**The graphics adjust themselves**
+
+- **A first guess, then measurements.** The game guesses a level from the graphics chip, memory and CPU cores, then watches frame times in 1.5-second windows. It ignores the slowest 10% of frames, so one hitch does not count as a slow computer.
+- **Eight steps, detail before sharpness.** Below about 49 frames per second it steps down, two steps at once below 35. It steps up only in a calm moment, and never back to a step that was too slow. The next visit starts from what worked.
+
+| | High | Medium | Light |
+|---|---|---|---|
+| Sharpness (pixel ratio, at most) | 2 to 1.5 | 1.25 to 1 | 1 to 0.6 |
+| Buildings away from the airport | 100% | 55% | 25%, bulkiest first |
+| Building shadows (not on phones) | Yes | Yes | No |
+| Aircraft shadow map | 2048 px | 1024 px | Off |
+| Noise layers in the shaders | 5 | 4 | 3 |
+| Cockpit screens | Normal rate | Normal rate | At most every second frame |
+
+**Less to draw**
+
+- **Instancing:** the buildings (up to about 70,000 at one airport), trees and parked aircraft are drawn in batches instead of one by one.
+- **Culling by block:** buildings and trees are sorted into square blocks, and blocks outside the view are skipped. Distant trees use a simpler shape.
+- **Cheap building shadows:** each building is flattened along the sunlight in the vertex shader, so the city needs no shadow map.
+
+**No hitches while loading**
+
+- **Small photos first:** each airport appears with about 1 MB of ground photos, and the sharp ones replace them later.
+- **Work off the main thread:** a Web Worker downloads and decodes the photos. Shaders compile in the background where the browser supports it.
+- **Work in small slices:** scenery is built in slices of about 4 ms per frame while you can see it, and photos go to the graphics card in strips of half a million pixels.
+- **Ready before you fly:** the cockpit and sound are prepared while the menu is open, and the flight waits until the airport is in place.
+
+The longest frame a player could see, before and after this loading work (1.6.0), measured on an Apple M3 Pro:
+
+| | Before | After | Before, CPU slowed 4× | After, CPU slowed 4× |
+|---|---|---|---|---|
+| Switch to Haneda | 505 ms | 34 ms | 925 ms | 76 ms |
+| Switch to Đà Nẵng | 262 ms | 36 ms | 913 ms | under 25 ms |
+| Switch to Nội Bài | 250 ms | under 25 ms | 528 ms | 32 ms |
+| Start a flight | 179 ms | under 25 ms | 374 ms | 38 ms |
+
+The slowed columns use Chrome's CPU throttling, which does not slow the graphics chip. If the game stutters on your computer, please [report it](https://github.com/thangldw/stormfinal/issues) with the name of your graphics chip.
+
+The code is in [`quality.js`](src/render/quality.js), [`gradual.js`](src/render/gradual.js), [`photos.js`](src/render/photos.js) and [`scenery.js`](src/render/scenery.js).
+
 ### Support the game
 
 Stormfinal is free, with no ads and nothing to unlock by paying. If you enjoy it, a donation supports further work, such as new airports.
@@ -105,6 +149,16 @@ Có ba mức trợ giúp cho người mới đến người đã quen. Chơi b�
 
 Game gửi số liệu ẩn danh qua Umami: lượt mở, chuyến nào được bay, kết thúc ra sao và lượt bấm ủng hộ. Không dùng cookie, không định danh người chơi. Bạn có thể tắt trong mục *Cách điều khiển* ở menu.
 
+### Chạy mượt trên máy yếu
+
+Mô hình bay luôn chạy 120 bước mỗi giây. Máy yếu chỉ giảm phần hình, nên độ khó ở máy nào cũng như nhau.
+
+- **Tự chỉnh đồ họa:** game đoán mức ban đầu theo card đồ họa, bộ nhớ và số nhân CPU, rồi đo thời gian khung hình. Dưới khoảng 49 hình/giây thì giảm một nấc: bớt chi tiết trước, giảm độ nét sau. Có tám nấc, và lần mở sau dùng lại nấc đã chạy ổn.
+- **Vẽ ít hơn:** nhà (khoảng 70.000 khối mỗi sân bay), cây và máy bay đỗ được vẽ theo lô. Khu nhà và rừng cây nằm ngoài tầm nhìn thì bỏ qua. Bóng nhà được tính ngay trong shader, không cần shadow map cho cả thành phố.
+- **Không khựng khi tải cảnh:** ảnh nhẹ (khoảng 1 MB mỗi sân bay) hiện trước, ảnh nét thay vào sau. Ảnh được giải nén trong Web Worker. Phần dựng cảnh chia thành từng lát khoảng 4 ms mỗi khung hình.
+
+Trên Apple M3 Pro với CPU bị làm chậm 4 lần, khung hình trễ nhất khi sang Haneda giảm từ 925 ms còn 76 ms. Chi tiết và bảng số đo nằm ở [phần tiếng Anh](#smooth-on-modest-computers).
+
 ### Ủng hộ Stormfinal
 
 Game miễn phí, không quảng cáo và không có gì phải trả tiền để mở. Nếu bạn thấy vui, một khoản ủng hộ sẽ giúp tôi làm tiếp, chẳng hạn thêm sân bay mới.
@@ -128,6 +182,16 @@ Stormfinal は、旅客機の離陸と着陸のシミュレーションゲーム
 補助は3段階。キーボード、ゲームパッド、横向きのスマートフォンで遊べます。画質は機器に合わせて自動で調整され、一度開けばオフラインでも遊べます。
 
 ゲームは匿名の利用回数（訪問、始めた便とその結果、応援リンクのクリック）を Umami に送ります。Cookie やプレイヤーの識別子は使いません。メニューの「操作方法」でオフにできます。
+
+### 性能の低いパソコンでも滑らかに
+
+飛行モデルは常に毎秒120ステップで動きます。機器に合わせて変わるのは画質だけなので、難しさは同じです。
+
+- **画質の自動調整**：GPU、メモリ、CPU から最初の画質を推定し、その後はフレーム時間を測って8段階で調整します。細部を先に減らし、解像度は最後に下げます。
+- **描画量の削減**：建物（空港ごとに約7万棟）、木、駐機中の機体はまとめて描画し、視界の外の区画は描きません。
+- **読み込み中の引っかかりを防止**：軽い写真（空港ごとに約1 MB）を先に表示し、後から高精細な写真に置き換えます。写真の展開は Web Worker で行い、風景は1フレームに約4 ms ずつ組み立てます。
+
+詳しい説明と測定結果は[英語版](#smooth-on-modest-computers)にあります。
 
 ### 開発を支援する
 
