@@ -143,24 +143,24 @@ dialog.support { width: min(540px, calc(100vw - 28px)); max-height: calc(100dvh 
 @media (max-height: 480px) { .hub .missions { gap: 10px; } .flight, .flight.wide, .flight.half { min-height: 52px; padding: 6px 10px; } }
 @media (prefers-reduced-motion: reduce) { .flight img { transition: none; } .flight:hover img { scale: 1; } }
 
-/* Menus are a stormy sunset: violet above, pink and orange below, lightning yellow for what matters. In flight everything stays dark, so that the eyes stay outside. */
-.hub, .sheet, .moment, dialog.support { --shell: #4a2390; --shell-2: #ffffff26; --edge: #ffffff52; --ink: #fff; --dim: #f7e3ff; --go: #ffd92e; --go-ink: #35145f; --go-over: #ffe667; --good: #55e6a5; --bad: #ff9a8a; --mark: #ffe14a; --ring: #fff; --pane: linear-gradient(165deg, #5429a3, #86349f 55%, #a93a7d); --track: #2f126399; --on-ink: #4a2390; --news: #2f12638c; --off-star: #ffffff59; color: var(--ink); }
-.sheet, .card, .moment, dialog.support, .hub .missions { border: 0; border-radius: 18px; box-shadow: 0 10px 30px #2a0d5780, inset 0 0 0 1.5px #ffffff38; } .result { border-top: 7px solid var(--good); } .result.bad { border-top-color: #ff6f6a; }
-:is(.hub, .sheet) .go, .support section a.give { background: linear-gradient(#ffe75a, #ffc21f); } :is(.hub, .sheet) .go { border-radius: 14px; box-shadow: inset 0 -4px 0 #f28a12, 0 4px 18px #ffb02e59; } :is(.hub, .sheet) .go:hover { background: linear-gradient(#fff08a, #ffd03f); } :is(.hub, .sheet) .go:active { box-shadow: inset 0 3px 0 #f28a12; } .hub .go:disabled { background: var(--track); box-shadow: none; }
-:is(.hub, .sheet) .choice label { border-width: 2px; border-radius: 99px; } .hub .choice label.off { color: #ffffffb0; } :is(.hub, .sheet) .choice label.on { background: #fff; border-color: #fff; }
-.hub header { --sky: linear-gradient(90deg, #432088, #7a2f98 45%, #d44d8e 76%, #ff9358); position: relative; z-index: 1; background: var(--sky); border: 0; color: #fff; }
-.hub header::after { content: ""; position: absolute; inset: calc(100% - 1px) 0 auto; height: 12px; background: var(--sky); mask: radial-gradient(ellipse 19px 12px at 50% 0, #000 96%, transparent) 50% 0 / 34px 12px repeat-x; pointer-events: none; } /* the edge of a cloud */
-.brand h1 { display: flex; align-items: center; gap: 3px; } .brand .bolt { flex: none; width: 0.74em; height: 1em; color: #ffd92e; }
-.hub header :is(button, select) { border: 0; border-radius: 99px; background: #fff; color: #4a2390; } .hub header button:hover { background: #ffe667; } .hub header dialog button { background: var(--shell-2); color: #fff; } .hub .heart, .sheet .heart { color: #f2427f; } .sheet .support-line .heart { color: #ffb3cf; }
-.hub .missions { background: #4c2596d9; scrollbar-color: #ffffff70 transparent; }
-.tint-0 { --tint: #c4471f; } .tint-1 { --tint: #c93558; } .tint-2 { --tint: #b0308a; } .tint-3 { --tint: #8733b0; } .tint-4 { --tint: #6238c4; } .tint-5 { --tint: #4543bd; } .tint-6 { --tint: #2f3b94; } /* later in the evening as the flights get harder */
-.flight { background: var(--tint, #c4471f); border-radius: 13px; box-shadow: none; } .flight[data-mission="daily"], .flight[data-mission="challenge"] { --tint: #ffd92e; } .flight[data-mission="ladder"] { --tint: #6238c4; } .flight[data-mission="free"] { --tint: #17749c; }
-.flight img { opacity: 1; mask-image: linear-gradient(90deg, transparent 8%, #000 70%); } .flight .name, .flight .about { color: #fff; text-shadow: 0 0 3px var(--tint), 0 0 6px var(--tint), 0 0 10px var(--tint); } .flight .about { font-weight: 600; } .flight.wide :is(.name, .about) { color: #35145f; }
+/* Bright menus in the colours of the aircraft: blue tail, white hull, candy friends. In flight everything stays dark, so that the eyes stay outside. */
+.hub, .sheet, .moment { --shell: #fff; --shell-2: #e4f1ff; --edge: #b5d2f3; --ink: #1b2a6b; --dim: #50608f; --go: #ffcb2e; --go-ink: #1b2a6b; --go-over: #ffd95e; --good: #14b87a; --bad: #e63960; --mark: #b54a00; --ring: #e0307a; --pane: #fff; --track: #dbe7f8; --on-ink: #fff; --news: #fff0b8; --off-star: #c3cfe6; color: var(--ink); }
+.sheet, .card, .moment, dialog.support, .hub .missions { border: 0; border-radius: 20px; box-shadow: 0 8px 28px #17307a47; } .result { border-top: 8px solid var(--good); } .result.bad { border-top-color: var(--bad); }
+:is(.sheet, .card, .moment) .stars .on, .flight .stars .on { color: #f59a00; }
+:is(.hub, .sheet) .go { border-radius: 14px; box-shadow: inset 0 -4px 0 #eda200; } :is(.hub, .sheet) .go:active { box-shadow: inset 0 3px 0 #eda200; } .hub .go:disabled { background: var(--track); box-shadow: none; }
+:is(.hub, .sheet) .choice label { border-width: 2px; border-radius: 99px; } .hub .choice label.off { color: #7683a8; } :is(.hub, .sheet) .choice label.on { background: #2a48c9; border-color: #2a48c9; }
+.hub header { position: relative; z-index: 1; background: #2a48c9; border: 0; color: #fff; --mark: #ffdf5a; --dim: #d5e2ff; --go: #ffcb2e; --track: #17318f; --ring: #ffdf5a; }
+.hub header::after { content: ""; position: absolute; inset: 100% 0 auto; height: 11px; background: radial-gradient(ellipse 19px 11px at 50% 0, #2a48c9 96%, transparent) 50% 0 / 34px 11px repeat-x; pointer-events: none; } /* the edge of a cloud */
+.hub header :is(button, select) { border: 0; border-radius: 99px; background: #fff; color: #1b2a6b; } .hub header button:hover { background: #ffe27a; } .hub header dialog button { background: var(--shell-2); } .hub .heart, .sheet .heart { color: #f2427f; }
+.hub header dialog.support { --mark: #b54a00; --dim: #50608f; --ring: #e0307a; color: #1b2a6b; }
+.hub .missions { background: #bfe5fff5; scrollbar-color: #6fa9e0 transparent; } .group h2 small { color: #3a4c86; }
+.tint-0 { --tint: #ffdc55; } .tint-1 { --tint: #7fd0ff; } .tint-2 { --tint: #ffa9c9; } .tint-3 { --tint: #86e3b6; } .tint-4 { --tint: #ffb877; } .tint-5 { --tint: #c7b5ff; } .tint-6 { --tint: #ffa297; }
+.flight { background: var(--tint, #ffdc55); border-radius: 14px; box-shadow: none; } .flight[data-mission="daily"], .flight[data-mission="challenge"] { --tint: #ff9ec2; } .flight[data-mission="ladder"] { --tint: #c7b5ff; } .flight[data-mission="free"] { --tint: #86e3b6; }
+.flight img { opacity: 1; mask-image: linear-gradient(90deg, transparent 12%, #000 72%); } .flight .name, .flight .about { color: #1b2a6b; text-shadow: 0 0 3px var(--tint), 0 0 5px var(--tint), 0 0 8px var(--tint), 0 0 12px var(--tint); } .flight .about { font-weight: 600; }
 .flight.half { min-height: 92px; grid-template-rows: 0 auto auto 1fr; } .flight.half img { inset: auto 0 0; height: 62%; object-position: 60% 50%; mask-image: linear-gradient(transparent, #000 60%); }
-.flight .stars { background: #2f1263d9; } .flight[aria-pressed="true"] { background: var(--tint); box-shadow: 0 0 0 3px #ffe14a, 0 0 16px 3px #ffd92e8c; } .flight:focus-visible { outline: 3px solid #fff; }
-.flight.shut img, .locked img { filter: none; opacity: 0.72; } .flight.shut { background: #6a45b3; --tint: #6a45b3; }
-.locked { background: color-mix(in srgb, var(--tint) 62%, #4c2596); border-radius: 13px; } .locked h2 { color: #fff; } .locked :is(li, p) { color: #fff; } .lock { color: #ffe14a; } .bar-to { background: #2f126399; } .bar-to rect { fill: #ffd92e; }
-:is(.phase-menu, .phase-logbook) .windshield::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#4b1f9ad9, #a02fa099 17%, #ff5f7f85 27%, #ff9a3d73 32%, #ff7a4d2e 41%, transparent 54%, #4b1f9a40); pointer-events: none; }
-:is(.phase-menu, .phase-logbook) .loading { background: #4a2390; z-index: 2; }
-@media (max-width: 1080px) { .hub header { --sky: linear-gradient(90deg, #432088, #7a2f98 55%, #b83f88); } }
-@media (max-height: 480px) { .hub header::after { height: 7px; mask-size: 34px 7px; } .flight.half { min-height: 70px; } }
+.flight .stars { background: #fff; } .flight[aria-pressed="true"] { background: var(--tint); box-shadow: 0 0 0 3px #bfe5ff, 0 0 0 6px #2a48c9; } .flight:focus-visible { outline: 3px solid #e0307a; }
+.flight.shut img, .locked img { filter: none; opacity: 0.75; } .flight.shut { background: #e9f3fd; --tint: #e9f3fd; }
+.locked { background: #ffffffb8; border-radius: 14px; } .locked h2 { color: var(--ink); } .locked :is(li, p) { color: #42528a; } .lock { color: #2a48c9; } .bar-to { background: #cfe0f5; } .bar-to rect { fill: #f2427f; }
+.hub .group h2 i { color: #f08a00; } :is(.hub, .sheet) .keys kbd { color: #2a48c9; }
+.phase-menu .loading, .phase-logbook .loading { background: #fff; color: #1b2a6b; } .phase-menu .loading i { border-color: #cfe0f5; border-top-color: #f2427f; }
+@media (max-height: 480px) { .hub header::after { height: 7px; background-size: 34px 7px; } .flight.half { min-height: 70px; } }
