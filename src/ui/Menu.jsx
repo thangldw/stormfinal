@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { dailyFlight, dayId } from "../data/daily.js";
 import { ladderFlight, pointsNeeded, startRung } from "../data/ladder.js";
 import { MISSIONS, helpFor } from "../data/missions.js";
-import { DESTINATION, RANK_STARS, isOpen, rankOf, streakOn, totalStars } from "../rules/career.js";
+import { RANK_STARS, rankOf, streakOn, totalStars } from "../rules/career.js";
 import { ASSIST_FACTOR } from "../rules/judge.js";
 import { LANGS } from "./lang/index.js";
 import { CHOICES } from "../render/quality.js";
+import Roster from "./Roster.jsx";
 import { SupportButton } from "./Support.jsx";
 import { Choice, Controls, Stars, number } from "./bits.jsx";
 
@@ -38,7 +39,6 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(t); }, []);
   useEffect(() => { list.current.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); }, []);
   const { ui } = L, { best } = progress, id = options.mission, today = progress.daily?.day === dayId(now) ? progress.daily : null;
-  const row = (key, title, r) => <button key={key} aria-pressed={id === key} onClick={() => set({ mission: key })}><span>{title}</span>{r && <Stars n={r.stars} L={L} />}</button>;
   const mine = id === "daily" ? today : best[id], rung = startRung(progress.ladder ?? 0), flown = id === "challenge" ? dare?.mission ?? null : id, help = helpFor(flown, options.help), broken = id === "challenge" && dare === "bad";
   const title = { daily: ui.dailyTitle, ladder: ui.ladder, challenge: ui.challenge }[id] ?? (id ? L.missions[id][0] : ui.free);
   return (
@@ -48,14 +48,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
         <SupportButton L={L} /><button onClick={openLogbook}>{ui.logbook}</button>
         <select aria-label={ui.language} value={L.code} onChange={(e) => setLang(e.target.value)}>{entries(LANGS).map(([key, l]) => <option key={key} value={key}>{l.name}</option>)}</select>
       </header>
-      <nav className="missions" ref={list} aria-label={ui.missions}>
-        {dare && row("challenge", ui.challenge)}{row("daily", ui.dailyTitle, today ?? { stars: 0 })}{row("ladder", ui.ladder)}{row(null, ui.free)}
-        {[0, 1, DESTINATION, 2, 3, 4, 5].map((g) => { const group = MISSIONS.slice(g * 3, g * 3 + 3), locked = group.some((m) => !isOpen(best, m)); return (
-          <div key={g} role="group" aria-labelledby={`group-${g}`}>
-            <h2 id={`group-${g}`}>{g === DESTINATION ? ui.destination : L.ranks[g]}{locked && <small>{ui.locked(g === DESTINATION ? 4 : RANK_STARS[g])}</small>}</h2>
-            {group.map((m) => (isOpen(best, m) ? row(m.id, L.missions[m.id][0], best[m.id] ?? { stars: 0 }) : <button key={m.id} disabled><span>{L.missions[m.id][0]}</span></button>))}
-          </div>); })}
-      </nav>
+      <Roster {...{ L, best, id, set, dare, today, now, progress }} listRef={list} />
       <div className="card">
         <div className="scroll">
           <h2>{title}</h2>

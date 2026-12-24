@@ -68,7 +68,7 @@ const start = async (p, name) => { await p.getByRole("button", { name }).click()
 // Free takeoff at Nội Bài: full power, rotate, gear up, climb thrust, then the scored result.
 const takeoff = async () => {
   const p = await open({ width: 1440, height: 860 });
-  await p.getByRole("button", { name: "Bay tự do" }).click(); await p.getByText("Cất cánh", { exact: true }).click(); await p.getByText("Nội Bài 11R").click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(p);
+  await p.getByRole("button", { name: "Bay tự do" }).click(); await p.getByText("Cất cánh", { exact: true }).click(); await p.getByText("Nội Bài 11R", { exact: true }).click(); await p.getByRole("button", { name: "Bắt đầu bay" }).click(); await arrived(p);
   await p.waitForTimeout(400); await p.screenshot({ path: "work/takeoff.png" }); await p.keyboard.down("w"); await p.waitForTimeout(3000); await p.evaluate(() => { window.stormfinal.s.vx = 50; });
   await p.waitForFunction(() => window.stormfinal.s.ias > window.stormfinal.s.speeds.vr, null, { timeout: 60000 }); await p.keyboard.up("w"); await p.keyboard.down("ArrowUp");
   await p.waitForFunction(() => window.stormfinal.s.theta > 0.17 || window.stormfinal.s.finished, null, { timeout: 20000 }); await p.keyboard.up("ArrowUp"); await p.waitForFunction(() => window.stormfinal.s.h > 10, null, { timeout: 20000 }); await p.keyboard.press("g"); await p.screenshot({ path: "work/climb.png" }); await p.evaluate(() => { window.stormfinal.s.h = 200; });
@@ -123,14 +123,14 @@ const phone = async () => {
 // A new player: locked missions, language choice kept, daily flight, logbook, export and import, gamepad.
 const career = async () => {
   const p = await open({ width: 1280, height: 860 }, { saved: null, locale: "en-GB", init: () => { window.pad = null; navigator.getGamepads = () => [window.pad]; window.press = (i, on = true) => { window.pad ??= { connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }; } });
-  assert.equal(await p.locator(".missions button:disabled").count(), 18); await p.getByRole("button", { name: /Today/ }).click(); await p.waitForTimeout(500); await p.screenshot({ path: "work/menu-en.png" });
+  assert.equal(await p.locator(".missions .locked li").count(), 18); await p.getByRole("button", { name: /Today/ }).click(); await p.waitForTimeout(500); await p.screenshot({ path: "work/menu-en.png" });
   await p.getByLabel("Language").selectOption("ja"); await p.reload(); await p.waitForFunction(() => window.stormfinal?.world); assert.match(await p.locator(".hub").innerText(), /今日のチャレンジ/); assert.equal(await p.evaluate(() => document.documentElement.lang), "ja"); await p.screenshot({ path: "work/menu-ja.png" });
   await p.evaluate(() => window.press(9)); await p.waitForSelector(".phase-flying"); await arrived(p); await p.waitForTimeout(200); await p.evaluate(() => { window.press(9, false); window.press(3); window.pad.axes[0] = 1; }); await p.waitForTimeout(400);
   const v = await p.evaluate(() => [window.stormfinal.s.gearDown, window.stormfinal.s.stick.roll]); assert.ok(v[0] && v[1] > 0.3, "gamepad flies"); await p.evaluate(() => { window.pad = null; window.stormfinal.s.h = -2; window.stormfinal.s.x = -900; });
   await p.waitForSelector(".result.bad"); await p.screenshot({ path: "work/result-ja.png" }); await p.getByRole("button", { name: "別のフライトを選ぶ" }).click(); await p.getByRole("button", { name: "フライト記録" }).click();
   await p.locator('input[type="file"]').setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") }); await p.waitForFunction(() => /ではありません/.test(document.querySelector('[role="status"]').textContent));
   await p.locator('input[type="file"]').setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ game: "stormfinal", ...seeded })) }); await p.waitForFunction(() => /統合/.test(document.querySelector('[role="status"]').textContent)); await p.screenshot({ path: "work/logbook-ja.png" });
-  const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "記録を書き出す" }).click()]); assert.equal(file.suggestedFilename(), "stormfinal-progress.json"); await p.getByRole("button", { name: "閉じる" }).click(); assert.equal(await p.locator(".missions button:disabled").count(), 6); console.log("career ok");
+  const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "記録を書き出す" }).click()]); assert.equal(file.suggestedFilename(), "stormfinal-progress.json"); await p.getByRole("button", { name: "閉じる" }).click(); assert.equal(await p.locator(".missions .locked li").count(), 6); console.log("career ok");
 };
 // Saves everything on the first visit, then the server goes away and both airports still fly.
 const offline = async () => {
