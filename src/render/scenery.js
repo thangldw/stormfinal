@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { upload } from "./gradual.js";
+import { askEarly, photo } from "./photos.js";
 
 // The real surroundings of an airport, made by scripts/scenery from open data (credits in NOTICE):
 // satellite and aerial photos in three levels, ground heights, building outlines, trees and far mountains.
@@ -26,27 +27,31 @@ vec4 ground(vec2 w){ vec2 a = inLevel(l0, w), b = inLevel(l1, w), c = inLevel(l2
   g = mix(mix(g, g1, cover(b, 0.06)), g2, cover(c, 0.05)); vec3 g3 = texture2D(near, vec2((w.x - l3.y) / l3.w, (l3.x + l3.z + w.y) / l3.z)).rgb; g.rgb = mix(g.rgb, g3, covered(w)); return g; }`;
 
 async function texture(url, color, limit) {
-  const blob = await (await fetch(url)).blob(); let image = await createImageBitmap(blob, { colorSpaceConversion: "none" });
+  let image = await photo(absolute(url));
   if (image.width > limit) { const smaller = await createImageBitmap(image, { resizeWidth: limit, resizeHeight: limit, resizeQuality: "high" }); image.close(); image = smaller; }
   const t = new THREE.Texture(image); t.flipY = false; t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = color ? 8 : 2; return t;
 }
+const folder = (code) => `${import.meta.env?.BASE_URL ?? "./"}scenery/${code}/`, FIRST = ["map0", "map1", "map2", "wet0", "wet1", "wet2"];
+/** Starts on the photos of an airport before the 3D world exists. */
+export const prepareScenery = (code) => askEarly(FIRST.map((name) => absolute(`${folder(code)}${name}-quick.webp`)));
+const absolute = (path) => new URL(path, document.baseURI).href; // the worker lives in another folder
 const numbers = async (url) => new Int16Array(await (await fetch(url)).arrayBuffer());
 
 /**
- * Fetches everything, then returns `build(land)`, a generator that puts it into a group step by step, `sharpen()`, which adds
- * the sharpest photo afterwards, and `drop()`, which frees the photos if nobody wants them any more.
+ * Fetches everything, then returns `build(land)`, a generator that puts it into a group step by step, `sharpen()`, which
+ * replaces the small photos by the full ones afterwards, and `drop()`, which frees the photos if nobody wants them any more.
  */
 export async function loadScenery({ code, group, renderer, air, glsl, at, lights, buildJets, seeded, most = 4096, light = false, detail = () => ({ houses: 1, casts: true }) }) {
-  const { NOISE, WATER, HAZED, TINTED } = glsl, base = `${import.meta.env?.BASE_URL ?? "./"}scenery/${code}/`, phone = small(), plain = phone || light, limit = plain ? 2048 : 4096;
+  const { NOISE, WATER, HAZED, TINTED } = glsl, base = folder(code), phone = small(), plain = phone || light, limit = plain ? 2048 : 4096;
   const fine = !plain && most >= 8192 ? NEAR[code] : null;
-  const [near, extras, map0, map1, map2, wet0, wet1, wet2, heights, far, boxes, shapes, woods] = await Promise.all([
-    fine ? texture(`${base}near.webp`, true, 8192).catch(() => null) : null, NEAR[code] ? fetch(`${base}near.json`).then((r) => r.json()).catch(() => null) : null,
-    ...[0, 1, 2].map((i) => texture(`${base}map${i}.webp`, true, limit)), ...[0, 1, 2].map((i) => texture(`${base}wet${i}.webp`, false, limit)),
+  const loading = FIRST.map((name) => texture(`${base}${name}-quick.webp`, name.startsWith("map"), limit)), loaded = Promise.all(loading); loaded.catch(() => {});
+  const [extras, heights, far, boxes, shapes, woods] = await Promise.all([
+    NEAR[code] ? fetch(`${base}near.json`).then((r) => r.json()).catch(() => null) : null,
     numbers(`${base}ground.bin`), numbers(`${base}far.bin`), numbers(`${base}buildings.bin`), fetch(`${base}shapes.json`).then((r) => r.json()), code !== "HND" ? numbers(`${base}trees.bin`) : new Int16Array(),
   ]);
-  const photos = { map0, map1, map2, wet0, wet1, wet2 }, levels = LEVELS[code];
-  const uniforms = { ...air, ...Object.fromEntries(Object.entries(photos).map(([k, value]) => [k, { value }])), ...Object.fromEntries(levels.map((l, i) => [`l${i}`, { value: new THREE.Vector3(...l) }])) };
-  uniforms.near = { value: map2 }; uniforms.sharp = { value: 0 }; uniforms.l3 = { value: new THREE.Vector4(...(fine ?? [0, 0, 1, 1])) }; if (near) photos.near = near;
+  const photos = {}, levels = LEVELS[code]; let dropped = false;
+  const uniforms = { ...air, ...Object.fromEntries(FIRST.map((k) => [k, { value: null }])), ...Object.fromEntries(levels.map((l, i) => [`l${i}`, { value: new THREE.Vector3(...l) }])) };
+  uniforms.near = { value: null }; uniforms.sharp = { value: 0 }; uniforms.l3 = { value: new THREE.Vector4(...(fine ?? [0, 0, 1, 1])) };
   const HEAD = `uniform vec3 sun, haze; uniform float time, density, overcast, night, golden, glowing; ${NOISE} ${HAZED} ${GROUND}`;
   const TAIL = "gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n";
   const [x0, y0, side] = levels[0];
@@ -55,14 +60,23 @@ export async function loadScenery({ code, group, renderer, air, glsl, at, lights
     return (heights[i] * (1 - u) + heights[i + 1] * u) * (1 - v) + (heights[i + HEIGHTS] * (1 - u) + heights[i + HEIGHTS + 1] * u) * v;
   };
   function* sharpen() {
-    if (!near) return; yield* upload(renderer, near); uniforms.near.value = near;
+    // Nearest to the runway first. A photo that does not arrive leaves the small one in place.
+    for (const name of ["map2", "map1", "map0", "wet2", "wet1", "wet0"]) {
+      let full = null; yield texture(`${base}${name}.webp`, name.startsWith("map"), limit).then((t) => { if (dropped) t.image.close(); else full = t; }, () => {}); if (dropped) return; if (!full) continue;
+      mine.push(full); yield* upload(renderer, full);
+      const small = photos[name]; uniforms[name].value = photos[name] = full; if (uniforms.near.value === small) uniforms.near.value = full; mine.splice(mine.indexOf(small), 1); small.dispose();
+    }
+    if (!fine) return; let near = null; yield texture(`${base}near.webp`, true, 8192).then((t) => { if (dropped) t.image.close(); else near = t; }, () => {}); if (!near) return;
+    photos.near = near; mine.push(near); yield* upload(renderer, near); uniforms.near.value = near;
     for (const start = performance.now(); uniforms.sharp.value < 1;) { uniforms.sharp.value = Math.min(1, (performance.now() - start) / 700); yield "wait"; }
   }
-  const drop = () => { for (const t of Object.values(photos)) { t.image?.close?.(); t.dispose(); } };
+  const mine = []; // what the ground has to free with itself
+  const drop = () => { dropped = true; for (const p of loading) p.then((t) => { t.image?.close?.(); t.dispose(); }, () => {}); };
 
   function* build(land) {
     const add = (mesh, order = 0) => { mesh.renderOrder = order; mesh.frustumCulled = false; land.add(mesh); return mesh; };
-    for (const t of [map0, map1, map2, wet0, wet1, wet2]) yield* upload(renderer, t);
+    for (const [i, name] of FIRST.entries()) { let t = null; yield loading[i].then((v) => { t = v; }); uniforms[name].value = photos[name] = t; mine.push(t); yield* upload(renderer, t); }
+    uniforms.near.value = photos.map2;
     // Land and inland water in one surface
     const step = plain ? 3 : 2, n = Math.floor((HEIGHTS - 1) / step) + 1, pos = new Float32Array(n * n * 3), index = [];
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
@@ -88,7 +102,7 @@ export async function loadScenery({ code, group, renderer, air, glsl, at, lights
           float wet = smoothstep(0.50, 0.60, g.a) * step(w.y, 400.0); if (wet > 0.0) c = mix(c, waterColor(w, v, dist, ${code !== "HAN" ? "vec3(0.030,0.105,0.140)" : "mix(vec3(0.05,0.09,0.08), g.rgb, 0.6)"}), wet);
           c = hazed(c, dist); ${TAIL} }`,
     });
-    soil.userData.textures = Object.values(photos); add(new THREE.Mesh(relief, soil), -9);
+    soil.userData.textures = mine; add(new THREE.Mesh(relief, soil), -9);
 
     // Buildings: roofs take their colour from the photo, walls get floors and windows
     const shade = `varying vec3 w, nn; varying vec4 q; ${HEAD}
@@ -198,5 +212,5 @@ export async function loadScenery({ code, group, renderer, air, glsl, at, lights
     const glow = [...(group.userData.glow ?? [])]; for (let i = 0; i < shapes.lamps.length; i += phone ? 4 : 2) { const x = shapes.lamps[i], y = shapes.lamps[i + 1]; glow.push([x, y, heightAt(x, y) + 9, i % 6 ? "#ffc27a" : "#fff0d8", 0.85]); }
     const lamps = lights(glow, 24000); lamps.visible = false; add(lamps, 5); group.userData.lamps = lamps;
   }
-  return { build, sharpen, drop };
+  return { build, sharpen, drop, loaded };
 }

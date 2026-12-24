@@ -6,7 +6,7 @@ import * as THREE from "three";
 const nextPicture = () => new Promise((done) => { let over = false; const go = () => { if (!over) { over = true; done(); } }; if (typeof requestAnimationFrame === "function") requestAnimationFrame(go); setTimeout(go, 120); });
 
 /**
- * Runs a generator, stopping at its yields once `budget()` milliseconds of the current picture are spent; `yield "wait"` always stops.
+ * Runs a generator, stopping at its yields once `budget()` milliseconds of the current picture are spent; `yield "wait"` always stops, and a yielded promise is awaited.
  * Returns false if `wanted()` turned false on the way.
  */
 export async function gradually(steps, { budget = () => 4, wanted = () => true, pause = nextPicture, clock = () => performance.now() } = {}) {
@@ -14,6 +14,7 @@ export async function gradually(steps, { budget = () => 4, wanted = () => true, 
   for (;;) {
     if (!wanted()) { steps.return?.(); return false; }
     const { done, value } = steps.next(); if (done) return true;
+    if (typeof value?.then === "function") { await value; since = clock(); continue; }
     if (value === "wait" || clock() - since >= budget()) { await pause(); since = clock(); }
   }
 }

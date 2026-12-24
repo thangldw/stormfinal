@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
 import { test } from "node:test";
 import { gradually, stripsOf, upload } from "../src/render/gradual.js";
 
@@ -33,4 +34,14 @@ test("a photo is sent in strips, and its smaller copies are made once, at the en
   const renderer = { initTexture: (t) => assert.equal(t.source.dataReady, false), copyTextureToTexture: (from, to, box, at) => { assert.equal(at.y, box.min.y); sent.push(box.max.y - box.min.y); made.push(to.generateMipmaps); } };
   for (const _ of upload(renderer, texture)); assert.equal(sent.reduce((a, b) => a + b), 1024);
   assert.deepEqual(made, [...Array(made.length - 1).fill(false), true]); assert.equal(closed, 1);
+});
+
+test("a job can wait for something to arrive, without that counting against its time", async () => {
+  const b = bench(); let got = 0; function* job() { yield Promise.resolve().then(() => { b.now += 500; got = 1; }); assert.equal(got, 1); yield; }
+  assert.equal(await gradually(job(), { ...b, budget: () => 4 }), true); assert.equal(b.pictures, 1);
+});
+
+test("every airport has small photos to show first, far lighter than the full ones", () => {
+  const root = new URL("../public/scenery/", import.meta.url), names = ["map0", "map1", "map2", "wet0", "wet1", "wet2"], size = (a, f) => statSync(new URL(`${a}/${f}.webp`, root)).size;
+  for (const a of ["HND", "HAN", "DAD"]) { const sum = (end) => names.reduce((n, f) => n + size(a, f + end), 0); assert.ok(sum("-quick") < 1.2e6 && sum("-quick") < sum("") * 0.15, `${a}: ${sum("-quick")} of ${sum("")}`); }
 });

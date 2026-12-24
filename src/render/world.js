@@ -338,7 +338,7 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
     const done = new Set(), all = []; root.traverse((o) => { if (o.material) all.push(o); });
     for (const o of all) { if (done.has(o.material)) continue; done.add(o.material); const kids = o.children; o.children = []; try { waiting.push(renderer.compileAsync(o, view, within)); } finally { o.children = kids; } yield; }
   }
-  const pause = (ms) => new Promise((done) => setTimeout(done, ms)), compiled = (waiting) => Promise.race([Promise.all(waiting), pause(4000)]);
+  const pictures = async (n) => { while (n-- > 0) await gradually([][Symbol.iterator]()); }, pause = (ms) => new Promise((done) => setTimeout(done, ms)), compiled = (waiting) => Promise.race([Promise.all(waiting), pause(4000)]);
   /** Runway, paint, lights and the simple surroundings, before any photo. */
   function ground(id) {
     const rw = RUNWAYS[id], g = new THREE.Group(); airfield(rw, g); g.add(lights(airfieldLights(rw)));
@@ -353,30 +353,32 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
    * spread over many pictures. On a slow connection the bare airfield comes first and the photos join it later.
    */
   async function bring(id, mine) {
-    const asked = () => mine === turn, budget = () => (hidden ? 11 : 4), g = ground(id), land = new THREE.Group(); let parts = null, shown = false;
+    const asked = () => mine === turn, budget = () => (!hidden ? 4 : first ? 40 : 11), first = !group, g = ground(id), land = new THREE.Group(); let parts = null, shown = false;
     const show = () => { shown = true; place(id, g); };
     const give = () => { if (!shown) release(g); release(land); parts?.drop(); };
     try {
       const files = loadScenery({ code: RUNWAYS[id].airport, group: g, renderer, air: AIR, glsl: { NOISE, WATER, HAZED, TINTED }, at, lights, buildJets, seeded, most: renderer.capabilities.maxTextureSize, light: speed.level === "low", detail: () => LEVELS[speed.level] });
-      if (!group) { show(); veil(true); warm(); }
-      if (!(await Promise.race([files.then(() => true), pause(2500)]))) {
+      const loaded = files.then((p) => p.loaded).then(() => true); loaded.catch(() => {});
+      // Nothing to look at yet: build with whatever has arrived. On a slow connection the bare airfield shows meanwhile.
+      if (first) { show(); veil(true); warm(); Promise.race([loaded, pause(2500)]).then((all) => { if (!all && asked()) veil(false); }, () => {}); }
+      else if (!(await Promise.race([loaded, pause(2500)]))) {
         if (!asked()) { files.then((p) => p.drop(), () => {}); give(); return; }
         if (!shown) { veil(true); await pause(FADE); if (!asked()) { files.then((p) => p.drop(), () => {}); give(); return; } show(); }
         veil(false);
       }
-      parts = await files; if (!asked()) { give(); return; }
+      if (!first) await loaded; parts = await files; if (!asked()) { give(); return; }
       if (!shown) { veil(true); await pause(FADE); if (!asked()) { give(); return; } show(); } // one airport at a time in the memory of the graphics card
       const waiting = [], made = await gradually(parts.build(land), { budget, wanted: asked }) && await gradually(shaders(g, camera, scene, waiting), { budget, wanted: asked }) && await gradually(shaders(land, camera, scene, waiting), { budget, wanted: asked });
       if (!made) { give(); return; }
       await compiled(waiting); await warming; if (!asked()) { give(); return; }
-      g.add(land); AIR.landed.value = 1; whole = true; speed.fresh();
-      if (hidden) { frozen = false; await pause(70); if (!asked()) return; veil(false); } // the first pictures are the slow ones: draw them unseen
-      await gradually(parts.sharpen(), { wanted: () => group === g });
-    } catch (error) { console.warn("Scenery did not load", error); if (asked()) { if (!shown) show(); veil(false); } }
+      g.add(land); AIR.landed.value = 1; whole = true; canvas.classList.remove("arriving"); speed.fresh();
+      if (hidden) { frozen = false; await pictures(2); if (!asked()) return; veil(false); } // the first pictures are the slow ones: draw them unseen
+      if (!(await gradually(parts.sharpen(), { wanted: () => group === g }))) parts.drop();
+    } catch (error) { console.warn("Scenery did not load", error); if (asked()) { canvas.classList.remove("arriving"); if (!shown) show(); veil(false); } }
   }
   function load(id) {
-    if (wanted === id) return; wanted = id; turn++;
-    if (current === id && whole) { veil(false); ready = Promise.resolve(); } else ready = bring(id, turn);
+    if (wanted === id) return; wanted = id; turn++; canvas.classList.add("arriving");
+    if (current === id && whole) { canvas.classList.remove("arriving"); veil(false); ready = Promise.resolve(); } else ready = bring(id, turn);
   }
   /** Prepares the flight deck and the aircraft while the menu is up, so that a flight starts at once. */
   function warm() {

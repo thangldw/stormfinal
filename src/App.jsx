@@ -10,6 +10,7 @@ import { createClock } from "./loop.js";
 import { drawInstruments } from "./render/instruments.js";
 import { keepOffline } from "./offline.js";
 import { CHOICES } from "./render/quality.js";
+import { prepareScenery } from "./render/scenery.js";
 import { createWorld } from "./render/world.js";
 import { createRadio } from "./radio.js";
 import { createRecorder, duration, sample, touchAt, touchesOf } from "./replay.js";
@@ -23,7 +24,7 @@ import { step } from "./sim/step.js";
 import { DEG, FT, KT } from "./sim/units.js";
 import { loadProgress, saveProgress } from "./storage.js";
 import { A350 } from "./data/a350.js";
-import { AIM_X } from "./data/runways.js";
+import { AIM_X, RUNWAYS } from "./data/runways.js";
 import { KEY, PAD, TOUCH } from "./ui/keys.js";
 import { LANGS, chooseLang } from "./ui/lang/index.js";
 import { Controls } from "./ui/bits.jsx";
@@ -152,7 +153,7 @@ export default function App() {
 
   useEffect(() => {
     const g = game.current;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches; g.world = createWorld(view.current, { reducedMotion: still, graphics: progressRef.current.settings.graphics, tuned: progressRef.current.settings.tuned });
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches; prepareScenery(RUNWAYS[preview({ ...options, mission: dare === "bad" && options.mission === "challenge" ? null : options.mission }, dare === "bad" ? null : dare, startRung(progressRef.current.ladder ?? 0)).runway].airport); g.world = createWorld(view.current, { reducedMotion: still, graphics: progressRef.current.settings.graphics, tuned: progressRef.current.settings.tuned });
     g.audio = createAudio(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(g.audio.prepare))); g.inputs = createInputs(window, { gamepads });
     const fit = () => g.world.resize(view.current.clientWidth, view.current.clientHeight);
     const ro = new ResizeObserver(fit); ro.observe(view.current); fit();
@@ -258,7 +259,7 @@ export default function App() {
     <main className={`game phase-${phase}${touch ? " touching" : ""}${device === "touch" ? "" : " deck"}${phase === "replay" ? ` view-${replay.view}` : ""}`}>
       <div className="windshield">
         <canvas ref={view} aria-label={ui.outside} />
-        <p className="loading" aria-hidden="true">{ui.loading}</p>
+        <p className="loading" aria-hidden="true"><i />{ui.loading}</p>
         {flying && <div className="corner"><button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? ui.unmute : ui.mute}</button><button onClick={pause}>{ui.pause}</button></div>}
         <div className="messages" aria-live="polite">
           {(flying || phase === "replay") && callout && <p className="callout">{callout}</p>}
