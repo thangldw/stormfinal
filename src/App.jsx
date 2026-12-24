@@ -59,9 +59,10 @@ function create(o, { seed, day, first = true, level = 1 }, approach) {
   return o.mode === "takeoff" ? createTakeoff(common) : createLanding(common);
 }
 const reported = ({ cross, head }) => `WIND ${head || cross ? `${head >= 0 ? "HEAD" : "TAIL"} ${Math.round(Math.abs(head) / KT)}  ${cross > 0 ? "R" : "L"} ${Math.round(Math.abs(cross) / KT)}` : "CALM"}`;
-/** An aircraft to look at behind the menu, in the airport and weather of the selected flight, always below the cloud. */
+/** An aircraft to look at behind the menu, in the airport and weather of the selected flight, always below the cloud; night flights wait at dusk. */
 function preview(o, dare, level) {
   const s = create(plan(o, dare), { seed: 1, day: dare?.day ?? dayId(Date.now()), level: dare?.level ?? level }, 1);
+  if (s.weather.night) s.weather = { ...s.weather, night: false, time: "dusk", visibility: 26000 };
   if (s.mode === "landing") { s.h = Math.min(260, s.weather.cloudBase * 0.6); s.x = AIM_X - s.h / Math.tan(3 * DEG); s.gear = 1; s.from = { x: s.x, h: s.h }; }
   return s;
 }
