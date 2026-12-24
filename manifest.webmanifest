@@ -1,6 +1,6 @@
 {
   "id": "./", "name": "Stormfinal", "short_name": "Stormfinal", "start_url": "./", "scope": "./",
-  "display": "fullscreen", "orientation": "landscape", "background_color": "#2a48c9", "theme_color": "#2a48c9",
+  "display": "fullscreen", "orientation": "landscape", "background_color": "#15245c", "theme_color": "#15245c",
   "description": "Airliner takeoff and landing simulation in the browser.", "categories": ["games", "simulation"],
   "icons": [
     { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
