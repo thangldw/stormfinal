@@ -11,6 +11,9 @@ import { Choice, Controls, Stars, number } from "./bits.jsx";
 
 // Credits these data sets ask for. Full list and links in NOTICE.
 const SOURCES = ["Contains modified Copernicus Sentinel data 2024, 2025, 2026", "Aerial photos of Haneda: 国土地理院 (GSI Japan), 全国最新写真（シームレス）, edited", "© OpenStreetMap contributors, ODbL", "Buildings: Overture Maps Foundation, with OpenStreetMap, Microsoft and Google data, ODbL", "Heights: Terrain Tiles (SRTM, GMTED2010 courtesy of USGS; ETOPO1 courtesy of NOAA)", "Runways: OurAirports"];
+const HOME = "https://thangldw.github.io/";
+/** The same line that closes every page of the author's site; it stays in English there too. */
+const Signature = ({ place }) => <p className={`signature ${place}`} lang="en"><span>Crafted with care, stay steadfast, stay free</span><span>© {new Date().getFullYear()} <a href={HOME}>Thang Luu</a></span></p>;
 const entries = (o) => Object.entries(o), HELP = ["student", "officer", "captain"], ALL_STARS = MISSIONS.length * 3;
 
 /** One line about the wind and sky of a rung of the storm ladder. */
@@ -41,7 +44,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
   return (
     <section className="hub">
       <header>
-        <h1>Stormfinal</h1><Rank best={best} L={L} />
+        <div className="brand"><h1>Stormfinal</h1><a href={HOME} aria-label={ui.home}><span aria-hidden="true">←</span> thangldw.github.io</a></div><Rank best={best} L={L} />
         <SupportButton L={L} /><button onClick={openLogbook}>{ui.logbook}</button>
         <select aria-label={ui.language} value={L.code} onChange={(e) => setLang(e.target.value)}>{entries(LANGS).map(([key, l]) => <option key={key} value={key}>{l.name}</option>)}</select>
       </header>
@@ -73,9 +76,11 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
           {!progress.saved && <p className="note">{ui.noSave}</p>}
           <p className="fine">{ui.fine}</p>
           <details className="fine"><summary>{ui.sources}</summary><p>{ui.sourcesNote}</p><ul>{SOURCES.map((t) => <li key={t} lang="en">{t}</li>)}</ul></details>
+          <Signature place="inside-card" />
         </div>
         <button className="go" disabled={broken} onClick={() => start()}>{ui.start}</button>
       </div>
+      <Signature place="on-view" />
     </section>
   );
 }
