@@ -34,7 +34,7 @@ kbd { font: 400 0.82em "B612 Mono", monospace; padding: 0.15em 0.5em; border: 1p
 .choice label:has(:focus-visible) { outline: 3px solid var(--go); outline-offset: 2px; }
 .choice input { position: absolute; opacity: 0; pointer-events: none; }
 .check { display: flex; gap: 10px; align-items: center; font-size: 15px; margin-bottom: 18px; }
-.check input { width: 18px; height: 18px; accent-color: var(--go); }
+.check input { flex: none; width: 18px; height: 18px; accent-color: var(--go); }
 .go { width: 100%; padding: 13px; border: 0; border-radius: 10px; background: var(--go); color: var(--go-ink); font-weight: 800; font-size: 17px; cursor: pointer; }
 .go:hover { background: #ffbb55; }
 .go kbd { margin-left: 8px; }
