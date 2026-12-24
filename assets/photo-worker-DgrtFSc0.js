@@ -1,0 +1,1 @@
+self.onmessage=async({data:e})=>{try{let t=await fetch(e);if(!t.ok)throw Error(`${t.status} ${e}`);let n=await createImageBitmap(await t.blob(),{colorSpaceConversion:`none`});self.postMessage({url:e,image:n},[n])}catch(t){self.postMessage({url:e,error:String(t)})}};
