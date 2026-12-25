@@ -4,7 +4,7 @@ import { copyFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { defineConfig } from "vite";
 
 // GitHub Pages cannot send headers, so the policy ships as a meta tag in the build.
-const policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://gateway.umami.is https://stormfinal-board.bizroll-game.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'";
+const policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://gateway.umami.is; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 /** Writes sw.js with the list of files to keep and a version made from their contents. */
 const serviceWorker = { name: "service-worker", apply: "build", closeBundle() {

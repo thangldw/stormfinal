@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { dailyFlight, dayId } from "../data/daily.js";
 import { ladderFlight, pointsNeeded, startRung } from "../data/ladder.js";
 import { MISSIONS, helpFor } from "../data/missions.js";
-import { board } from "../board.js";
-import Board from "./Board.jsx";
 import { SKIES } from "../data/skies.js";
 import { RANK_STARS, rankOf, streakOn, totalStars } from "../rules/career.js";
 import { ASSIST_FACTOR } from "../rules/judge.js";
@@ -34,7 +32,7 @@ function Rank({ best, L }) {
 function Daily({ progress, L, now }) {
   const day = dayId(now), d = dailyFlight(day), left = 86400000 - (now % 86400000), streak = streakOn(progress.daily, day);
   return <div className="brief"><p>{L.daily({ mode: L.modes[d.mode], runway: L.runways[d.runway], tonnes: d.mass / 1000, sky: L.skies[d.sky], cross: Math.abs(d.cross), gust: d.gust, oneEngine: d.engineOut !== null })}</p>
-    <p className="note">{streak > 0 && <strong>{L.ui.streak(streak)}. </strong>}{L.ui.dailyNote(L.ui.hours(Math.floor(left / 3600000), Math.floor((left % 3600000) / 60000)))}</p>{board.on && <Board key={day} L={L} day={day} />}</div>;
+    <p className="note">{streak > 0 && <strong>{L.ui.streak(streak)}. </strong>}{L.ui.dailyNote(L.ui.hours(Math.floor(left / 3600000), Math.floor((left % 3600000) / 60000)))}</p></div>;
 }
 
 export default function Menu({ L, setLang, progress, options, set, start, openLogbook, bestTrack, watch, dare }) {

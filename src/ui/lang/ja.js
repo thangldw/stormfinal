@@ -97,7 +97,6 @@ export default {
   places: { HND: "東京", HAN: "ハノイ", DAD: "ダナン" },
   daily: ({ mode, runway, tonnes, sky, cross, gust, oneEngine }) => `${runway} ${mode}、${tonnes}トン。${sky}、${cross ? `横風 ${cross} kt` : "横風なし"}${gust ? "、突風あり" : ""}。${oneEngine ? "エンジン1基は停止しています。" : ""}`,
   ui: {
-    board: "今日のランキング", boardEmpty: "まだスコアがありません。最初の一人になりませんか？", boardRank: (rank, of) => `${of}人中${rank}位です。`, boardName: "表示名", boardSend: "スコアを送る", boardRefused: "名前は2〜16文字の文字か数字で、リンクは使えません。", boardAway: "ランキングに接続できません。スコアはこの端末に保存されています。", boardNote: "この名前とスコアは誰でも見られます。本名は避けてもかまいません。スコアは30日後に消えます。", boardForget: "自分のスコアを消す",
     weatherGroup: "雪と雷雨", trips: "都市間の飛行", cruise: (km, h, m) => `${km} km、約${h}時間${m}分の飛行です。巡航は省略します。`, ahead: (sky) => `目的地の天気：${sky}。`, descend: "進入を始める", kept: (share) => `管制の速度指示：${share}%の時間で守れました。`,
     ladder: "嵐のはしご", ladderBrief: "1,000 ftから羽田への着陸を続けます。一段ごとに風が強く、雲が低くなります。失敗すると、5段ごとの中継点に戻ります。", ladderRung: (n) => `${n}段目`, ladderNeed: (n, need) => `${n}段目：基本点${need}以上が必要です。`, ladderBest: (n) => `最高：${n}段目`, ladderNext: (n) => `${n}段目へ`, ladderShort: (need) => `次の段には基本点${need}が必要です。`, ladderBack: (n) => `${n}段目からもう一度`,
     conditions: ({ cross, gust, sky, oneEngine }) => `${sky}、横風${cross} kt${gust ? `、突風さらに${gust} kt` : ""}${oneEngine ? "、片方のエンジン停止" : ""}。`,

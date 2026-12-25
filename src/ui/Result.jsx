@@ -2,8 +2,6 @@ import { useMemo, useState } from "react";
 import { ASSIST_FACTOR } from "../rules/judge.js";
 import { SupportLine } from "./Support.jsx";
 import { Stars, number } from "./bits.jsx";
-import { board } from "../board.js";
-import Board from "./Board.jsx";
 import Debrief from "./Debrief.jsx";
 import { debrief } from "../rules/debrief.js";
 import { landingSummary, takeoffSummary } from "./result.js";
@@ -31,7 +29,6 @@ export default function Result({ L, result, help, again, next, watch, moment, to
       {r.ok && r.raw !== r.score && <p className="note">{ui.raw(r.raw, number(L, ASSIST_FACTOR[help]))}</p>}
       <button className="go" onClick={again}>{ladder ? (ladder.passed ? ui.ladderNext(ladder.next) : ui.ladderBack(ladder.next)) : ui.again} <kbd>Enter</kbd></button>
       {next && <div className="row"><button onClick={() => next.fly()}>{ui.next(L.missions[next.id][0])}</button></div>}
-      {board.on && result.id === "daily" && r.ok && <Board L={L} day={result.day} help={help} judged={result.judged} />}
       {link && <div className="row"><button onClick={send}>{ui.challengeSend}</button>{moment && <button onClick={moment}>{ui.moment}</button>}</div>}
       {sent && <p className="note sent" role="status">{sent === "copied" ? ui.challengeCopied : <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label={ui.challengeSend} />}</p>}
       <div className="row"><button onClick={watch}>{ui.watch}</button><button onClick={toMenu}>{ui.change}</button></div>

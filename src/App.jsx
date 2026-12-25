@@ -129,7 +129,7 @@ export default function App() {
     commit(next); if (news.record) saveReplay(id, track);
     // The same flight as a link for somebody else, with this one as their ghost
     const link = judged.ok ? `${location.origin}${location.pathname}${DARE}${encodeChallenge({ mission, options: g.options, seed: g.seed, day: g.day, first: g.first, approach: g.approach, level: g.level, judged, track })}` : null;
-    setRadio(null); setResult({ day: g.day, judged, mode: s.mode, track, ladder, link, id, versus: g.dare ? judged.score - g.dare.score : null, ...news, streak: id === "daily" && judged.ok ? next.daily.streak : 0 }); setPhase("result");
+    setRadio(null); setResult({ judged, mode: s.mode, track, ladder, link, id, versus: g.dare ? judged.score - g.dare.score : null, ...news, streak: id === "daily" && judged.ok ? next.daily.streak : 0 }); setPhase("result");
   };
   useEffect(() => { const t = setTimeout(() => keepOffline(game.current?.world?.ready()), 1500); return () => clearTimeout(t); }, []);
   const again = () => start(result?.ladder ? { level: result.ladder.next } : {});
