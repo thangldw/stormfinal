@@ -1,6 +1,7 @@
 import { A350 } from "../data/a350.js";
 import { AIM_X, RUNWAYS } from "../data/runways.js";
 import { managedSpeed, targetSpeed } from "../sim/performance.js";
+import { inPattern, outline } from "../sim/circuit.js";
 import { compass, wantedHeading } from "../sim/guidance.js";
 import { DEG, FT, KT, clamp } from "../sim/units.js";
 import { C, clip, engine, line, pfd, text } from "./instruments.js";
@@ -9,24 +10,24 @@ import { C, clip, engine, line, pfd, text } from "./instruments.js";
 export const SCREEN = [540, 337];
 const black = (g) => { g.fillStyle = "#04060a"; g.fillRect(0, 0, ...SCREEN); };
 const airport = (s) => RUNWAYS[s.runway];
-const toGo = (s) => Math.max(0, -s.x / 1852);
+const toGo = (s) => (inPattern(s) && !s.onGround ? Math.hypot(s.x, s.y) : Math.max(0, -s.x)) / 1852;
 
 /** Navigation display: heading arc with the runway ahead, and the vertical profile below it. */
 function navigation(g, s) {
-  const rw = airport(s), hdg = rw.headingMag + s.psi / DEG, cx = 100, cy = 176, R = 128, reach = toGo(s) > 4 ? 5 : 2.5, k = R / reach; // px per NM
+  const rw = airport(s), hdg = rw.headingMag + s.psi / DEG, cx = 100, cy = 176, R = 128, reach = toGo(s) > 4 || inPattern(s) ? 5 : 2.5, k = R / reach; // px per NM
   clip(g, 0, 0, 200, 212, () => {
     g.strokeStyle = C.white; g.lineWidth = 1.4; g.beginPath(); g.arc(cx, cy, R, Math.PI * 1.17, Math.PI * 1.83); g.stroke();
     g.setLineDash([4, 5]); g.strokeStyle = C.grey; g.beginPath(); g.arc(cx, cy, R / 2, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); g.setLineDash([]);
     for (let h = Math.ceil((hdg - 58) / 5) * 5; h < hdg + 58; h += 5) { const a = (h - hdg) * DEG, r = h % 10 ? 5 : 9, sx = Math.sin(a), cs = -Math.cos(a); line(g, C.white, 1.3, cx + sx * R, cy + cs * R, cx + sx * (R + r), cy + cs * (R + r)); if (h % 30 === 0) text(g, String((((h + 360) % 360) || 360) / 10), cx + sx * (R + 17), cy + cs * (R + 17), 12, C.white, "center"); }
     line(g, C.yellow, 3, cx, cy - R - 11, cx, cy - R + 3);
     const put = (x, y) => { const dx = (x - s.x) / 1852, dy = (y - s.y) / 1852, c = Math.cos(s.psi), q = Math.sin(s.psi); return [cx + (dy * c - dx * q) * k, cy - (dx * c + dy * q) * k]; };
-    clip(g, 0, 28, 200, 182, () => { g.setLineDash([6, 5]); line(g, s.mode === "landing" ? C.magenta : C.green, 1.8, ...put(-22000, 0), ...put(s.mode === "landing" ? 0 : 22000, 0)); g.setLineDash([]); line(g, C.white, 5, ...put(0, 0), ...put(rw.length, 0)); });
+    clip(g, 0, 28, 200, 182, () => { if (s.leg && !s.goAround) { const p = outline(s); for (let i = 1; i < p.length; i++) line(g, C.green, 1.6, ...put(...p[i - 1]), ...put(...p[i])); } g.setLineDash([6, 5]); line(g, s.mode === "landing" ? C.magenta : C.green, 1.8, ...put(-22000, 0), ...put(s.mode === "landing" ? 0 : 22000, 0)); g.setLineDash([]); line(g, C.white, 5, ...put(0, 0), ...put(rw.length, 0)); });
     const track = Math.atan2(s.vy, s.vx) - s.psi; if (s.gs > 20) line(g, C.green, 1.6, cx, cy - 10, cx + Math.sin(track) * R, cy - Math.cos(track) * R);
     line(g, C.yellow, 3, cx - 13, cy, cx + 13, cy); line(g, C.yellow, 3, cx, cy - 8, cx, cy + 16); line(g, C.yellow, 3, cx - 6, cy + 13, cx + 6, cy + 13);
   });
   const head = Math.round(-s.wind.x / KT), cross = Math.round(Math.abs(s.wind.y) / KT), from = (rw.headingMag + Math.atan2(-s.wind.y, -s.wind.x) / DEG + 720) % 360, total = Math.round(Math.hypot(head, cross));
   text(g, `GS${String(Math.round(s.gs / KT)).padStart(4)}`, 4, 11, 12, C.green); text(g, total ? `${String(Math.round(from / 10) * 10).padStart(3, "0")}°/${total}` : "CALM", 4, 26, 12, C.green);
-  text(g, s.mode === "landing" ? `ILS${rw.number}${rw.side}` : `${rw.airport}${rw.number}${rw.side}`, 197, 11, 12, C.magenta, "right"); text(g, s.x < 0 ? `${toGo(s).toFixed(1)} NM` : `${Math.max(0, Math.round((rw.length - s.x) / 10) * 10)} M`, 197, 26, 12, C.green, "right"); text(g, String(reach), 178, 140, 11, C.cyan);
+  text(g, s.mode === "landing" ? `ILS${rw.number}${rw.side}` : `${rw.airport}${rw.number}${rw.side}`, 197, 11, 12, C.magenta, "right"); text(g, s.x < 0 || (inPattern(s) && !s.onGround) ? `${toGo(s).toFixed(1)} NM` : `${Math.max(0, Math.round((rw.length - s.x) / 10) * 10)} M`, 197, 26, 12, C.green, "right"); text(g, String(reach), 178, 140, 11, C.cyan);
   // Vertical display
   line(g, C.grey, 1, 0, 214, 200, 214); const px = (x) => 152 + (x / 9000) * 138, py = (h) => 316 - h * 0.17;
   g.fillStyle = "#5a3c22"; g.fillRect(0, 317, 200, 20); line(g, C.white, 4, px(0), 317, Math.min(px(rw.length), 198), 317);
@@ -70,17 +71,18 @@ export function warning(g, s) {
 /** Outer screen: the airport from above with our position, and the approach data. */
 const FIELD = { HND34L: [[0, 0, 3000, 0], [-586, 1699, 2768, 1699], [2301, -1224, 3348, 1040], [-2020, 695, -1277, 3073]], HAN11R: [[0, 0, 3800, 0], [597, -251, 3799, -251]], DAD35R: [[0, 0, 3500, 0], [152, -213, 3201, -213]] };
 export function chart(g, s) {
-  black(g); const rw = airport(s), north = -rw.headingTrue * DEG, lines = FIELD[s.runway], mid = s.runway === "HND34L" ? [900, 700] : [airport(s).length / 2, 0], k = 0.047;
+  black(g); const rw = airport(s), north = -rw.headingTrue * DEG, lines = FIELD[s.runway], round = Boolean(s.leg) && !s.goAround, path = round ? outline(s) : [], mid = round ? [(path[0][0] + path[1][0]) / 2, path[2][1] / 2] : s.runway === "HND34L" ? [900, 700] : [airport(s).length / 2, 0], k = round ? 0.0185 : 0.047;
   g.fillStyle = "#e9ecee"; g.fillRect(8, 30, 318, 299); g.fillStyle = "#1d2b3a"; g.fillRect(8, 6, 524, 20); text(g, `${rw.airport}  ${rw.name.toUpperCase()}`, 16, 16, 13, C.white); text(g, `ILS RWY ${rw.number}${rw.side}`, 524, 16, 13, C.white, "right");
   clip(g, 8, 30, 318, 299, () => {
     const put = (x, y) => { const dx = (x - mid[0]) * k, dy = (y - mid[1]) * k, c = Math.cos(-north), q = Math.sin(-north); return [167 + dy * c + dx * q, 180 - dx * c + dy * q]; };
-    for (const [a, b, c, d] of lines) line(g, "#20262c", 6, ...put(a, b), ...put(c, d)); g.setLineDash([7, 4]); line(g, "#8a3fb0", 1.6, ...put(-9000, 0), ...put(0, 0)); g.setLineDash([]);
+    for (let i = 1; i < path.length; i++) line(g, "#0a7d3a", 1.6, ...put(...path[i - 1]), ...put(...path[i]));
+    for (const [a, b, c, d] of lines) line(g, "#20262c", round ? 3.5 : 6, ...put(a, b), ...put(c, d)); g.setLineDash([7, 4]); line(g, "#8a3fb0", 1.6, ...put(-9000, 0), ...put(0, 0)); g.setLineDash([]);
     for (const m of [-1852, -3704]) { const [x, y] = put(m, 0); g.fillStyle = "#8a3fb0"; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); text(g, `${m / -1852}`, x + 7, y, 10, "#8a3fb0"); }
     const [x, y] = put(s.x, s.y); g.save(); g.translate(clamp(x, 16, 318), clamp(y, 38, 321)); g.rotate(s.psi - north); line(g, "#0a7d3a", 3, 0, -9, 0, 9); line(g, "#0a7d3a", 3, -8, 0, 8, 0); line(g, "#0a7d3a", 2.4, -4, 8, 4, 8); g.restore();
     line(g, "#20262c", 2, 304, 62, 304, 40); line(g, "#20262c", 2, 299, 47, 304, 39, 309, 47); text(g, "N", 304, 72, 11, "#20262c", "center"); line(g, "#20262c", 1.5, 20, 318, 20 + 1000 * k, 318); text(g, "1000 m", 20, 309, 9.5, "#20262c");
   });
   const row = (label, value, i, color = C.white) => { text(g, label, 338, 46 + i * 24, 12, C.grey); text(g, value, 530, 46 + i * 24, 13, color, "right"); };
-  row("RWY", `${rw.length} × ${rw.width} m`, 0); row("COURSE", `${String(Math.round(rw.headingMag)).padStart(3, "0")}°`, 1); row("ELEV", `${rw.elevationFt} ft`, 2); row("GLIDE", "3.0°", 3); row("MINIMUM", "200 ft", 4, C.cyan); row("VIS", s.weather.visibility > 9999 ? "10 km+" : `${Math.round(s.weather.visibility)} m`, 5, C.green); row("CLOUD", s.weather.cloudBase > 3000 ? "NSC" : `${Math.round(s.weather.cloudBase / FT / 10) * 10} ft`, 6, C.green); row("RUNWAY", s.weather.wet ? "WET" : "DRY", 7, s.weather.wet ? C.amber : C.green); row("DIST", s.x < 0 ? `${toGo(s).toFixed(1)} NM` : "ON RWY", 9, C.green); row("HEIGHT", `${Math.max(0, Math.round(s.h / FT / 10) * 10)} ft`, 10, C.green);
+  row("RWY", `${rw.length} × ${rw.width} m`, 0); row("COURSE", `${String(Math.round(rw.headingMag)).padStart(3, "0")}°`, 1); row("ELEV", `${rw.elevationFt} ft`, 2); row("GLIDE", "3.0°", 3); row("MINIMUM", "200 ft", 4, C.cyan); row("VIS", s.weather.visibility > 9999 ? "10 km+" : `${Math.round(s.weather.visibility)} m`, 5, C.green); row("CLOUD", s.weather.cloudBase > 3000 ? "NSC" : `${Math.round(s.weather.cloudBase / FT / 10) * 10} ft`, 6, C.green); row("RUNWAY", s.weather.wet ? "WET" : "DRY", 7, s.weather.wet ? C.amber : C.green); row("DIST", s.x < 0 || (inPattern(s) && !s.onGround) ? `${toGo(s).toFixed(1)} NM` : "ON RWY", 9, C.green); row("HEIGHT", `${Math.max(0, Math.round(s.h / FT / 10) * 10)} ft`, 10, C.green);
 }
 
 /** Lower centre screen: the speeds page. */
@@ -96,5 +98,5 @@ export function performance(g, s) {
 /** The windows on the flight control unit, 640 x 70. */
 export function autopilotWindows(g, s) {
   g.fillStyle = "#101418"; g.fillRect(0, 0, 640, 70); const rw = airport(s), window = (x, w, label, value) => { text(g, label, x + w / 2, 10, 11, "#c7d2da", "center"); g.fillStyle = "#050708"; g.fillRect(x, 20, w, 44); text(g, value, x + w / 2, 43, 30, "#e9f4ff", "center"); };
-  window(20, 110, "SPD", String(Math.round((s.mode === "landing" ? targetSpeed(s) : s.speeds.v2) / KT)).padStart(3, "0")); window(150, 110, "HDG", String(compass(s, wantedHeading(s) ?? 0)).padStart(3, "0")); window(330, 150, "ALT", s.mode === "landing" ? "03000" : "05000"); window(500, 120, "V/S", "-----");
+  window(20, 110, "SPD", String(Math.round((s.mode === "landing" ? targetSpeed(s) : s.speeds.v2) / KT)).padStart(3, "0")); window(150, 110, "HDG", String(compass(s, wantedHeading(s) ?? 0)).padStart(3, "0")); window(330, 150, "ALT", s.leg && !s.goAround ? "01500" : s.mode === "landing" ? "03000" : "05000"); window(500, 120, "V/S", "-----");
 }

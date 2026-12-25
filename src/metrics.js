@@ -10,7 +10,7 @@ export const cleaned = (data = {}) => Object.fromEntries([["project", "stormfina
 /** Where in the flight somebody stopped. */
 export function phaseOf(s) {
   if (s.mode === "takeoff") return s.onGround ? "roll" : "climb";
-  if (s.onGround) return "rollout";
+  if (s.onGround) return "rollout"; if (s.leg && s.leg !== "final") return s.leg;
   const ft = s.h / 0.3048; return ft > 1000 ? "above-1000" : ft > 200 ? "above-200" : "below-200";
 }
 export const experience = (flights) => (flights < 1 ? "0" : flights < 5 ? "1-4" : flights < 20 ? "5-19" : "20+");

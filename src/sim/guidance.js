@@ -1,6 +1,7 @@
 import { AIM_X, RUNWAYS } from "../data/runways.js";
 export { ilsDeviation } from "./ils.js";
 import { A350 } from "../data/a350.js";
+import { courseOf, inPattern, joining, patternAction, patternDirector } from "./circuit.js";
 import { managedSpeed } from "./performance.js";
 import { runwayInSight, MINIMUM } from "./weather.js";
 import { stability } from "./stability.js";
@@ -9,6 +10,7 @@ import { DEG, FT, KT, clamp } from "./units.js";
 /** Flight director: the stick deflection that would bring the aircraft back onto the beam. */
 export function flightDirector(s) {
   if (s.onGround) return null;
+  if (s.mode === "landing" && (inPattern(s) || joining(s))) return patternDirector(s);
   if (s.goAround || s.mode === "takeoff") {
     // Hold the climb speed with pitch; keep the wings level and drift back to the centreline.
     const target = s.mode === "takeoff" ? s.speeds.v2 + 12 * KT : managedSpeed(s.mass, 4, s.headwind) + 15 * KT;
@@ -31,7 +33,7 @@ export function flightDirector(s) {
 }
 
 /** The heading to fly now, as an angle from the runway, or null when there is none to follow. */
-export const wantedHeading = (s) => (s.turning ? s.turnTo : null);
+export const wantedHeading = (s) => (s.leg && !s.goAround && !s.onGround && s.leg !== "upwind" && (s.leg !== "final" || joining(s)) ? courseOf(s) : s.turning ? s.turnTo : null);
 /** Magnetic heading, 1 to 360, for an angle from the runway. */
 export const compass = (s, psi) => ((Math.round(RUNWAYS[s.runway].headingMag + psi / DEG) - 1 + 720) % 360) + 1;
 
@@ -48,11 +50,12 @@ export function nextAction(s) {
     }
     if (failed && s.lever < 0.99) return "setThrust";
     if (s.gearDown) return s.h > 8 ? "gearUp" : "holdPitch";
-    if (!failed && s.h > 800 * FT && s.lever > 0.9) return "climbThrust";
+    if (!failed && !s.leg && s.h > 800 * FT && s.lever > 0.9) return "climbThrust";
     if (s.flaps > 0 && s.h > 60 && s.ias > A350.vfe[s.flaps] - 15 * KT) return "flapsUp";
     if (s.turning && !failed && Math.abs(s.turnTo - s.psi) > 12 * DEG) return s.turnTo > 0 ? "turnRight" : "turnLeft";
     return s.turning && Math.abs(s.phi) > 5 * DEG ? "rollOut" : "climb";
   }
+  const leg = patternAction(s); if (leg) return leg;
   if (s.windshear) return s.goAround ? "escape" : "windshear";
   if (s.goAround) {
     if (s.theta < 11 * DEG && s.h < 400) return "goAroundPitch";
@@ -76,9 +79,12 @@ export function nextAction(s) {
   return s.h > 500 * FT && !s.ilsOut ? "followBars" : "lookOut";
 }
 
+const TURNS = ["turnRight", "turnLeft", "legRight", "legLeft", "climbPattern"];
 const LATE_BELOW = { gearDown: 1200, flaps3: 1050, flapsFull: 900, armSpoiler: 700, flareIdle: 18 };
 /** For pilots who only want a reminder when something is late. */
 export function overdue(s, action) {
+  if (TURNS.includes(action)) return true; // the tower says it once; there are no guidance bars to show it
+  if (inPattern(s) && (action === "gearDown" || action === "flaps3")) return s.leg === "base";
   if (action in LATE_BELOW) return s.h < LATE_BELOW[action] * FT;
   return ["goAround", "windshear", "escape", "reject", "climbThrust", "gearUp", "goAroundPitch", "slow", "fast", "flapsUp", "idle", "engineOutGround"].includes(action);
 }

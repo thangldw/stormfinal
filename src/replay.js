@@ -1,8 +1,13 @@
+import { LEGS } from "./sim/circuit.js";
+import { wrap } from "./sim/units.js";
+
 // A flight recorder: 20 samples a second, enough to redraw the flight with the normal renderer and instruments.
 const SMOOTH = ["t", "x", "y", "h", "vx", "vy", "vz", "theta", "phi", "psi", "ias", "iasRate", "gs", "tas", "beta", "nz", "lever", "flapPos", "gear", "spoiler", "reversePos", "brake"];
 const FLAGS = ["autothrust", "onGround", "goAround", "windshear", "spoilerArmed", "reverse", "gearDown", "overspeed"];
 const STICK = ["pitch", "roll", "rudder"]; // added in version 2, after everything else
+const LEG_AT = FLAGS.length + 2; // after the two engines
 const N = SMOOTH.length, EVERY = 6, widthOf = (track) => N + (track.version === 1 ? 6 : 9);
+const PSI = SMOOTH.indexOf("psi");
 const KEEP = new Set(["callout", "touchdown", "bounce", "crash", "engine-failure", "tail-strike", "windshear", "liftoff"]);
 
 export function createRecorder() {
@@ -11,6 +16,7 @@ export function createRecorder() {
     for (const k of SMOOTH) rows.push(s[k]);
     rows.push(s.engines[0].n1, s.engines[1].n1, s.wind.x, s.wind.y, s.flaps);
     let bits = 0; FLAGS.forEach((k, i) => { if (s[k]) bits |= 1 << i; }); s.engines.forEach((e, i) => { if (e.failed) bits |= 1 << (FLAGS.length + i); });
+    if (s.leg) bits |= (LEGS.indexOf(s.leg) + 1) << LEG_AT;
     rows.push(bits, ...STICK.map((k) => s.stick[k]));
   };
   return {
@@ -21,7 +27,7 @@ export function createRecorder() {
     finish(s, meta = {}) {
       write(s);
       const { mode, runway, mass, weather, headwind, speeds = null } = s;
-      return { version: 2, meta, head: { ilsOut: Boolean(s.ilsOut), mode, runway, mass, weather: { ...weather }, headwind, speeds, gust: s.wind.gust }, events, data: Float32Array.from(rows) };
+      return { version: 2, meta, head: { circuit: Boolean(s.circuit), ilsOut: Boolean(s.ilsOut), mode, runway, mass, weather: { ...weather }, headwind, speeds, gust: s.wind.gust }, events, data: Float32Array.from(rows) };
     },
   };
 }
@@ -38,6 +44,8 @@ export function sample(track, t) {
   const s = { ...head, stick: Object.fromEntries(STICK.map((key, i) => [key, track.version === 1 ? 0 : at(N + 6 + i)])), assist: { director: false, autobrake: true }, called: {}, finished: false, crashed: null };
   SMOOTH.forEach((key, i) => { s[key] = at(i); });
   FLAGS.forEach((key, i) => { s[key] = Boolean(bits & (1 << i)); });
+  s.psi = data[a + PSI] + wrap(data[b + PSI] - data[a + PSI]) * k; // the short way round
+  const leg = LEGS[((bits >> LEG_AT) & 7) - 1]; if (leg) { s.leg = leg; s.mode = leg === "upwind" ? "takeoff" : "landing"; }
   s.engines = [0, 1].map((i) => ({ n1: at(N + i), failed: Boolean(bits & (1 << (FLAGS.length + i))) }));
   s.flaps = data[(k === 1 ? b : a) + N + 4];
   s.wind = { x: at(N + 2), y: at(N + 3), z: 0, gx: 0, gy: 0, gz: 0, gust: head.gust };

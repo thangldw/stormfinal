@@ -80,3 +80,8 @@ export function createTakeoff({ mass = 270000, ...rest } = {}) {
   updateWind(s, 0);
   return s;
 }
+
+/** Takeoff, a circuit beside the runway, and a landing. Light enough to land again. */
+export function createCircuit({ mass = 215000, ...rest } = {}) {
+  return Object.assign(createTakeoff({ mass, ...rest }), { circuit: true, leg: "upwind" });
+}

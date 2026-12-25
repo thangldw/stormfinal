@@ -1,8 +1,9 @@
 import { A350 } from "../data/a350.js";
 import { RUNWAYS } from "../data/runways.js";
+import { advance } from "./circuit.js";
 import { spool, thrust, yawMoment } from "./engines.js";
 import { targetSpeed } from "./performance.js";
-import { DEG, DT, FPM, FT, G, KT, RHO, approach, clamp, lerp } from "./units.js";
+import { DEG, DT, FPM, FT, G, KT, RHO, approach, clamp, lerp, wrap } from "./units.js";
 import { MINIMUM } from "./weather.js";
 import { shearDanger, updateWind } from "./wind.js";
 
@@ -75,7 +76,7 @@ function moveControls(s, c, events) {
   if (c.athr && !s.onGround) s.autothrust = !s.autothrust;
   if (c.toga && !(s.onGround && s.mode === "landing")) {
     s.lever = 1; s.autothrust = false; s.reverse = false;
-    if (s.mode === "landing" && !s.goAround) { s.goAround = true; events.push({ type: "go-around" }); }
+    if (s.mode === "landing" && !s.goAround && (!s.leg || s.leg === "final")) { s.goAround = true; events.push({ type: "go-around" }); }
   }
 }
 
@@ -238,6 +239,8 @@ export function step(s, c) {
   s.gs = Math.hypot(s.vx, s.vy);
   s.strut = clamp(-s.h, 0, A350.strutTravel);
 
+  if (advance(s)) events.push({ type: "leg", leg: s.leg });
+  if (s.leg === "final") s.psi = wrap(s.psi); // a whole turn has been flown
   contact(s, hBefore, sinkBefore, overRunway, events);
   callouts(s, hBefore, events);
   outcome(s, rw, events);
@@ -246,7 +249,7 @@ export function step(s, c) {
 
 /** A departure ends on the new heading, or higher up if the turn was never flown. */
 function climbedOut(s) {
-  if (s.mode !== "takeoff" && !s.goAround) return false;
+  if ((s.mode !== "takeoff" || s.leg) && !s.goAround) return false;
   if (s.engines.some((e) => e.failed)) return s.h > 800 * FT;
   if (s.mode !== "takeoff") return s.h > 1500 * FT;
   return s.h > 3500 * FT || (s.h > 1500 * FT && onHeading(s));
@@ -295,7 +298,7 @@ function callouts(s, hBefore, events) {
     if (s.ias > s.speeds.vr) say("ROTATE");
     if (s.lifted && s.h > 8 && s.vz > 1) say("POSITIVE CLIMB");
     // With both engines the departure turns; with one it goes straight ahead.
-    if (s.lifted && s.h > TURN_ABOVE && !s.engines.some((e) => e.failed)) s.turning = true;
+    if (!s.leg && s.lifted && s.h > TURN_ABOVE && !s.engines.some((e) => e.failed)) s.turning = true;
   }
   const over = s.ias > A350.vfe[s.flaps] + 4 * KT || (s.gear > 0.05 && s.ias > A350.vle + 4 * KT);
   if (over && !s.overspeed) events.push({ type: "overspeed" });
@@ -310,6 +313,6 @@ function outcome(s, rw, events) {
     const rolling = s.mode === "landing" ? s.gs < 60 * KT : s.lever < 0.05 && s.called["ONE HUNDRED"] && s.gs < 3 * KT;
     if (rolling && s.touched) return end(s, events, "stopped");
   } else if (climbedOut(s)) return end(s, events, "climbed");
-  else if (s.mode === "landing" && !s.goAround && !s.touched && s.x > rw.length) return end(s, events, "missed");
-  if (Math.abs(s.y) > (s.turning ? 9000 : 2500) || s.h < -3) crash(s, s.h < -3 ? "impact" : "lost", events);
+  else if (s.mode === "landing" && !s.goAround && !s.touched && (!s.leg || s.leg === "final") && s.x > rw.length) return end(s, events, "missed");
+  if (Math.abs(s.y) > (s.turning || s.leg ? 9000 : 2500) || Math.abs(s.x) > 22000 || s.h < -3) crash(s, s.h < -3 ? "impact" : "lost", events);
 }

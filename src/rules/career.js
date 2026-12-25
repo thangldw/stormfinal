@@ -2,9 +2,9 @@ import { MISSIONS } from "../data/missions.js";
 
 /** Stars needed for each rank; all but the last also open three missions. */
 export const RANK_STARS = [0, 4, 9, 15, 23, 32, 46];
-/** The group after the ranks holds the destinations. */
-export const DESTINATION = 6;
-const needed = (group) => (group === DESTINATION ? 4 : RANK_STARS[group]);
+/** The groups after the ranks hold the destinations and the full circuits. */
+export const DESTINATION = 6, CIRCUITS = 7;
+const needed = (group) => (group >= DESTINATION ? 4 : RANK_STARS[group]);
 export const RECENT = 12;
 
 export const totalStars = (best) => MISSIONS.reduce((n, m) => n + (best[m.id]?.stars ?? 0), 0);

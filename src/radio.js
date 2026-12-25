@@ -1,5 +1,6 @@
 import { RUNWAYS } from "./data/runways.js";
 import { FT, KT, DEG } from "./sim/units.js";
+import { inPattern, sideOf, toTurn } from "./sim/circuit.js";
 import { compass, wantedHeading } from "./sim/guidance.js";
 import { runwayInSight } from "./sim/weather.js";
 import { stability } from "./sim/stability.js";
@@ -22,23 +23,29 @@ export function createRadio() {
     observe(s, events = []) {
       const out = [], rw = RUNWAYS[s.runway], once = (key, who, text, say = text) => { if (!done.has(key)) { done.add(key); out.push({ who, text, say }); } };
       const strip = `runway ${digits(rw.number, 2)} ${SIDES[rw.side] ?? ""}`.trim(), short = `runway ${rw.number}${rw.side}`, w = windReport(s), feet = s.h / FT;
-      const cleared = (what) => { once("clear", "tower", `Stormfinal 12, ${rw.name} Tower, ${w.text}, ${short}, cleared ${what}`, `${CALLSIGN}, tower, ${w.say}, ${strip}, cleared ${what}`); };
+      const cleared = (what) => { once(`clear${what}`, "tower", `Stormfinal 12, ${rw.name} Tower, ${w.text}, ${short}, cleared ${what}`, `${CALLSIGN}, tower, ${w.say}, ${strip}, cleared ${what}`); };
       if (s.mode === "landing" && !s.goAround) {
-        if (s.t > 2) cleared("to land"); if (s.t > 9) once("read", "copilot", `Cleared to land ${short}, Stormfinal 12`, `cleared to land, ${strip}, ${CALLSIGN}`);
+        const round = inPattern(s), way = sideOf(s) > 0 ? "right" : "left";
+        if (round) {
+          if (s.leg === "crosswind") once("join", "tower", `Stormfinal 12, make ${way} traffic ${short}, maintain 1,500 feet`, `${CALLSIGN}, make ${way} traffic, ${strip}, maintain one thousand five hundred feet`);
+          if (s.leg === "downwind" && s.x < 2000 && Math.abs(toTurn(s)) < 0.2) once("downwind", "copilot", `${way === "right" ? "Right" : "Left"} downwind ${short}, Stormfinal 12`, `${way} downwind, ${strip}, ${CALLSIGN}`);
+          if (s.leg === "base") cleared("to land");
+        } else if (s.leg ? s.leg === "final" : s.t > 2) cleared("to land");
+        if (!round && s.t > 9 && done.has("clearto land")) once("readland", "copilot", `Cleared to land ${short}, Stormfinal 12`, `cleared to land, ${strip}, ${CALLSIGN}`);
         if (was && !s.onGround) {
-          if (s.gearDown && !was.gearDown) once("gear", "copilot", "Gear down"); if (s.gear > 0.99 && was.gear <= 0.99) once("green", "copilot", "Three greens");
+          if (s.gearDown && !was.gearDown) once("geardown", "copilot", "Gear down"); if (s.gear > 0.99 && was.gear <= 0.99) once("green", "copilot", "Three greens");
           if (s.flaps > was.flaps) once(`flaps${s.flaps}`, "copilot", s.flaps === 4 ? "Flaps full" : `Flaps ${s.flaps}`);
           if (s.gear > 0.99 && s.flaps === 4 && s.spoilerArmed && feet > 550) once("list", "copilot", "Landing checklist complete");
-          if (feet < 900 && feet > 230 && runwayInSight(s)) once("sight", "copilot", "Runway in sight");
+          if (!round && feet < 900 && feet > 230 && runwayInSight(s)) once("sight", "copilot", "Runway in sight");
           if (was.h / FT > 520 && feet <= 520) { const bad = Object.values(stability(s)).filter((v) => !v).length; once("gate", "copilot", bad ? "Not stable" : "Stable"); }
         }
         if (s.onGround && s.gs < 32 && s.gs > 8) once("off", "tower", "Stormfinal 12, welcome. Vacate right, contact Ground one two one decimal seven", `${CALLSIGN}, welcome. Vacate right, contact ground, one two one decimal seven`);
       }
       if (s.mode === "takeoff") {
-        if (s.t > 0.8) cleared("for takeoff"); if (s.gs > 8) once("read", "copilot", "Thrust set");
+        if (s.t > 0.8) cleared("for takeoff"); if (s.gs > 8) once("set", "copilot", "Thrust set");
         const failed = s.engines.some((e) => e.failed); if (!s.onGround && s.vz > 2 && feet > 60) once("up", "copilot", failed ? "Positive climb, engine out" : "Positive climb");
         if (!s.gearDown && was?.gearDown) once("gear", "copilot", "Gear up"); if (!failed && s.turning) { const to = compass(s, wantedHeading(s)), way = s.turnTo > 0 ? "right" : "left"; once("turn", "tower", `Stormfinal 12, turn ${way} heading ${String(to).padStart(3, "0")}`, `${CALLSIGN}, turn ${way}, heading ${digits(to, 3)}`); }
-        if (!s.onGround && feet > (failed ? 700 : 1250)) once("away", "tower", failed ? "Stormfinal 12, we see you. Emergency services standing by" : "Stormfinal 12, contact Departure. Good flight", failed ? `${CALLSIGN}, emergency services standing by` : `${CALLSIGN}, contact departure. Good flight`);
+        if (!s.leg && !s.onGround && feet > (failed ? 700 : 1250)) once("away", "tower", failed ? "Stormfinal 12, we see you. Emergency services standing by" : "Stormfinal 12, contact Departure. Good flight", failed ? `${CALLSIGN}, emergency services standing by` : `${CALLSIGN}, contact departure. Good flight`);
         if (s.onGround && was && s.gs < 25 && was.gs >= 25) once("stop", "tower", "Stormfinal 12, roger, hold position. Assistance on the way", `${CALLSIGN}, roger, hold position. Assistance is on the way`);
       }
       if (events.some((e) => e.type === "go-around")) { once("around", "copilot", "Going around, flaps"); once("vector", "tower", "Stormfinal 12, fly runway heading, climb 3,000 feet", `${CALLSIGN}, fly runway heading, climb three thousand feet`); }

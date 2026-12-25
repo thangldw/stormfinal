@@ -19,9 +19,10 @@ import { createRecorder, duration, sample, touchAt, touchesOf } from "./replay.j
 import { loadReplay, saveReplay } from "./replay-store.js";
 import { nextMission, recordFlight } from "./rules/career.js";
 import { ASSIST_FACTOR, createJudge } from "./rules/judge.js";
+import { createCircuitJudge } from "./rules/circuit-judge.js";
 import { createTakeoffJudge } from "./rules/takeoff-judge.js";
 import { nextAction, overdue } from "./sim/guidance.js";
-import { createLanding, createTakeoff } from "./sim/state.js";
+import { createCircuit, createLanding, createTakeoff } from "./sim/state.js";
 import { step } from "./sim/step.js";
 import { DEG, FT, KT } from "./sim/units.js";
 import { loadProgress, saveProgress } from "./storage.js";
@@ -56,6 +57,7 @@ function create(o, { seed, day, first = true, level = 1 }, approach) {
   if (o.mission === "daily") return createDaily(day, approach, assist);
   if (o.mission) return createMission(MISSIONS.find((m) => m.id === o.mission), seed, approach, first, assist);
   const common = { runway: o.runway, seed: seed + approach, wind: WINDS[o.wind], weather: freeWeather(o.time, o.sky), assist };
+  if (o.mode === "circuit" && approach === 1) return createCircuit(common);
   return o.mode === "takeoff" ? createTakeoff(common) : createLanding(common);
 }
 const reported = ({ cross, head }) => `WIND ${head || cross ? `${head >= 0 ? "HEAD" : "TAIL"} ${Math.round(Math.abs(head) / KT)}  ${cross > 0 ? "R" : "L"} ${Math.round(Math.abs(cross) / KT)}` : "CALM"}`;
@@ -100,9 +102,9 @@ export default function App() {
     // A new run on the ladder begins at the last checkpoint; starting over in the middle of one goes back to it too
     const rung = theirs?.level ?? level ?? startRung(phase === "menu" || !g.level ? best.ladder ?? 0 : g.level - 1);
     Object.assign(g, { options: o, dare: theirs, level: rung, seed: theirs?.seed ?? Math.floor(Math.random() * 1e6), day: theirs?.day ?? dayId(Date.now()), first: theirs ? theirs.first : !best.best[o.mission], approach: theirs?.approach ?? 1, seconds: 0, clock: createClock(), rec: createRecorder(), radio: createRadio(), touches: [], ghost: theirs?.ghost ?? null, replay: null });
-    g.from = g.approach; g.s = create(o, g, g.approach); g.judge = (g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); g.world.look(0, 0); if (tip.current) tip.current.hidden = true; const mine = g.s;
-    metrics.begin({ mission: theirs ? "challenge" : o.mission ?? "free", help: o.help, mode: mine.mode, device: deviceRef.current, flown: experience(best.log.landings + best.log.takeoffs + best.log.failed) });
-    if (!theirs && o.ghost && o.mission && o.mission !== "ladder") loadReplay(o.mission).then((t) => { if (t && g.s === mine && t.head.mode === mine.mode && t.head.runway === mine.runway && (o.mission !== "daily" || t.meta.day === g.day)) g.ghost = ghostOf(t); });
+    g.from = g.approach; g.s = create(o, g, g.approach); g.judge = (g.s.circuit || o.mode === "circuit" ? createCircuitJudge : g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); g.world.look(0, 0); if (tip.current) tip.current.hidden = true; const mine = g.s;
+    metrics.begin({ mission: theirs ? "challenge" : o.mission ?? "free", help: o.help, mode: mine.circuit ? "circuit" : mine.mode, device: deviceRef.current, flown: experience(best.log.landings + best.log.takeoffs + best.log.failed) });
+    if (!theirs && o.ghost && o.mission && o.mission !== "ladder") loadReplay(o.mission).then((t) => { if (t && g.s === mine && (mine.circuit ? t.head.circuit : !t.head.circuit && t.head.mode === mine.mode) && t.head.runway === mine.runway && (o.mission !== "daily" || t.meta.day === g.day)) g.ghost = ghostOf(t); });
     g.audio.setMuted(o.muted); g.audio.start();
     g.inputs.dispose(); g.inputs = createInputs(window, { invertPitch: o.invert, gamepads }); g.inputs.pad.poll(); g.inputs.releaseAll(); // whatever started the flight must not act in it
     document.activeElement?.blur?.();
@@ -189,7 +191,7 @@ export default function App() {
       }
       g.audio.update(s); g.onLever?.(s.lever);
       if (s.finished && s.goAround && !s.crashed) {
-        const good = g.judge.nextApproach(); g.approach++; g.seconds += s.t;
+        const good = g.judge.nextApproach(); g.approach++; g.seconds += s.t; if (s.circuit) g.ghost = null;
         g.s = create(g.options, g, g.approach); g.rec = createRecorder(); g.radio = createRadio(); g.touches = []; g.inputs.releaseAll();
         flash("note", setNotice, { calm: true, text: ["notice", good ? "goodGoAround" : "goAround"] }, 4500);
       } else if (s.finished) act.current.finish(s);

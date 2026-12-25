@@ -5,7 +5,7 @@ import { RUNWAYS } from "./runways.js";
 
 // A flight that fits in a link: the same wind, weather and failures, the score to beat, and the sender's flight as a ghost.
 // The link comes from outside, so everything in it is checked. Scores in it are friendly claims, not proof.
-export const FREE = { mode: ["landing", "takeoff"], runway: Object.keys(RUNWAYS), wind: ["calm", "cross", "gust", "storm"], sky: ["clear", "rain", "storm", "low"], time: ["day", "dawn", "dusk", "night"] };
+export const FREE = { mode: ["landing", "takeoff", "circuit"], runway: Object.keys(RUNWAYS), wind: ["calm", "cross", "gust", "storm"], sky: ["clear", "rain", "storm", "low"], time: ["day", "dawn", "dusk", "night"] };
 // Links made before the time of day had its own choice carry it in place of the weather.
 const separate = (o) => (o.length !== 4 ? o : FREE.time.includes(o[3]) ? [...o.slice(0, 3), "clear", o[3]] : [...o, "day"]);
 const whole = (v, most) => Number.isInteger(v) && v >= 0 && v <= most;
@@ -14,7 +14,7 @@ export function encodeChallenge({ mission, options, seed, day, first, approach, 
   const c = { v: 1, m: mission ?? 0, s: seed, a: approach, p: judged.score, r: judged.stars };
   if (!mission) c.o = [options.mode, options.runway, options.wind, options.sky, options.time];
   if (mission === "daily") c.d = day; if (mission === "ladder") c.l = level; if (first) c.f = 1; if (judged.touchdown) c.t = Math.round(judged.touchdown.fpm);
-  return `${btoa(JSON.stringify(c)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "")}.${packGhost(track)}`;
+  return `${btoa(JSON.stringify(c)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "")}.${track.head.circuit ? "" : packGhost(track)}`;
 }
 
 export function decodeChallenge(text) {

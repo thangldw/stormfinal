@@ -1,10 +1,10 @@
 import { dailyFlight, dayId } from "../data/daily.js";
 import { startRung } from "../data/ladder.js";
 import { MISSIONS } from "../data/missions.js";
-import { DESTINATION, RANK_STARS, isOpen, streakOn, totalStars } from "../rules/career.js";
+import { CIRCUITS, DESTINATION, RANK_STARS, isOpen, streakOn, totalStars } from "../rules/career.js";
 import { Stars } from "./bits.jsx";
 
-const GROUPS = [0, 1, DESTINATION, 2, 3, 4, 5], picture = (id) => `${import.meta.env.BASE_URL}missions/${id}.webp`;
+const GROUPS = [0, 1, CIRCUITS, DESTINATION, 2, 3, 4, 5], picture = (id) => `${import.meta.env.BASE_URL}missions/${id}.webp`;
 const light = (w) => (w.night ? "night" : w.time ?? (w.rain ? "rain" : "day"));
 
 /** The mission picture closest to today's flight: the same airport, and the same light if there is one. */
@@ -32,10 +32,10 @@ export default function Roster({ L, best, id, set, dare, today, now, progress, l
         {flight(null, ui.free, ui.freeAbout, "visual", { kind: "half" })}
       </div>
       {GROUPS.map((g) => {
-        const group = MISSIONS.slice(g * 3, g * 3 + 3), need = g === DESTINATION ? 4 : RANK_STARS[g], open = group.some((m) => isOpen(best, m)), won = group.reduce((n, m) => n + (best[m.id]?.stars ?? 0), 0);
+        const group = MISSIONS.slice(g * 3, g * 3 + 3), need = g >= DESTINATION ? 4 : RANK_STARS[g], open = group.some((m) => isOpen(best, m)), won = group.reduce((n, m) => n + (best[m.id]?.stars ?? 0), 0);
         return (
           <section key={g} aria-labelledby={`group-${g}`} className={open ? "group" : "group locked"}>
-            <h2 id={`group-${g}`}>{!open && <Lock />}{g === DESTINATION ? ui.destination : L.ranks[g]}<small>{open ? `${won}/9` : `${Math.min(have, need)}/${need}`} <i aria-hidden="true">★</i></small></h2>
+            <h2 id={`group-${g}`}>{!open && <Lock />}{g === CIRCUITS ? ui.circuits : g === DESTINATION ? ui.destination : L.ranks[g]}<small>{open ? `${won}/9` : `${Math.min(have, need)}/${need}`} <i aria-hidden="true">★</i></small></h2>
             {open ? group.map((m) => (isOpen(best, m)
               ? flight(m.id, L.missions[m.id][0], `${L.modes[m.mode]}, ${L.runways[m.runway]}`, m.id, { stars: best[m.id]?.stars ?? 0 })
               : <div key={m.id} className="flight shut"><img src={picture(m.id)} alt="" /><span className="name">{L.missions[m.id][0]}</span><span className="about">{ui.locked(need)}</span></div>))

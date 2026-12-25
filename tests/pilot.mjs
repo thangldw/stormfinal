@@ -3,9 +3,11 @@ import { neutralControls, step } from "../src/sim/step.js";
 import { FT, KT, DEG, clamp } from "../src/sim/units.js";
 import { runwayInSight } from "../src/sim/weather.js";
 import { A350 } from "../src/data/a350.js";
-import { flightDirector } from "../src/sim/guidance.js";
+import { joining } from "../src/sim/circuit.js";
+import { flightDirector, nextAction } from "../src/sim/guidance.js";
 import { createTakeoffJudge } from "../src/rules/takeoff-judge.js";
 import { createMission } from "../src/data/missions.js";
+import { createCircuitJudge } from "../src/rules/circuit-judge.js";
 import { createJudge } from "../src/rules/judge.js";
 import { vapp } from "../src/sim/performance.js";
 
@@ -78,11 +80,29 @@ export function flyTakeoff(s, { abortAt = null, rudderHelp = true, maxSeconds = 
 
 export function flyMission(mission, seed, assistLevel = "captain", first = true) {
   if (mission.mode === "takeoff") { const s = createMission(mission, seed, 1, first), j = createTakeoffJudge({ assistLevel }); flyTakeoff(s, { onEvents: j.observe }); return { result: j.result(s), approaches: 1, s }; }
-  const judge = createJudge({ assistLevel });
+  const judge = (mission.mode === "circuit" ? createCircuitJudge : createJudge)({ assistLevel });
   for (let n = 1; ; n++) {
     const s = createMission(mission, seed, n, first);
-    const { events } = flyLanding(s, { decide: true, onEvents: judge.observe });
+    const round = Boolean(s.circuit); if (round) flyCircuit(s, { onEvents: judge.observe });
+    const { events } = flyLanding(s, { decide: true, onStep: round ? (q, c) => { if (!q.onGround) { c.gear = false; c.flapsDown = q.flaps < 4 && Math.round(q.t * 120) % 240 === 0; c.spoiler = !q.spoilerArmed; } } : undefined, onEvents: judge.observe });
     if (events.at(-1).type === "climbed" && s.goAround && n < 5) { judge.nextApproach(); continue; }
     return { result: judge.result(s), approaches: n, s };
   }
+}
+
+/** Takes off, follows the flight director around the circuit, then lands with the landing pilot. */
+export function flyCircuit(s, { onEvents, bars = true } = {}) {
+  const legs = [], prompts = new Set(); let highest = 0;
+  for (let i = 0; i < 600 * 120 && !s.finished; i++) {
+    const c = neutralControls(), a = nextAction(s); prompts.add(a);
+    if (s.mode === "takeoff" && s.onGround) { c.lever = 1; c.rudder = clamp(-s.y * 0.04 - s.vy * 0.2 - s.psi * 5 - s.r * 4, -1, 1); if (s.ias >= s.speeds.vr) c.pitch = clamp((3 * DEG - s.q) * 14, 0, 1) * (s.theta < 9 * DEG ? 1 : 0); }
+    else {
+      const fd = flightDirector(s); if (fd && bars) { c.pitch = fd.pitch; c.roll = fd.roll; }
+      if (s.mode === "takeoff") c.lever = 1; else if (!s.autothrust) c.athr = true;
+      if (a === "gearUp" || a === "gearDown") c.gear = true;
+      if (s.leg === "final" && s.gearDown && !joining(s) && s.h < 330) break;
+    }
+    const now = step(s, c); onEvents?.(s, now, a); for (const e of now) if (e.type === "leg") legs.push({ leg: e.leg, t: s.t, x: s.x, y: s.y, h: s.h }); highest = Math.max(highest, s.h);
+  }
+  return { legs, prompts, highest };
 }

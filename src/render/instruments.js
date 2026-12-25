@@ -1,5 +1,6 @@
 import { A350 } from "../data/a350.js";
 import { AIM_X, RUNWAYS } from "../data/runways.js";
+import { inPattern } from "../sim/circuit.js";
 import { compass, flightDirector, ilsDeviation, wantedHeading } from "../sim/guidance.js";
 import { targetSpeed, vls } from "../sim/performance.js";
 import { DEG, FPM, FT, KT, clamp, wrap } from "../sim/units.js";
@@ -18,7 +19,7 @@ function diamond(g, x, y, r, color) { g.strokeStyle = color; g.lineWidth = 2; g.
 /** Primary flight display, drawn in a 400 x 300 box. */
 function pfd(g, s) {
   const cx = 186, cy = 150, R = 84, k = 5.2; // px per degree of pitch
-  const pitch = s.theta / DEG, kt = s.ias / KT, ft = Math.max(0, s.h / FT), landing = s.mode === "landing";
+  const pitch = s.theta / DEG, kt = s.ias / KT, ft = Math.max(0, s.h / FT), landing = s.mode === "landing", round = landing && inPattern(s);
   g.fillStyle = "#05070a"; g.fillRect(0, 0, 400, 300);
   g.save(); g.beginPath(); g.roundRect(cx - 78, cy - 92, 156, 184, 26); g.clip();
   g.save(); g.translate(cx, cy); g.rotate(-s.phi); g.translate(0, pitch * k);
@@ -73,8 +74,8 @@ function pfd(g, s) {
   if (Math.abs(fpm) > 200) { g.fillStyle = "#05070a"; g.fillRect(364, vy - (fpm < 0 ? -3 : 17), 24, 14); text(g, String(Math.round(Math.abs(fpm) / 100)).padStart(2, "0"), 376, vy + (fpm < 0 ? 10 : -10), 13, vsColor, "center"); }
 
   // ILS scales
-  if (landing && s.ilsOut && !s.goAround) { text(g, "G/S", 279, cy, 13, C.red, "center"); text(g, "LOC", cx, 252, 13, C.red, "center"); }
-  else if (landing && !s.goAround) {
+  if (landing && !round && s.ilsOut && !s.goAround) { text(g, "G/S", 279, cy, 13, C.red, "center"); text(g, "LOC", cx, 252, 13, C.red, "center"); }
+  else if (landing && !round && !s.goAround) {
     const d = ilsDeviation(s);
     for (const q of [-2, -1, 1, 2]) { g.strokeStyle = C.white; g.lineWidth = 1.4; g.beginPath(); g.arc(279, cy + q * 32, 2.6, 0, 7); g.stroke(); g.beginPath(); g.arc(cx + q * 32, 252, 2.6, 0, 7); g.stroke(); }
     line(g, C.yellow, 2.5, 272, cy, 286, cy); line(g, C.yellow, 2.5, cx, 245, cx, 259);
@@ -91,8 +92,8 @@ function pfd(g, s) {
   // Mode line
   line(g, C.grey, 1, 110, 8, 110, 34); line(g, C.grey, 1, 206, 8, 206, 34); line(g, C.grey, 1, 288, 8, 288, 34);
   text(g, s.autothrust ? "SPEED" : s.lever > 0.98 ? "TOGA" : s.lever < 0.02 ? "IDLE" : "MAN THR", 60, 20, 13, s.autothrust ? C.green : C.white, "center");
-  text(g, s.mode === "takeoff" || s.goAround ? "SRS" : s.onGround ? "ROLL OUT" : s.h < 50 * FT ? "FLARE" : s.ilsOut ? "VISUAL" : "G/S", 158, 20, 13, C.green, "center");
-  text(g, s.mode === "takeoff" ? "RWY" : s.goAround ? "GA TRK" : s.ilsOut ? "" : "LOC", 247, 20, 13, C.green, "center");
+  text(g, round ? "ALT" : s.mode === "takeoff" || s.goAround ? "SRS" : s.onGround ? "ROLL OUT" : s.h < 50 * FT ? "FLARE" : s.ilsOut ? "VISUAL" : "G/S", 158, 20, 13, C.green, "center");
+  text(g, round ? "NAV" : s.mode === "takeoff" ? "RWY" : s.goAround ? "GA TRK" : s.ilsOut ? "" : "LOC", 247, 20, 13, C.green, "center");
   text(g, s.assist.director !== false ? "1FD2" : "", 340, 13, 11); text(g, s.autothrust ? "A/THR" : "", 340, 27, 11);
 }
 

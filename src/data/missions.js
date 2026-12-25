@@ -1,4 +1,4 @@
-import { createLanding, createTakeoff } from "../sim/state.js";
+import { createCircuit, createLanding, createTakeoff } from "../sim/state.js";
 import { FT, KT } from "../sim/units.js";
 
 // Titles and briefs are in src/ui/lang. Order and content follow section 7 of the design; ids are stable because best scores are stored under them.
@@ -29,6 +29,10 @@ export const MISSIONS = [
   { id: "danang", number: 19, mode: "landing", runway: DAD, mass: 210000, wind: { cross: 4 * KT, head: 5 * KT }, weather: { time: "dawn", visibility: 26000 } },
   { id: "danang-bay", number: 20, mode: "takeoff", runway: DAD, mass: 278000, wind: { cross: 8 * KT, head: 5 * KT, gust: 2 * KT }, weather: { time: "dusk", visibility: 26000 } },
   { id: "danang-night", number: 21, mode: "landing", runway: DAD, mass: 218000, wind: { cross: 15 * KT, head: 6 * KT, gust: 5 * KT }, weather: { night: true, visibility: 20000 } },
+  // Full circuits: takeoff, four turns and a landing
+  { id: "circuit-haneda", number: 22, mode: "circuit", runway: HND, mass: 208000, wind: { head: 5 * KT }, weather: {} },
+  { id: "circuit-danang", number: 23, mode: "circuit", runway: DAD, mass: 212000, wind: { cross: 8 * KT, head: 6 * KT, gust: 2 * KT }, weather: { time: "dusk", visibility: 28000 } },
+  { id: "circuit-storm", number: 24, mode: "circuit", runway: HAN, mass: 218000, wind: { cross: -14 * KT, head: 8 * KT, gust: 6 * KT }, weather: { cloudBase: 2100 * FT, visibility: 14000, wet: true, rain: 0.6, thunder: true, night: true }, help: "officer" },
 ];
 const HELP = ["student", "officer", "captain"];
 /** The help actually given: a hard mission can ask for less than the player chose. */
@@ -58,5 +62,6 @@ export function missionFlight(mission, seed, approach = 1, first = true) {
 
 export function createMission(mission, seed, approach, first, assist = {}) {
   const options = { ...missionFlight(mission, seed, approach, first), assist };
+  if (mission.mode === "circuit" && approach === 1) return createCircuit(options); // after a go-around only the approach is flown again
   return mission.mode === "takeoff" ? createTakeoff(options) : createLanding(options);
 }
