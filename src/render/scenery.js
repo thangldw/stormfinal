@@ -52,7 +52,7 @@ export async function loadScenery({ code, group, renderer, air, glsl, at, lights
   const photos = {}, levels = LEVELS[code]; let dropped = false;
   const uniforms = { ...air, ...Object.fromEntries(FIRST.map((k) => [k, { value: null }])), ...Object.fromEntries(levels.map((l, i) => [`l${i}`, { value: new THREE.Vector3(...l) }])) };
   uniforms.near = { value: null }; uniforms.sharp = { value: 0 }; uniforms.l3 = { value: new THREE.Vector4(...(fine ?? [0, 0, 1, 1])) };
-  const HEAD = `uniform vec3 sun, haze; uniform float time, density, overcast, night, golden, glowing; ${NOISE} ${HAZED} ${GROUND}`;
+  const HEAD = `uniform vec3 sun, haze; uniform float time, density, overcast, night, golden, glowing, snow; ${NOISE} ${HAZED} ${GROUND}`;
   const TAIL = "gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n";
   const [x0, y0, side] = levels[0];
   const heightAt = (x, y) => {
@@ -97,6 +97,8 @@ export async function loadScenery({ code, group, renderer, air, glsl, at, lights
           if (around > 0.0) { float clump = fbm(w.xz * vec2(1.1, 0.9)), blades = 0.5, grain = 0.5; if (close > 0.0) { blades = noise(w.xz * vec2(9.0, 5.0)) * 0.6 + noise(w.xz * 23.0) * 0.4; grain = noise(w.xz * 14.0) * 0.5 + noise(w.xz * 3.1) * 0.5; }
           c *= 1.0 + mix((grain - 0.5) * 0.24 * close, (clump - 0.5) * 0.55 * around + (blades - 0.5) * 0.6 * close, leafy);
           vec2 slab = abs(fract(w.xz / 7.5) - 0.5) * 7.5;  c *= 1.0 - 0.16 * pale * around * (1.0 - leafy) * clamp(smoothstep(3.75 - thin.x, 3.75, slab.x) + smoothstep(3.75 - thin.y, 3.75, slab.y), 0.0, 1.0); }
+          // Snow lies on fields and level ground, thinner on what people clear and drive on
+          if (snow > 0.0) { float patchy = fbm(w.xz * 0.021) * 0.6 + fbm(w.xz * 0.19) * 0.4, road = max(pale * (1.0 - leafy), clear) * 0.45; c = mix(c, vec3(0.80,0.85,0.92) * (0.93 + 0.14 * patchy), snow * smoothstep(0.10, 0.42, patchy + 0.12) * (0.94 - road) * smoothstep(0.55, 0.85, n.y)); }
           float day = max(dot(n, sun), 0.0) / max(sun.y, 0.24); c *= mix(mix(0.45 + 0.55 * day, 1.0, 0.25), 0.55, overcast) * 0.86; c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), ${{ HND: "0.04", HAN: "0.30", DAD: "0.16" }[code]} + 0.2 * overcast); c *= mix(vec3(1.0), vec3(1.02,0.80,0.72), golden * (1.0 - overcast));
           c *= mix(vec3(1.0), vec3(0.016, 0.019, 0.030), night); float town = smoothstep(0.05, 0.0, max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b))) * smoothstep(0.03, 0.12, g.g); if (night > 0.0) c += vec3(1.0,0.62,0.30) * town * fbm(w.xz * 0.006) * 0.035 * night * (1.0 - around);
           float wet = smoothstep(0.50, 0.60, g.a) * step(w.y, 400.0); if (wet > 0.0) c = mix(c, waterColor(w, v, dist, ${code !== "HAN" ? "vec3(0.030,0.105,0.140)" : "mix(vec3(0.05,0.09,0.08), g.rgb, 0.6)"}), wet);
@@ -107,7 +109,7 @@ export async function loadScenery({ code, group, renderer, air, glsl, at, lights
     // Buildings: roofs take their colour from the photo, walls get floors and windows
     const shade = `varying vec3 w, nn; varying vec4 q; ${HEAD}
       void main(){ float dist = distance(cameraPosition, w); vec3 n = normalize(nn); vec3 c; float glow = 0.0;
-        if (n.y > 0.5) c = ground(w.xz).rgb * 0.8;
+        if (n.y > 0.5) c = mix(ground(w.xz).rgb * 0.8, vec3(0.74,0.79,0.86), snow * 0.88);
         else { vec3 own = ground(q.xy).rgb; float grey = dot(own, vec3(0.33)); float s = hash(floor(q.xy * 0.37)); c = mix(vec3(grey), own, 0.35) * 0.4 + mix(vec3(0.24,0.23,0.22), vec3(0.62,0.60,0.56), s) * 0.5;
           if (q.w > 60.0 && s > 0.45) c = mix(c, vec3(0.16,0.21,0.26), 0.7);
           float along = dot(w.xz, vec2(-n.z, n.x)); vec2 cell = vec2(along / 3.2, q.z / 3.5), id = floor(cell), f = fract(cell); float seen = 1.0 - smoothstep(0.35, 0.9, max(fwidth(cell.x), fwidth(cell.y)));
@@ -179,7 +181,7 @@ export async function loadScenery({ code, group, renderer, air, glsl, at, lights
     // Traffic: one airliner landing on the parallel runway every two minutes, one taxiing home
     const fleet = buildJets(code === "HND" ? [...parked, [0, 0, 0, 1, 2], [0, 0, 0, 0.9, 5]] : parked, at); land.add(fleet.group); yield;
     const old = group.userData.update; group.userData.update = (t, weather, camera) => {
-      old?.(t, weather); for (const b of blocks) if (b.cast) b.cast.visible = casting && camera.position.distanceTo(b.middle) - b.reach < 7000;
+      old?.(t, weather); const frost = air.snow.value; leaves.color.setRGB(1 + 7 * frost, 1 + 3.7 * frost, 1 + 5.8 * frost); for (const b of blocks) if (b.cast) b.cast.visible = casting && camera.position.distanceTo(b.middle) - b.reach < 7000;
       for (const w of woodland) w.geometry = camera.position.distanceTo(w.boundingSphere.center) - w.boundingSphere.radius < (plainTrees ? 300 : 1200) ? tree : bush; fleet.shade.opacity = 0.36 * (1 - air.overcast.value) * (1 - air.night.value) * (1 - 0.5 * air.golden.value); if (code !== "HND") return;
       const q = (t + 48) % 125, touch = -290, v = 72, x = q < 95 ? -7000 + v * q : 0, rolled = x - touch, s = rolled < 0 ? x : 0;
       if (q < 95 && rolled < 0) fleet.move(parked.length, x, 1699, -s < 0 ? 0 : Math.max(0, (touch - x) * 0.0524), 0, 0.06); else { const u = Math.min(q - (touch + 7000) / v, 50); fleet.move(parked.length, touch + v * u - (0.5 * v * u * u) / 50, 1699, 0, 0); }
@@ -203,8 +205,8 @@ export async function loadScenery({ code, group, renderer, air, glsl, at, lights
     yield; const ridge = new THREE.BufferGeometry(); ridge.setAttribute("position", new THREE.BufferAttribute(peaks, 3)); ridge.setAttribute("extra", new THREE.BufferAttribute(extra, 2)); ridge.setIndex(faces); ridge.computeVertexNormals(); yield;
     const rock = new THREE.ShaderMaterial({
       uniforms: air, side: THREE.DoubleSide, vertexShader: "attribute vec2 extra; varying vec2 k; varying vec3 nn, w; void main(){ w = position; k = extra; nn = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `varying vec2 k; varying vec3 nn, w; uniform vec3 sun, haze; uniform float night, golden, overcast; ${NOISE} ${TINTED}
-        void main(){ if (k.x < 2.0) discard; vec3 n = normalize(nn); if (n.y < 0.0) n = -n; vec3 c = mix(vec3(0.10,0.15,0.12), vec3(0.20,0.19,0.18), smoothstep(900.0, 2200.0, k.x)); c = mix(c, vec3(1.9,1.92,1.98), smoothstep(${code === "HND" ? "1900.0, 2500.0" : "5000.0, 6000.0"}, k.x));
+      fragmentShader: `varying vec2 k; varying vec3 nn, w; uniform vec3 sun, haze; uniform float night, golden, overcast, snow; ${NOISE} ${TINTED}
+        void main(){ if (k.x < 2.0) discard; vec3 n = normalize(nn); if (n.y < 0.0) n = -n; vec3 c = mix(vec3(0.10,0.15,0.12), vec3(0.20,0.19,0.18), smoothstep(900.0, 2200.0, k.x)); c = mix(c, vec3(1.9,1.92,1.98), smoothstep(${code === "HND" ? "1900.0, 2500.0" : "5000.0, 6000.0"}, k.x)); c = mix(c, vec3(0.80,0.85,0.92), snow * 0.8);
           c *= 0.55 + 0.75 * max(dot(n, sun), 0.0) ; float veil = 1.0 - exp(-k.y / 130000.0) * 0.92; veil *= mix(0.92, 0.38, smoothstep(100.0, 2500.0, k.x)); c = mix(c * (1.0 - night * 0.97), tinted(w - cameraPosition) * mix(mix(vec3(0.55,0.70,0.90), vec3(0.50,0.46,0.66), golden), vec3(1.0), veil * veil), veil); ${TAIL} }`,
     });
     rock.color = new THREE.Color(); const range = add(new THREE.Mesh(ridge, rock), -9.5); group.userData.far = range;

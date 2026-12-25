@@ -3,7 +3,7 @@ import { FT } from "./units.js";
 
 /** Decision height for these approaches, above the runway. */
 export const MINIMUM = 200 * FT;
-export const CLEAR = { cloudBase: 9000, visibility: 33000, rain: 0, wet: false };
+export const CLEAR = { cloudBase: 9000, visibility: 33000, rain: 0, snow: 0, thunder: false, wet: false };
 
 /** Metres the pilot can see: the reported visibility below cloud, almost nothing inside it. */
 export function visibilityAt(weather, eyeHeight) {

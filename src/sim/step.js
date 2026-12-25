@@ -89,7 +89,7 @@ function moveSystems(s, events) {
 
   if (s.autothrust && !s.onGround) {
     const target = targetSpeed(s);
-    s.lever = clamp(s.lever + ((target - s.ias) * 0.03 - s.iasRate * 0.3) * DT, 0, 0.85);
+    s.lever = clamp(s.lever + ((target - s.ias) * 0.03 - s.iasRate * 0.3) * DT, 0, s.engines.some((e) => e.failed) ? 1 : 0.85); // the engine that is left may give all it has
   }
   const f = s.failure;
   if (f && !s.engines[f.engine].failed && s.mode === "takeoff" && s.ias >= s.speeds.v1 + f.atV1Plus) {
@@ -216,7 +216,7 @@ export function step(s, c) {
   force[2] += normal - weight;
 
   // Tyres: rolling resistance and brakes along the heading, cornering force across it.
-  const grip = s.wet ? 0.2 : 0.4;
+  const grip = s.weather.snow ? 0.15 : s.wet ? 0.2 : 0.4; // packed snow, water, dry
   const along = s.vx * cp + s.vy * sp, across = -s.vx * sp + s.vy * cp;
   let ax = force[0] / s.mass, ay = force[1] / s.mass;
   const az = force[2] / s.mass;
@@ -232,7 +232,7 @@ export function step(s, c) {
   const sinkBefore = s.vz;
   s.vx += ax * DT; s.vy += ay * DT; s.vz += az * DT;
   attitude(s, qbar, clamp(load, 0, 1));
-  yaw(s, qbar, thrusts, clamp(load, 0, 1), s.wet ? 0.6 : 1);
+  yaw(s, qbar, thrusts, clamp(load, 0, 1), s.weather.snow ? 0.5 : s.wet ? 0.6 : 1);
   const hBefore = s.h;
   s.decel = -(ax * cp + ay * sp);
   s.x += s.vx * DT; s.y += s.vy * DT; s.h += s.vz * DT;
@@ -314,5 +314,5 @@ function outcome(s, rw, events) {
     if (rolling && s.touched) return end(s, events, "stopped");
   } else if (climbedOut(s)) return end(s, events, "climbed");
   else if (s.mode === "landing" && !s.goAround && !s.touched && (!s.leg || s.leg === "final") && s.x > rw.length) return end(s, events, "missed");
-  if (Math.abs(s.y) > (s.turning || s.leg ? 9000 : 2500) || Math.abs(s.x) > 22000 || s.h < -3) crash(s, s.h < -3 ? "impact" : "lost", events);
+  if (Math.abs(s.y) > (s.route ? 12000 : s.turning || s.leg ? 9000 : 2500) || Math.abs(s.x) > 22000 || s.h < -3) crash(s, s.h < -3 ? "impact" : "lost", events);
 }

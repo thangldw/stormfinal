@@ -23,7 +23,7 @@ test("a ghost packed for a link stays close to the flight", () => {
   assert.equal(ghostOf(done.track).at(5).h, sample(done.track, 5).h); for (const bad of ["", "abc", "%%%", text.slice(5)]) assert.equal(unpackGhost(bad), null);
 });
 test("a challenge survives the link and refuses anything damaged", () => {
-  const o = { mode: "landing", runway: "HND34L", wind: "gust", sky: "rain", time: "dusk" }, base = { options: o, seed: 77, day: "2026-12-24", first: true, approach: 2, level: 7, ...done };
+  const o = { mode: "landing", runway: "HND34L", wind: "gust", sky: "clouds", time: "dusk", fall: "rain", bolts: "none" }, base = { options: o, seed: 77, day: "2026-12-24", first: true, approach: 2, level: 7, ...done };
   const free = challengeIn(`#c=${encodeChallenge({ ...base, mission: null })}`); assert.deepEqual(free.options, o); assert.equal(free.score, done.judged.score); assert.equal(free.seed, 77); assert.equal(free.approach, 2); assert.ok(free.ghost.end > 60);
   assert.equal(decodeChallenge(encodeChallenge({ ...base, mission: "daily" })).day, "2026-12-24"); assert.equal(decodeChallenge(encodeChallenge({ ...base, mission: "ladder" })).level, 7); assert.equal(decodeChallenge(encodeChallenge({ ...base, mission: "storm" })).first, true);
   const link = (c) => `${btoa(JSON.stringify({ v: 1, m: "storm", s: 1, a: 1, p: 900, r: 3, ...c }))}.`; assert.ok(decodeChallenge(link({})));

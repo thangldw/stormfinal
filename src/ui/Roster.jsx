@@ -9,7 +9,7 @@ const light = (w) => (w.night ? "night" : w.time ?? (w.rain ? "rain" : "day"));
 
 /** The mission picture closest to today's flight: the same airport, and the same light if there is one. */
 function likeDaily(day) {
-  const d = dailyFlight(day), here = MISSIONS.filter((m) => m.runway === d.runway), sky = d.sky === "nightRain" ? "night" : d.sky;
+  const d = dailyFlight(day), here = MISSIONS.filter((m) => m.runway === d.runway), sky = { nightRain: "night", snowNight: "night", storm: "rain", snow: "day", sunshower: "day" }[d.sky] ?? d.sky;
   return (here.find((m) => m.mode === d.mode && light(m.weather) === sky) ?? here.find((m) => light(m.weather) === sky) ?? here.find((m) => m.mode === d.mode) ?? here[0]).id;
 }
 

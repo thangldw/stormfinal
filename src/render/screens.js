@@ -65,13 +65,13 @@ export function warning(g, s) {
   items.forEach(([what, want, done], i) => { const y = 48 + i * 23, color = done ? C.green : C.cyan; g.strokeStyle = color; g.lineWidth = 1.5; g.strokeRect(283, y - 6, 11, 11); if (done) line(g, C.green, 2.4, 285, y, 288, y + 3, 293, y - 5); text(g, what, 302, y, 13, color); text(g, want, 530, y, 13, color, "right"); g.setLineDash([1, 5]); line(g, "#46525c", 1, 302 + what.length * 8.2, y + 3, 526 - want.length * 8.2, y + 3); g.setLineDash([]); });
   line(g, C.grey, 1, 280, 172, 532, 172); let y = 192; const note = (t, c) => { text(g, t, 282, y, 13, c); y += 21; };
   if (dead >= 0) { note(`ENG ${dead + 1} FAIL`, C.amber); note(` -THR LEVER ${dead + 1}......IDLE`, C.cyan); } if (s.windshear) note("WINDSHEAR", C.red); if (s.overspeed) note("OVERSPEED", C.red);
-  note("SEAT BELTS", C.green); note("LDG LT ON", C.green); if (s.reversePos > 0.02) note("REVERSE", C.green); if (s.weather.wet) note("RWY WET", C.amber);
+  note("SEAT BELTS", C.green); note("LDG LT ON", C.green); if (s.reversePos > 0.02) note("REVERSE", C.green); if (s.weather.wet) note(s.weather.snow ? "RWY SNOW" : "RWY WET", C.amber);
 }
 
 /** Outer screen: the airport from above with our position, and the approach data. */
 const FIELD = { HND34L: [[0, 0, 3000, 0], [-586, 1699, 2768, 1699], [2301, -1224, 3348, 1040], [-2020, 695, -1277, 3073]], HAN11R: [[0, 0, 3800, 0], [597, -251, 3799, -251]], DAD35R: [[0, 0, 3500, 0], [152, -213, 3201, -213]] };
 export function chart(g, s) {
-  black(g); const rw = airport(s), north = -rw.headingTrue * DEG, lines = FIELD[s.runway], round = Boolean(s.leg) && !s.goAround, path = round ? outline(s) : [], mid = round ? [(path[0][0] + path[1][0]) / 2, path[2][1] / 2] : s.runway === "HND34L" ? [900, 700] : [airport(s).length / 2, 0], k = round ? 0.0185 : 0.047;
+  black(g); const rw = airport(s), north = -rw.headingTrue * DEG, lines = FIELD[s.runway], round = Boolean(s.leg) && !s.goAround, path = round ? outline(s) : [], mid = round ? [0, 1].map((i) => { const v = path.map((p) => p[i]); return (Math.min(...v) + Math.max(...v)) / 2; }) : s.runway === "HND34L" ? [900, 700] : [airport(s).length / 2, 0], k = round ? 0.0185 : 0.047;
   g.fillStyle = "#e9ecee"; g.fillRect(8, 30, 318, 299); g.fillStyle = "#1d2b3a"; g.fillRect(8, 6, 524, 20); text(g, `${rw.airport}  ${rw.name.toUpperCase()}`, 16, 16, 13, C.white); text(g, `ILS RWY ${rw.number}${rw.side}`, 524, 16, 13, C.white, "right");
   clip(g, 8, 30, 318, 299, () => {
     const put = (x, y) => { const dx = (x - mid[0]) * k, dy = (y - mid[1]) * k, c = Math.cos(-north), q = Math.sin(-north); return [167 + dy * c + dx * q, 180 - dx * c + dy * q]; };
@@ -82,7 +82,7 @@ export function chart(g, s) {
     line(g, "#20262c", 2, 304, 62, 304, 40); line(g, "#20262c", 2, 299, 47, 304, 39, 309, 47); text(g, "N", 304, 72, 11, "#20262c", "center"); line(g, "#20262c", 1.5, 20, 318, 20 + 1000 * k, 318); text(g, "1000 m", 20, 309, 9.5, "#20262c");
   });
   const row = (label, value, i, color = C.white) => { text(g, label, 338, 46 + i * 24, 12, C.grey); text(g, value, 530, 46 + i * 24, 13, color, "right"); };
-  row("RWY", `${rw.length} × ${rw.width} m`, 0); row("COURSE", `${String(Math.round(rw.headingMag)).padStart(3, "0")}°`, 1); row("ELEV", `${rw.elevationFt} ft`, 2); row("GLIDE", "3.0°", 3); row("MINIMUM", "200 ft", 4, C.cyan); row("VIS", s.weather.visibility > 9999 ? "10 km+" : `${Math.round(s.weather.visibility)} m`, 5, C.green); row("CLOUD", s.weather.cloudBase > 3000 ? "NSC" : `${Math.round(s.weather.cloudBase / FT / 10) * 10} ft`, 6, C.green); row("RUNWAY", s.weather.wet ? "WET" : "DRY", 7, s.weather.wet ? C.amber : C.green); row("DIST", s.x < 0 || (inPattern(s) && !s.onGround) ? `${toGo(s).toFixed(1)} NM` : "ON RWY", 9, C.green); row("HEIGHT", `${Math.max(0, Math.round(s.h / FT / 10) * 10)} ft`, 10, C.green);
+  row("RWY", `${rw.length} × ${rw.width} m`, 0); row("COURSE", `${String(Math.round(rw.headingMag)).padStart(3, "0")}°`, 1); row("ELEV", `${rw.elevationFt} ft`, 2); row("GLIDE", "3.0°", 3); row("MINIMUM", "200 ft", 4, C.cyan); row("VIS", s.weather.visibility > 9999 ? "10 km+" : `${Math.round(s.weather.visibility)} m`, 5, C.green); row("CLOUD", s.weather.cloudBase > 3000 ? "NSC" : `${Math.round(s.weather.cloudBase / FT / 10) * 10} ft`, 6, C.green); row("RUNWAY", s.weather.snow ? "SNOW" : s.weather.wet ? "WET" : "DRY", 7, s.weather.wet ? C.amber : C.green); row("DIST", s.x < 0 || (inPattern(s) && !s.onGround) ? `${toGo(s).toFixed(1)} NM` : "ON RWY", 9, C.green); row("HEIGHT", `${Math.max(0, Math.round(s.h / FT / 10) * 10)} ft`, 10, C.green);
 }
 
 /** Lower centre screen: the speeds page. */

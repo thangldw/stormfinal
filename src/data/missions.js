@@ -49,6 +49,9 @@ function surprise(kind, seed, first) {
   return { engine, atV1Plus: when === "before" ? -(8 + 22 * chance(seed, 7)) * KT : (1 + 2 * chance(seed, 7)) * KT };
 }
 
+/** Whether a first approach turns onto the runway. Without an ILS under low cloud nothing would show the way, so that one starts lined up. */
+const turnsIn = (o) => !(o.ilsOut && o.weather.cloudBase < 200);
+
 /** Options for the simulation. The runway may stay hidden on the first two tries, never on the third. */
 export function missionFlight(mission, seed, approach = 1, first = true) {
   const hide = mission.hidden && approach < 3 && chance(seed, approach) < 0.45;
@@ -60,8 +63,8 @@ export function missionFlight(mission, seed, approach = 1, first = true) {
   return out;
 }
 
-export function createMission(mission, seed, approach, first, assist = {}) {
+export function createMission(mission, seed, approach, first, assist = {}, straight = false) {
   const options = { ...missionFlight(mission, seed, approach, first), assist };
   if (mission.mode === "circuit" && approach === 1) return createCircuit(options); // after a go-around only the approach is flown again
-  return mission.mode === "takeoff" ? createTakeoff(options) : createLanding(options);
+  return mission.mode === "takeoff" ? createTakeoff(options) : createLanding({ ...options, arrival: !straight && approach === 1 && turnsIn(options) });
 }

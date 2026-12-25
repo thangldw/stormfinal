@@ -15,7 +15,7 @@ const open = async (viewport, { saved = seeded, init, ...context } = {}) => {
   const c = await browser.newContext({ viewport, locale: "vi-VN", ...context }); if (saved) await c.addInitScript((v) => { if (!localStorage.getItem("stormfinal-progress")) localStorage.setItem("stormfinal-progress", v); }, JSON.stringify(saved)); if (init) await c.addInitScript(init);
   const p = await c.newPage();
   p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => (m.type() === "error" || m.text().startsWith("Scenery")) && errors.push(m.text()));
-  await p.goto(`http://localhost:${port}/#test`); await p.waitForFunction(() => window.stormfinal?.world); await p.evaluate(() => window.stormfinal.world.ready()); await p.waitForTimeout(600);
+  await p.goto(`http://localhost:${port}/#test`); await p.waitForFunction(() => window.stormfinal?.world); await p.evaluate(() => { window.stormfinal.direct = true; return window.stormfinal.world.ready(); }); await p.waitForTimeout(600); // landings here start lined up
   return p;
 };
 // A flight is held until its airport is in place.

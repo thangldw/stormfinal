@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { dailyFlight, dayId } from "../data/daily.js";
 import { ladderFlight, pointsNeeded, startRung } from "../data/ladder.js";
 import { MISSIONS, helpFor } from "../data/missions.js";
+import { SKIES } from "../data/skies.js";
 import { RANK_STARS, rankOf, streakOn, totalStars } from "../rules/career.js";
 import { ASSIST_FACTOR } from "../rules/judge.js";
 import { LANGS } from "./lang/index.js";
@@ -55,13 +56,15 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
           {mine && <p className="mine"><Stars n={mine.stars} L={L} /><b>{mine.score}</b>{bestTrack && <button onClick={() => watch(bestTrack)}>{ui.watchBest}</button>}</p>}
           {id === "daily" ? <Daily progress={progress} L={L} now={now} />
             : id === "ladder" ? <div className="brief"><p>{ui.ladderBrief}</p><p><strong>{ui.ladderNeed(rung, pointsNeeded(rung))}</strong> {conditionsOf(ladderFlight(rung), L)}</p>{progress.ladder > 0 && <p className="mine">{ui.ladderBest(progress.ladder)}{bestTrack && <button onClick={() => watch(bestTrack)}>{ui.watchBest}</button>}</p>}</div>
-            : id === "challenge" ? (broken ? <p className="brief">{ui.challengeBad}</p> : <div className="brief"><p>{ui.challengeBrief(dare.score, dare.fpm)}</p><p className="note">{dare.mission === "daily" ? ui.dailyTitle : dare.mission === "ladder" ? `${ui.ladder}, ${ui.ladderRung(dare.level)}` : dare.mission ? L.missions[dare.mission][0] : [L.modes[dare.options.mode], L.runways[dare.options.runway], L.winds[dare.options.wind], L.skies[dare.options.time === "day" ? "clear" : dare.options.time], dare.options.sky !== "clear" && L.skies[dare.options.sky]].filter(Boolean).join(", ")}</p></div>)
+            : id === "challenge" ? (broken ? <p className="brief">{ui.challengeBad}</p> : <div className="brief"><p>{ui.challengeBrief(dare.score, dare.fpm)}</p><p className="note">{dare.mission === "daily" ? ui.dailyTitle : dare.mission === "ladder" ? `${ui.ladder}, ${ui.ladderRung(dare.level)}` : dare.mission ? L.missions[dare.mission][0] : [L.modes[dare.options.mode], L.runways[dare.options.runway], L.winds[dare.options.wind], L.skies[dare.options.time === "day" ? "clear" : dare.options.time], dare.options.sky !== "clear" && L.skies[dare.options.sky], dare.options.fall !== "none" && L.falls[dare.options.fall], dare.options.bolts !== "none" && L.bolts[dare.options.bolts]].filter(Boolean).join(", ")}</p></div>)
             : id ? <p className="brief">{L.missions[id][1]}</p> : <div className="free">
             <Choice label={ui.flight} options={entries(L.modes)} value={options.mode} onChange={(mode) => set({ mode })} />
             <Choice label={ui.runway} options={entries(L.runways)} value={options.runway} onChange={(runway) => set({ runway })} />
             <Choice label={ui.wind} options={entries(L.winds)} value={options.wind} onChange={(wind) => set({ wind })} />
             <Choice label={ui.timeOfDay} options={entries(L.times)} value={options.time} onChange={(time) => set({ time })} />
-            <Choice label={ui.weather} options={["clear", "rain", "storm", "low"].map((k) => [k, L.skies[k]])} value={options.sky} onChange={(sky) => set({ sky })} />
+            <Choice label={ui.weather} options={Object.keys(SKIES).map((k) => [k, L.skies[k]])} value={options.sky} onChange={(sky) => set({ sky })} />
+            <Choice label={ui.fall} options={entries(L.falls)} value={options.fall} onChange={(fall) => set({ fall })} />
+            <Choice label={ui.bolts} options={entries(L.bolts)} value={options.bolts} onChange={(bolts) => set({ bolts })} />
           </div>}
           <Choice label={ui.helpLevel} options={entries(L.help).map(([k, [name]]) => [k, name, helpFor(flown, k) !== k])} value={help} onChange={(help) => set({ help })} />
           <p className="note">{L.help[help][1]} {ui.factor(number(L, ASSIST_FACTOR[help]))}{helpFor(flown, HELP[0]) !== HELP[0] && ` ${ui.helpCapped}`}</p>

@@ -32,7 +32,7 @@ const TIMES = {
 };
 const HAZE = new THREE.Color("#c9d3dc");
 const CLEAR_HAZE = new THREE.Color("#c9d3dc"), STORM_HAZE = new THREE.Color("#8f989f"), CLOUD = new THREE.Color("#b9c0c5"), NIGHT_HAZE = new THREE.Color("#23242a"), NIGHT_CLOUD = new THREE.Color("#20262d");
-const AIR = { sun: { value: SUN }, haze: { value: HAZE }, density: { value: 0.000052 }, overcast: { value: 0 }, inside: { value: 0 }, night: { value: 0 }, golden: { value: 0 }, glowing: { value: 0 }, time: { value: 0 }, octaves: { value: 5 }, landed: { value: 0 }, flash: { value: new THREE.Vector4() } }; // shared by every hand-written shader
+const AIR = { sun: { value: SUN }, haze: { value: HAZE }, density: { value: 0.000052 }, overcast: { value: 0 }, inside: { value: 0 }, night: { value: 0 }, golden: { value: 0 }, glowing: { value: 0 }, time: { value: 0 }, octaves: { value: 5 }, landed: { value: 0 }, flash: { value: new THREE.Vector4() }, snow: { value: 0 } }; // shared by every hand-written shader
 const FLASH = new THREE.Color("#b9c6e6");
 const LAMP = { px: { value: 1 }, gain: { value: 1 } }; // screen density and night boost, shared by all lights
 const PAPI_X = 470; // where a pilot's eye on the glide path meets the ground
@@ -251,10 +251,10 @@ function airfield(rw, group) {
 function rainStreaks() {
   const N = 900, SIZE = 26, rnd = seeded(9), seed = Array.from({ length: N * 3 }, rnd), pos = new Float32Array(N * 6);
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: "#dfe7ec", transparent: true, opacity: 0.3, depthWrite: false, fog: false }));
+  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: "#e6edf2", transparent: true, opacity: 0.42, depthWrite: false, fog: false }));
   lines.frustumCulled = false; lines.renderOrder = 8;
   lines.userData.update = (eye, s, amount) => {
-    const v = [s.wind.y, -9, -s.wind.x], rel = [v[0] - s.vy, v[1] - s.vz, v[2] + s.vx], count = Math.round(N * clamp(amount, 0, 1));
+    const v = [s.wind.cross, -9, s.wind.head], rel = [v[0] - s.vy, v[1] - s.vz, v[2] + s.vx], count = Math.round(N * clamp(amount, 0, 1));
     for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) {
       const e = k === 0 ? eye.x : k === 1 ? eye.y : eye.z, raw = seed[i * 3 + k] * SIZE + v[k] * s.t - e, p = ((raw % SIZE) + SIZE) % SIZE - SIZE / 2 + e;
       pos[i * 6 + k] = p; pos[i * 6 + 3 + k] = p - rel[k] * 0.016;
@@ -262,6 +262,25 @@ function rainStreaks() {
     g.setDrawRange(0, count * 2); g.attributes.position.needsUpdate = true;
   };
   return lines;
+}
+
+/** Snowflakes in a box around the pilot: soft dots, drawn out into short lines when the aircraft is fast. They drift with the steady wind; gusts would make them jump. */
+function snowfall() {
+  const N = 1500, SIZE = 24, rnd = seeded(31), seed = Array.from({ length: N * 3 }, rnd), dots = new Float32Array(N * 3), ends = new Float32Array(N * 6), group = new THREE.Group();
+  const c = document.createElement("canvas"); c.width = c.height = 32; const p = c.getContext("2d"), r = p.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, "#fff"); r.addColorStop(0.45, "rgba(255,255,255,.8)"); r.addColorStop(1, "rgba(255,255,255,0)"); p.fillStyle = r; p.fillRect(0, 0, 32, 32);
+  const made = (array) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(array, 3).setUsage(THREE.DynamicDrawUsage)); return g; };
+  const look = { color: "#f4f8fc", transparent: true, depthWrite: false, fog: false }, flakes = new THREE.Points(made(dots), new THREE.PointsMaterial({ ...look, size: 0.09, map: new THREE.CanvasTexture(c) })), trails = new THREE.LineSegments(made(ends), new THREE.LineBasicMaterial(look));
+  for (const o of [flakes, trails]) { o.frustumCulled = false; o.renderOrder = 8; group.add(o); }
+  group.userData.update = (eye, s, amount, night) => {
+    const v = [s.wind.cross, -1.4, s.wind.head], rel = [v[0] - s.vy, v[1] - s.vz, v[2] + s.vx], count = Math.round(N * clamp(amount, 0, 1)), e = [eye.x, eye.y, eye.z], fast = clamp(Math.hypot(...rel) / 60, 0, 1);
+    for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) {
+      const drift = k === 1 ? 0 : 0.35 * Math.sin(s.t * 1.3 + i * 1.7 + k), raw = seed[i * 3 + k] * SIZE + v[k] * s.t + drift - e[k], at = ((raw % SIZE) + SIZE) % SIZE - SIZE / 2 + e[k];
+      dots[i * 3 + k] = ends[i * 6 + k] = at; ends[i * 6 + 3 + k] = at - rel[k] * 0.009;
+    }
+    flakes.material.opacity = (night ? 0.4 : 0.95) * (1 - 0.35 * fast); trails.material.opacity = (night ? 0.16 : 0.5) * fast;
+    for (const o of [flakes, trails]) o.geometry.attributes.position.needsUpdate = true; flakes.geometry.setDrawRange(0, count); trails.geometry.setDrawRange(0, count * 2);
+  };
+  return group;
 }
 
 /** One lightning bolt from the cloud to the ground, drawn anew for each strike. */
@@ -304,8 +323,8 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
   const camera = new THREE.PerspectiveCamera(48, 1, 3, 60000);
   camera.rotation.order = "YXZ";
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks(), bolt = buildBolt();
-  const smoke = buildSmoke(seeded, AIR); scene.add(dome, sea, fill, rain, bolt.mesh, smoke.points);
+  const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks(), bolt = buildBolt(), flakes = snowfall();
+  const smoke = buildSmoke(seeded, AIR); scene.add(dome, sea, fill, rain, flakes, bolt.mesh, smoke.points);
   const beam = new THREE.SpotLight("#fff2dc", 0, 900, 0.36, 0.85, 1.15); scene.add(beam, beam.target); // landing lights, night only
   const sun = new THREE.DirectionalLight("#ffe3bd", 2.6); sun.position.copy(SUN); scene.add(sun, sun.target);
   sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 260 }); sun.shadow.bias = -0.0022; sun.shadow.normalBias = 0.12; // the aircraft shades itself
@@ -491,6 +510,7 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
       if (group.userData.lamps) group.userData.lamps.visible = light.glowing > 0.3; if (group.userData.guide) group.userData.guide.visible = light.glowing > 0.3 || w.visibility < 6000;
       beam.intensity = night * 1500; beam.position.set(ey, eh - 3, -ex); beam.target.position.set(ey + 100 * sp, eh - 3 + 100 * Math.tan(s.theta - 5.5 * DEG), -(ex + 100 * cp)); beam.target.updateMatrixWorld();
       rain.material.opacity = night ? 0.1 : 0.3;
+      flakes.visible = w.snow > 0; if (flakes.visible) flakes.userData.update(eye, s, w.snow, night > 0); AIR.snow.value = w.snow ? 0.75 + 0.25 * w.snow : 0;
       rain.visible = w.rain > 0.05; if (rain.visible) rain.userData.update(eye, s, w.rain);
       smoke.update(s, touches, renderer.domElement.height);
       sea.position.set(eye.x, 0, eye.z); AIR.time.value = s.t;

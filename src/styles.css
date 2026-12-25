@@ -28,7 +28,7 @@ kbd { font: 400 0.82em "B612 Mono", monospace; padding: 0.15em 0.5em; border: 1p
 .choice { border: 0; margin: 0 0 14px; padding: 0; }
 .choice legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--dim); }
 .choice > div { display: flex; flex-wrap: wrap; gap: 8px; }
-.choice label { padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; cursor: pointer; font-size: 15px; }
+.choice label { position: relative; /* keeps the hidden input inside, or choosing one far down scrolls the page */ padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; cursor: pointer; font-size: 15px; }
 .choice label:hover { background: var(--shell-2); }
 .choice label.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
 .choice label:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }

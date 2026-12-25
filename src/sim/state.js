@@ -1,5 +1,6 @@
 import { A350 } from "../data/a350.js";
 import { AIM_X, RUNWAYS } from "../data/runways.js";
+import { PATTERN, arrivalRoute, courseOf } from "./circuit.js";
 import { createEngine, thrust, yawMoment } from "./engines.js";
 import { managedSpeed, takeoffSpeeds } from "./performance.js";
 import { DEG, FT, G, RHO, clamp } from "./units.js";
@@ -32,11 +33,11 @@ export function trimAlpha(mass, flaps, speed, n = 1) {
   return (cl - A350.cl0[flaps]) / A350.clAlpha;
 }
 
-export function createLanding({ mass = 215000, configured = false, crab = true, engineOut = null, ...rest } = {}) {
+export function createLanding({ mass = 215000, configured = false, crab = true, engineOut = null, arrival = false, ...rest } = {}) {
   const s = base({ mass, ...rest });
   const flaps = configured ? 4 : 2;
   const gamma = -3 * DEG;
-  s.mode = "landing";
+  s.mode = "landing"; const route = arrival ? arrivalRoute({ seed: rest.seed, runway: s.runway, cross: s.wind.cross }) : null;
   s.h = (configured ? 1000 : 1500) * FT;
   s.x = AIM_X - s.h / Math.tan(3 * DEG);
   s.flaps = flaps; s.flapPos = flaps;
@@ -54,7 +55,8 @@ export function createLanding({ mass = 215000, configured = false, crab = true, 
   s.alpha = trimAlpha(mass, flaps, v, Math.cos(gamma));
   s.theta = s.alpha + Math.atan2(s.vz, v);
   s.tas = v; s.ias = v; s.gs = along;
-  s.lever = configured ? 0.33 : 0.14;
+  if (route) beside(s, v, route);
+  s.lever = configured ? 0.33 : route ? 0.29 : 0.14;
   const idle = configured ? 28 : 22;
   for (const e of s.engines) e.n1 = idle + (100 - idle) * s.lever;
   if (engineOut !== null) {
@@ -66,6 +68,14 @@ export function createLanding({ mass = 215000, configured = false, crab = true, 
   }
   s.autothrust = s.assist.autothrust;
   return s;
+}
+
+/** Moves a landing to the start of its route: level at 1,500 ft, on the first heading the controller gave. */
+function beside(s, v, route) {
+  Object.assign(s, { arrival: true, route, leg: route.vector ? "vector" : "base" });
+  const c = courseOf(s), across = -s.wind.x * Math.sin(c) + s.wind.y * Math.cos(c), along = s.wind.x * Math.cos(c) + s.wind.y * Math.sin(c), aside = Math.asin(clamp(across / v, -0.5, 0.5));
+  s.x = route.start.x; s.y = route.start.y; s.h = PATTERN.height; s.psi = c - aside; s.gs = v * Math.cos(aside) + along;
+  s.vx = s.gs * Math.cos(c); s.vy = s.gs * Math.sin(c); s.vz = 0; s.alpha = s.theta = trimAlpha(s.mass, s.flaps, v);
 }
 
 export function createTakeoff({ mass = 270000, ...rest } = {}) {

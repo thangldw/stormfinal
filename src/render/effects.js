@@ -24,7 +24,7 @@ export function buildSmoke(seeded, air) {
     /** `touches`: { t, x, y, v, k } with time, place, speed and strength. */
     update(s, touches, pixels) {
       let used = 0; const put = (x, y, h, size, alpha, turn) => { pos[used * 3] = y; pos[used * 3 + 1] = h; pos[used * 3 + 2] = -x; look[used * 3] = size; look[used * 3 + 1] = alpha; look[used * 3 + 2] = turn; used++; };
-      const wet = Boolean(s.weather.wet);
+      const wet = Boolean(s.weather.wet), powder = s.weather.snow ? 1.6 : 1;
       touches.slice(-TOUCHES).forEach((q, n) => {
         for (let i = 0; i < DRY; i++) {
           const [a1, a2, a3, a4] = luck.slice((n * DRY + i) * 4, (n * DRY + i) * 4 + 4), born = (i / DRY) * 0.32, age = s.t - q.t - born; if (age < 0 || age > LIFE) continue;
@@ -32,7 +32,7 @@ export function buildSmoke(seeded, air) {
         }
       });
       const splash = wet && s.onGround ? Math.min(Math.max((s.gs - 18) / 40, 0), 1) : 0;
-      if (splash > 0) for (let i = 0; i < SPRAY; i++) { const [a1, a2, a3, a4] = luck.slice((DRY * TOUCHES + i) * 4, (DRY * TOUCHES + i) * 4 + 4), k = (a1 + s.t * 1.15) % 1, age = k * 0.95; put(s.x - 2 - s.gs * age * 0.82, s.y + (i % 2 ? 5.35 : -5.35) + (a2 - 0.5) * (2 + 7 * k), 0.2 + a3 * 3.4 * k, (0.8 + 2.7 * k) * (0.7 + 0.6 * a4), 0.26 * splash * (1 - k) * Math.min(k * 12, 1), a1 * 6.3); }
+      if (splash > 0) for (let i = 0; i < SPRAY; i++) { const [a1, a2, a3, a4] = luck.slice((DRY * TOUCHES + i) * 4, (DRY * TOUCHES + i) * 4 + 4), k = (a1 + s.t * 1.15) % 1, age = k * 0.95; put(s.x - 2 - s.gs * age * 0.82, s.y + (i % 2 ? 5.35 : -5.35) + (a2 - 0.5) * (2 + 7 * k), 0.2 + a3 * 3.4 * k, (0.8 + 2.7 * k) * (0.7 + 0.6 * a4), 0.26 * powder * splash * (1 - k) * Math.min(k * 12, 1), a1 * 6.3); }
       points.visible = used > 0; if (!used) return;
       g.setDrawRange(0, used); g.attributes.position.needsUpdate = g.attributes.look.needsUpdate = true; tall.value = pixels;
     },

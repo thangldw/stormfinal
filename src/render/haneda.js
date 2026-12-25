@@ -65,9 +65,9 @@ export function buildHaneda({ group, rw, layer, quads, groundMaterial, runwayMat
 
   const glow = group.userData.glow = [];
   for (const [x0, x1, y] of [[1000, 1720, 480], [1360, 2050, 1190], [1360, 1940, -620]]) for (let x = x0; x < x1; x += 90) glow.push([x, y, 24, "#fff1d6", 2.4]);
-  const dry = new THREE.Color("#666a6c"), wet = new THREE.Color("#2f3438");
+  const dry = new THREE.Color("#666a6c"), wet = new THREE.Color("#2f3438"), snowy = new THREE.Color("#b4babf");
   group.userData.update = (t, weather) => {
     for (const { s, x, y, v } of ships) s.position.copy(at(x, y + v * t));
-    beacon.visible = t % 1.6 < 0.16; asphalt.color.copy(weather.wet ? wet : dry); others.surface.color.copy(asphalt.color); glass.emissiveIntensity = weather.night ? 0.28 : weather.time === "dusk" ? 0.2 : 0;
+    beacon.visible = t % 1.6 < 0.16; asphalt.color.copy(weather.snow ? snowy : weather.wet ? wet : dry); others.surface.color.copy(asphalt.color); glass.emissiveIntensity = weather.night ? 0.28 : weather.time === "dusk" ? 0.2 : 0;
   };
 }

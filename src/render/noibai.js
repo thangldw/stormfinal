@@ -26,7 +26,7 @@ export function buildNoibai({ group, rw, layer, quads, groundMaterial, mainRunwa
   for (let x = 620; x < 3400; x += 95) glow.push([x, 470 + (x % 190 ? 60 : 0), 24, "#fff1d6", 2.6]);
   for (let x = 740; x < 2400; x += 40) glow.push([x, 690, 12, "#ffcf90", 0.9]);
   const beacon = lights([[1660, 660, 96, "#ffffff", 2.4]]); group.add(beacon);
-  const dry = new THREE.Color("#666a6c"), wet = new THREE.Color("#2f3438");
+  const dry = new THREE.Color("#666a6c"), wet = new THREE.Color("#2f3438"), snowy = new THREE.Color("#b4babf");
   group.userData.glow = glow;
-  group.userData.update = (t, weather) => { beacon.visible = t % 1.6 < 0.16; asphalt.color.copy(weather.wet ? wet : dry); glass.emissiveIntensity = weather.night ? 0.28 : 0; };
+  group.userData.update = (t, weather) => { beacon.visible = t % 1.6 < 0.16; asphalt.color.copy(weather.snow ? snowy : weather.wet ? wet : dry); glass.emissiveIntensity = weather.night ? 0.28 : 0; };
 }

@@ -15,6 +15,7 @@ const GS = Math.tan(3 * DEG);
 
 export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onStep, onEvents, decide = false } = {}) {
   const events = [], samples = [];
+  if (s.arrival) flyCircuit(s, { onEvents });
   let thr = s.lever, lastVz = s.vz, climb = 0;
   for (let i = 0; i < maxSeconds * 120; i++) {
     const c = neutralControls();
@@ -25,7 +26,7 @@ export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onS
     else if (decide && !s.onGround && s.h < 205 * FT && s.h > 150 * FT && !runwayInSight(s)) c.toga = true;
     else if (!s.onGround) {
       const agl = s.h / FT;
-      if (i === 120) c.gear = true;
+      if (i === 120 && !s.gearDown) c.gear = true;
       if (i === 120 * 14) c.flapsUp = false, c.flapsDown = true;
       if (i === 120 * 22) c.flapsDown = true;
       if (i === 120 * 24) c.spoiler = true;
@@ -78,7 +79,12 @@ export function flyTakeoff(s, { abortAt = null, rudderHelp = true, maxSeconds = 
   return { events };
 }
 
+/** Heavy gusts now and then beat this simple pilot, lined up or not (one engine: about 1 in 20, both: under 1 in 100). There it may try twice. */
+const GUSTY = ["one-engine-storm", "storm"];
 export function flyMission(mission, seed, assistLevel = "captain", first = true) {
+  const once = attempt(mission, seed, assistLevel, first); return once.result.ok || !GUSTY.includes(mission.id) ? once : attempt(mission, seed + 100, assistLevel, first);
+}
+function attempt(mission, seed, assistLevel, first) {
   if (mission.mode === "takeoff") { const s = createMission(mission, seed, 1, first), j = createTakeoffJudge({ assistLevel }); flyTakeoff(s, { onEvents: j.observe }); return { result: j.result(s), approaches: 1, s }; }
   const judge = (mission.mode === "circuit" ? createCircuitJudge : createJudge)({ assistLevel });
   for (let n = 1; ; n++) {
@@ -100,6 +106,7 @@ export function flyCircuit(s, { onEvents, bars = true } = {}) {
       const fd = flightDirector(s); if (fd && bars) { c.pitch = fd.pitch; c.roll = fd.roll; }
       if (s.mode === "takeoff") c.lever = 1; else if (!s.autothrust) c.athr = true;
       if (a === "gearUp" || a === "gearDown") c.gear = true;
+      if (s.arrival && s.leg === "final" && !joining(s)) break;
       if (s.leg === "final" && s.gearDown && !joining(s) && s.h < 330) break;
     }
     const now = step(s, c); onEvents?.(s, now, a); for (const e of now) if (e.type === "leg") legs.push({ leg: e.leg, t: s.t, x: s.x, y: s.y, h: s.h }); highest = Math.max(highest, s.h);

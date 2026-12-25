@@ -88,8 +88,8 @@ export function createAudio() {
         set(n.jet.g, 0.03 + power * 0.16 + rev * 0.12); set(n.jet.f, 420 + power * 900);
         set(n.fanL.g, 0.014 + a ** 2 * 0.05); set(n.fanL.f, 36 + a * 92); set(n.fanR.g, 0.014 + b ** 2 * 0.05); set(n.fanR.f, 36.7 + b * 92.6);
         set(n.whine.g, 0.004 + 0.007 * power); set(n.whine.f, 700 + ((a + b) / 2) * 1900);
-        set(n.wind.g, q * (0.07 + s.gear * 0.045 + s.flapPos * 0.011 + s.spoiler * 0.06) * (1 + s.wind.gx * 0.05)); set(n.wind.f, 700 + q * 420);
-        set(n.rain.g, s.weather.rain * (0.05 + q * 0.09));
+        set(n.wind.g, q * (0.07 + s.gear * 0.045 + s.flapPos * 0.011 + s.spoiler * 0.06) * (1 + s.wind.gx * 0.05) + 0.0011 * Math.min(Math.hypot(s.wind.x, s.wind.y), 25)); set(n.wind.f, 700 + q * 420);
+        set(n.rain.g, (s.weather.rain + s.weather.snow * 0.16) * (0.05 + q * 0.09)); // snow only hisses
         set(n.wheels.g, s.onGround ? clamp(s.gs / 75, 0, 1) * 1.1 : 0, 0.03); set(n.wheels.f, 45 + s.gs * 0.9);
         const gearMoving = s.gear > 0.001 && s.gear < 0.999; set(n.gear.g, gearMoving ? 0.16 : 0); set(n.motor.g, Math.abs(s.flapPos - s.flaps) > 0.01 ? 0.028 : 0);
         set(n.warn.g, s.overspeed ? 0.05 * (Math.sin(s.t * 34) > 0 ? 1 : 0) : 0, 0.005); set(n.warn.f, 880, 0.005);

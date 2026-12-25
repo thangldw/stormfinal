@@ -13,12 +13,13 @@ Stormfinal is a browser simulation of the hardest minutes of an airline flight: 
 ### What you can fly
 
 - **Full circuits**: take off, fly once around the airport at 1,500 ft and land again, about seven minutes in one flight.
+- **Landings that turn in**: the tower leads you to final with different headings in every flight: a slight turn, a wide one, two turns, or straight in.
 - **24 scored missions**, from a calm first landing to a night storm with no ILS. Stars raise your rank and open harder flights.
 - **Crosswind, windshear, low cloud, wet runways and engine failures.** Some flights end best with a go-around or a rejected takeoff.
 - **Storm ladder**: land again and again while the weather gets worse.
 - **Daily challenge**: the same flight for everyone, every day.
 - **Challenge links**: send a friend your exact flight, with your ghost to beat.
-- **Free flight** at any of the three airports, at any time of day, in clear skies, rain, low cloud or a thunderstorm.
+- **Free flight** at any of the three airports, at any time of day, with weather you mix yourself: sun, cloud or fog, rain or snow, wind up to a storm, and lightning.
 - **Replays, pictures and clips** of your touchdown, plus a logbook you can export.
 
 Three levels of help let you start with every step prompted and finish with nobody helping you. The game speaks English, Vietnamese and Japanese.
@@ -142,10 +143,12 @@ For entertainment only: not for flight training or navigation, and not affiliate
 Stormfinal mô phỏng những phút khó nhất của một chuyến bay: cất cánh và hạ cánh. Bạn tự tay lái chiếc A350-1000 ở Haneda, Nội Bài và Đà Nẵng, trên cảnh dựng từ ảnh vệ tinh, ảnh hàng không và dữ liệu bản đồ.
 
 - **Bay trọn vòng**: cất cánh, bay một vòng quanh sân bay ở 1.500 ft rồi hạ cánh lại, khoảng bảy phút trong một chuyến.
+- **Lượn vào hạ cánh**: đài đưa hướng bay khác nhau ở mỗi chuyến: lượn nhẹ, lượn rộng, lượn hai lần hoặc vào thẳng.
 - **24 nhiệm vụ chấm điểm**, từ lần hạ cánh đầu tiên lúc lặng gió đến đêm bão không có ILS.
 - **Gió ngang, windshear, mây thấp, đường ướt, hỏng động cơ.** Có chuyến phải biết bay lại hoặc dừng cất cánh đúng lúc.
 - **Leo bão, thử thách hằng ngày**, và link thách đấu để bạn bè bay lại đúng chuyến của bạn.
-- **Bay tự do, xem lại chuyến bay**, lưu ảnh và clip lúc chạm đất.
+- **Bay tự do với thời tiết tự ghép**: nắng, mây hoặc sương mù, mưa hoặc tuyết, gió đến cấp bão, kèm sấm chớp.
+- **Xem lại chuyến bay**, lưu ảnh và clip lúc chạm đất.
 
 Có ba mức trợ giúp cho người mới đến người đã quen. Chơi bằng bàn phím, tay cầm hoặc điện thoại xoay ngang. Đồ họa tự điều chỉnh theo máy. Sau lần mở đầu tiên, game chơi được cả khi mất mạng.
 
@@ -177,10 +180,12 @@ Game giải trí, không dùng để huấn luyện bay và không liên kết v
 Stormfinal は、旅客機の離陸と着陸のシミュレーションゲームです。衛星写真、空中写真、地図データから作った羽田、ノイバイ、ダナンの風景の中で、A350-1000 を自分の手で操縦します。
 
 - **場周飛行**：離陸して1,500 ftで空港を一周し、同じ滑走路へ着陸。約7分のフライトです。
+- **旋回して最終進入へ**：管制の指示する針路は毎回変わります。浅い旋回、大きな旋回、2回の旋回、または直線進入です。
 - **採点付きの24ミッション**：無風の初着陸から、ILS が使えない嵐の夜まで。
 - **横風、ウインドシア、低い雲、濡れた滑走路、エンジン故障**：復行や離陸中止の判断も試されます。
 - **嵐のはしご、デイリーチャレンジ**、同じ便を友だちに送れるチャレンジリンク。
-- **自由飛行、リプレイ**、接地の瞬間の写真と動画。
+- **天気を自由に組み合わせる自由飛行**：晴れ、くもり、霧、雨、雪、嵐の風、雷。
+- **リプレイ**、接地の瞬間の写真と動画。
 
 補助は3段階。キーボード、ゲームパッド、横向きのスマートフォンで遊べます。画質は機器に合わせて自動で調整され、一度開けばオフラインでも遊べます。
 

@@ -1,6 +1,18 @@
 import { FT } from "../sim/units.js";
 
-// Free flight: the time of day sets the light, the weather sets cloud, rain and how far you can see. Any pair can be flown.
-export const TIMES = { day: {}, dawn: { time: "dawn", visibility: 24000 }, dusk: { time: "dusk", visibility: 26000 }, night: { night: true, visibility: 18000 } };
-export const WEATHERS = { clear: {}, rain: { cloudBase: 1100 * FT, visibility: 5200, wet: true, rain: 0.8 }, storm: { cloudBase: 1000 * FT, visibility: 4500, wet: true, rain: 1, thunder: true }, low: { cloudBase: 330 * FT, visibility: 2600, wet: true, rain: 0.1 } };
-export const freeWeather = (time, sky) => ({ ...TIMES[time], ...WEATHERS[sky] });
+// Free flight: four layers that can be combined in any way. Time of day sets the light; sky, precipitation and thunder add up here, wind is chosen apart.
+export const TIMES = { day: {}, dawn: { visibility: 24000, time: "dawn" }, dusk: { visibility: 26000, time: "dusk" }, night: { visibility: 18000, night: true } };
+export const SKIES = { clear: {}, clouds: { base: 2200, sight: 16000 }, low: { base: 330, sight: 2600, rain: 0.1 }, fog: { base: 240, sight: 1300 } };
+/** `base`: the cloud comes down to this height, in feet, unless the sun is out. `sunny`: how far you see when it is. */
+export const FALLS = { none: {}, rain: { rain: 0.8, base: 1100, sight: 5200, sunny: 12000 }, downpour: { rain: 1, base: 1000, sight: 4500, sunny: 8000 }, snow: { snow: 0.6, base: 1200, sight: 4500, sunny: 10000 }, blizzard: { snow: 1, base: 700, sight: 1800, sunny: 4000 } };
+export const BOLTS = ["none", "thunder"];
+
+export function freeWeather(time = "day", sky = "clear", fall = "none", bolts = "none") {
+  const thunder = bolts === "thunder", above = SKIES[sky], drops = FALLS[fall], sunny = sky === "clear" && !thunder, w = { ...TIMES[time] };
+  const bases = [above.base, sunny ? null : drops.base, thunder && 3000].filter(Boolean), sights = [w.visibility, above.sight, sunny ? drops.sunny : drops.sight, thunder && 14000].filter(Boolean);
+  if (bases.length) w.cloudBase = Math.min(...bases) * FT;
+  if (sights.length) w.visibility = Math.min(...sights);
+  const rain = drops.snow ? 0 : Math.max(above.rain ?? 0, drops.rain ?? 0); if (rain) w.rain = rain;
+  if (drops.snow) w.snow = drops.snow; if (rain || drops.snow) w.wet = true; if (thunder) w.thunder = true;
+  return w;
+}

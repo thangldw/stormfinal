@@ -1,6 +1,6 @@
 import { RUNWAYS } from "./data/runways.js";
 import { FT, KT, DEG } from "./sim/units.js";
-import { inPattern, sideOf, toTurn } from "./sim/circuit.js";
+import { courseOf, inPattern, joining, sideOf, toTurn } from "./sim/circuit.js";
 import { compass, wantedHeading } from "./sim/guidance.js";
 import { runwayInSight } from "./sim/weather.js";
 import { stability } from "./sim/stability.js";
@@ -26,7 +26,13 @@ export function createRadio() {
       const cleared = (what) => { once(`clear${what}`, "tower", `Stormfinal 12, ${rw.name} Tower, ${w.text}, ${short}, cleared ${what}`, `${CALLSIGN}, tower, ${w.say}, ${strip}, cleared ${what}`); };
       if (s.mode === "landing" && !s.goAround) {
         const round = inPattern(s), way = sideOf(s) > 0 ? "right" : "left";
-        if (round) {
+        if (s.arrival && (round || joining(s))) {
+          const to = compass(s, wantedHeading(s)), turn = sideOf(s) > 0 ? "right" : "left", aid = s.ilsOut ? "visual approach" : "ILS approach";
+          const first = s.route.vector ? "vector" : "base", change = first === "vector" && s.leg === "base" && (courseOf(s) > courseOf(s, "vector") ? "right" : "left");
+          if (change) once("again", "tower", `Stormfinal 12, turn ${change} heading ${String(to).padStart(3, "0")}, intercept final ${short}`, `${CALLSIGN}, turn ${change}, heading ${digits(to, 3)}, intercept final, ${strip}`);
+          if (s.leg === first && s.t > 1) once("vector", "tower", `Stormfinal 12, continue heading ${String(to).padStart(3, "0")}, 1,500 feet, expect ${aid} ${short}`, `${CALLSIGN}, continue heading ${digits(to, 3)}, one thousand five hundred feet, expect ${aid}, ${strip}`);
+          if (!round) once("intercept", "tower", `Stormfinal 12, turn ${turn} heading ${String(to).padStart(3, "0")}, join final ${short}`, `${CALLSIGN}, turn ${turn}, heading ${digits(to, 3)}, join final, ${strip}`);
+        } else if (round) {
           if (s.leg === "crosswind") once("join", "tower", `Stormfinal 12, make ${way} traffic ${short}, maintain 1,500 feet`, `${CALLSIGN}, make ${way} traffic, ${strip}, maintain one thousand five hundred feet`);
           if (s.leg === "downwind" && s.x < 2000 && Math.abs(toTurn(s)) < 0.2) once("downwind", "copilot", `${way === "right" ? "Right" : "Left"} downwind ${short}, Stormfinal 12`, `${way} downwind, ${strip}, ${CALLSIGN}`);
           if (s.leg === "base") cleared("to land");
@@ -48,7 +54,7 @@ export function createRadio() {
         if (!s.leg && !s.onGround && feet > (failed ? 700 : 1250)) once("away", "tower", failed ? "Stormfinal 12, we see you. Emergency services standing by" : "Stormfinal 12, contact Departure. Good flight", failed ? `${CALLSIGN}, emergency services standing by` : `${CALLSIGN}, contact departure. Good flight`);
         if (s.onGround && was && s.gs < 25 && was.gs >= 25) once("stop", "tower", "Stormfinal 12, roger, hold position. Assistance on the way", `${CALLSIGN}, roger, hold position. Assistance is on the way`);
       }
-      if (events.some((e) => e.type === "go-around")) { once("around", "copilot", "Going around, flaps"); once("vector", "tower", "Stormfinal 12, fly runway heading, climb 3,000 feet", `${CALLSIGN}, fly runway heading, climb three thousand feet`); }
+      if (events.some((e) => e.type === "go-around")) { once("around", "copilot", "Going around, flaps"); once("missed", "tower", "Stormfinal 12, fly runway heading, climb 3,000 feet", `${CALLSIGN}, fly runway heading, climb three thousand feet`); }
       was = { gearDown: s.gearDown, gear: s.gear, flaps: s.flaps, h: s.h, gs: s.gs }; return out;
     },
   };
