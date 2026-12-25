@@ -11,7 +11,7 @@ export function buildDanang({ group, rw, layer, quads, groundMaterial, mainRunwa
   const steel = mat("#8a9196"), white = mat("#f1f2f0"), stone = mat("#c9ccca"), gold = mat("#e0a429"), glass = mat("#547388"); glass.emissive.set("#ffcf8f"); glass.emissiveIntensity = 0; gold.emissive.set("#ff9a1e"); gold.emissiveIntensity = 0; white.emissive.set("#cfe2ff"); white.emissiveIntensity = 0;
   const box = (x, y, l, w, h, m, z = 0, turn = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.copy(at(x, y, z + h / 2)); b.rotation.y = turn; group.add(b); return b; };
   const tube = (points, r, m, n = 48) => group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), n, r, 8), m));
-  const rod = (a, b, r, m) => tube([a, a.clone().lerp(b, 0.5), b], r, m, 1);
+  const rods = new Map(), rod = (a, b, r, m) => { if (!rods.has(m)) rods.set(m, []); rods.get(m).push([a, b, r]); }; // straight ones share one cylinder, see below
   const round = (x, y, r0, r1, h, z, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 16), m); c.position.copy(at(x, y, z + h / 2)); group.add(c); };
   const TX = 1867, TY = 289; round(TX, TY, 5.5, 4.2, 38, 0, stone); round(TX, TY, 6, 8.5, 6, 38, glass); round(TX, TY, 9, 7.5, 2, 44, stone);
   for (let i = 0; i < 4; i++) box(470, -rw.width / 2 - 15 - i * 9, 1.2, 2.4, 0.8, steel);
@@ -32,6 +32,10 @@ export function buildDanang({ group, rw, layer, quads, groundMaterial, mainRunwa
   tube(Array.from({ length: 41 }, (_, i) => { const k = 0.17 + (i / 40) * 0.66; return bay(k, sag(k)); }), 1.1, white, 120); for (let k = 0.2; k < 0.82; k += 0.02) rod(bay(k, sag(k)), bay(k, 29), 0.25, white);
   // Quan Âm on the slope of Sơn Trà, 67 m tall
   const Q = [6616, 8976, 60]; round(Q[0], Q[1], 12, 9, 10, Q[2] - 4, white); round(Q[0], Q[1], 8, 4.6, 48, Q[2] + 6, white); round(Q[0], Q[1], 4.2, 2, 11, Q[2] + 55, white);
+
+  // A tube for each of the hundred cables and posts would hold the picture when the airport is chosen
+  const one = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), m4 = new THREE.Matrix4(), turned = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), way = new THREE.Vector3(), mid = new THREE.Vector3();
+  for (const [m, list] of rods) { const many = new THREE.InstancedMesh(one, m, list.length); list.forEach(([a, b, r], i) => { const l = way.subVectors(b, a).length(); many.setMatrixAt(i, m4.compose(mid.addVectors(a, b).multiplyScalar(0.5), turned.setFromUnitVectors(up, way.divideScalar(l)), new THREE.Vector3(r, l, r))); }); group.add(many); }
 
   // Ships in the bay and off Mỹ Khê
   const ships = []; for (const [x, y, l, c, v] of [[10500, -1500, 190, "#7a2e24", 4], [12500, 2600, 150, "#24445e", -5], [9100, 900, 60, "#e8eae8", 6], [3000, 8800, 45, "#2f6d8f", 2], [-1500, 10500, 160, "#5b2a2a", 4]]) {

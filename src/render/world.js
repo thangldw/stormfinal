@@ -401,12 +401,11 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
   }
   const pictures = async (n) => { while (n-- > 0) await gradually([][Symbol.iterator]()); }, pause = (ms) => new Promise((done) => setTimeout(done, ms)), compiled = (waiting) => Promise.race([Promise.all(waiting), pause(4000)]);
   /** Runway, paint, lights and the simple surroundings, before any photo. */
-  function ground(id) {
-    const rw = RUNWAYS[id], g = new THREE.Group(); airfield(rw, g); g.add(lights(airfieldLights(rw)));
+  function ground(id, g) {
+    const rw = RUNWAYS[id]; airfield(rw, g); g.add(lights(airfieldLights(rw)));
     papi.forEach((p, i) => { p[1] = -rw.width / 2 - 15 - i * 9; }); g.add(g.userData.papi = lights(papi));
     // Paint is transparent, so it is drawn after solid objects: let it be hidden by whatever stands on it.
     g.traverse((o) => { if (o.material?.transparent) o.material.depthTest = true; });
-    return g;
   }
   function place(id, g) { if (group && group !== g) { scene.remove(group); release(group); } group = g; current = id; papiPoints = g.userData.papi; AIR.landed.value = 0; whole = false; scene.add(g); }
   /**
@@ -414,8 +413,8 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
    * spread over many pictures. On a slow connection the bare airfield comes first and the photos join it later.
    */
   async function bring(id, mine) {
-    const asked = () => mine === turn, budget = () => (!hidden ? 4 : first ? 40 : 11), first = !group, g = ground(id), land = new THREE.Group(); let parts = null, shown = false;
-    const show = () => { shown = true; place(id, g); };
+    const asked = () => mine === turn, budget = () => (!hidden ? 4 : first ? 40 : 11), first = !group, g = new THREE.Group(), land = new THREE.Group(); let parts = null, shown = false;
+    const show = () => { shown = true; ground(id, g); place(id, g); }; // made only now, when the picture has faded: at the press of a button it would be a hitch
     const give = () => { if (!shown) release(g); release(land); parts?.drop(); };
     try {
       const files = loadScenery({ code: RUNWAYS[id].airport, group: g, renderer, air: AIR, glsl: { NOISE, WATER, HAZED, TINTED }, at, lights, buildJets, seeded, most: renderer.capabilities.maxTextureSize, light: speed.level === "low", detail: () => LEVELS[speed.level] });

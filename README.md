@@ -84,7 +84,7 @@ Phones also get their own limits: at most about 24,000 buildings, a third of the
 
 #### Less to draw
 
-- **Instancing.** Buildings, trees and parked aircraft share a few shapes and are drawn in batches, not one by one. Each building is only a position, a size and an angle.
+- **Instancing.** Buildings, trees, parked aircraft and the cables of the bridges share a few shapes and are drawn in batches, not one by one. Each building is only a position, a size and an angle.
 - **Culling by block.** Buildings are sorted into blocks of 9 km and trees into blocks of 2.5 km. Blocks outside the view are skipped whole.
 - **Bulkiest first.** Inside each block the buildings are sorted by bulk. A lower level just draws a shorter part of the list, so it can change between two frames without rebuilding anything, and the skyline keeps its shape.
 - **Building shadows without a shadow map.** The vertex shader flattens each building along the sunlight onto the ground, and the stencil buffer keeps overlapping shadows from getting darker. Shadows are skipped beyond 7 km. Only the aircraft uses a real shadow map, in a tight box around it.
@@ -106,20 +106,20 @@ A service worker keeps the game and all three airports in the browser, about 40 
 
 #### Measured
 
-The longest frame a player can see, in version 1.5.0 (before the loading work) and in 3.0.6. At 60 Hz a smooth frame takes about 17 ms.
+The longest frame a player can see, in version 1.5.0 (before the loading work) and in 3.0.7. At 60 Hz a smooth frame takes about 17 ms.
 
-| | 1.5.0 | 3.0.6 | 1.5.0, CPU slowed 4× | 3.0.6, CPU slowed 4× |
+| | 1.5.0 | 3.0.7 | 1.5.0, CPU slowed 4× | 3.0.7, CPU slowed 4× |
 |---|---|---|---|---|
-| Switch to Haneda | 530 ms | 30 ms | 752 ms | 28 ms |
-| Switch to Đà Nẵng | 263 ms | 44 ms | 382 ms | 84 ms |
-| Switch to Nội Bài | 262 ms | 35 ms | 381 ms | 28 ms |
-| Start a flight | 171 ms | 19 ms | 182 ms | 32 ms |
+| Switch to Haneda | 530 ms | 36 ms | 752 ms | 23 ms |
+| Switch to Đà Nẵng | 263 ms | 40 ms | 382 ms | 52 ms |
+| Switch to Nội Bài | 262 ms | 32 ms | 381 ms | 25 ms |
+| Start a flight | 171 ms | 20 ms | 182 ms | 36 ms |
 
 In flight both versions held 60 frames per second, with no frame longer than 21 ms.
 
-- **How it was measured:** both versions side by side on an Apple M3 Pro on 25 December 2026, in Chrome at 1440 × 860 on the High level. Each number is the median of five runs, each in a fresh browser. Frames drawn while the picture is faded out are not counted, because nobody sees them.
+- **How it was measured:** both versions on the same Apple M3 Pro on 25 December 2026, in Chrome at 1440 × 860 on the High level. Each number is the median of five runs, each in a fresh browser. Frames drawn while the picture is faded out are not counted, because nobody sees them.
 - **What it does not show:** Chrome's CPU throttling does not slow the graphics chip, so the slowed columns do not stand for a real low-end computer.
-- **Weakest spot:** switching to Đà Nẵng on a slowed CPU still has one frame of about 84 ms.
+- **Weakest spot:** the first switch after opening the game, here Đà Nẵng, has one frame of about 50 ms on a slowed CPU, whichever airport it is. Later switches stay under 30 ms.
 
 If the game stutters on your computer, please [report it](https://github.com/thangldw/stormfinal/issues) with the name of your graphics chip.
 
@@ -218,7 +218,7 @@ Bạn cũng có thể tự chọn mức trong mục *Cách điều khiển* ở 
 
 #### Vẽ ít hơn
 
-- **Vẽ theo lô (instancing).** Nhà, cây và máy bay đỗ dùng chung vài hình khối và được vẽ cả lô, không vẽ từng cái. Mỗi tòa nhà chỉ gồm vị trí, kích thước và góc xoay.
+- **Vẽ theo lô (instancing).** Nhà, cây, máy bay đỗ và dây cáp cầu dùng chung vài hình khối và được vẽ cả lô, không vẽ từng cái. Mỗi tòa nhà chỉ gồm vị trí, kích thước và góc xoay.
 - **Bỏ qua theo khu.** Nhà được chia thành khu 9 km, cây thành khu 2,5 km. Khu nằm ngoài tầm nhìn bị bỏ qua cả khu.
 - **Khối lớn trước.** Trong mỗi khu, nhà được xếp theo độ lớn. Mức thấp chỉ vẽ phần đầu danh sách, nên đổi mức được ngay giữa hai khung hình mà không phải dựng lại, và đường chân trời thành phố vẫn giữ dáng.
 - **Bóng nhà không cần shadow map.** Vertex shader ép từng tòa nhà xuống mặt đất theo hướng nắng, còn stencil buffer giữ cho bóng chồng nhau không bị đậm thêm. Quá 7 km thì không vẽ bóng. Chỉ máy bay dùng shadow map thật, trong một khung nhỏ quanh nó.
@@ -240,20 +240,20 @@ Service worker lưu game và cả ba sân bay vào trình duyệt, khoảng 40 M
 
 #### Kết quả đo
 
-Khung hình lâu nhất người chơi có thể thấy, ở bản 1.5.0 (trước khi tối ưu phần tải) và bản 3.0.6. Ở 60 Hz, một khung hình mượt mất khoảng 17 ms.
+Khung hình lâu nhất người chơi có thể thấy, ở bản 1.5.0 (trước khi tối ưu phần tải) và bản 3.0.7. Ở 60 Hz, một khung hình mượt mất khoảng 17 ms.
 
-| | 1.5.0 | 3.0.6 | 1.5.0, CPU chậm 4 lần | 3.0.6, CPU chậm 4 lần |
+| | 1.5.0 | 3.0.7 | 1.5.0, CPU chậm 4 lần | 3.0.7, CPU chậm 4 lần |
 |---|---|---|---|---|
-| Chuyển sang Haneda | 530 ms | 30 ms | 752 ms | 28 ms |
-| Chuyển sang Đà Nẵng | 263 ms | 44 ms | 382 ms | 84 ms |
-| Chuyển sang Nội Bài | 262 ms | 35 ms | 381 ms | 28 ms |
-| Bắt đầu bay | 171 ms | 19 ms | 182 ms | 32 ms |
+| Chuyển sang Haneda | 530 ms | 36 ms | 752 ms | 23 ms |
+| Chuyển sang Đà Nẵng | 263 ms | 40 ms | 382 ms | 52 ms |
+| Chuyển sang Nội Bài | 262 ms | 32 ms | 381 ms | 25 ms |
+| Bắt đầu bay | 171 ms | 20 ms | 182 ms | 36 ms |
 
 Trong lúc bay, cả hai bản đều giữ 60 hình/giây và không có khung hình nào quá 21 ms.
 
-- **Cách đo:** chạy xen kẽ hai bản trên cùng một máy Apple M3 Pro ngày 25/12/2026, dùng Chrome, cửa sổ 1440 × 860, mức Cao. Mỗi số là trung vị của năm lần chạy, mỗi lần mở trình duyệt mới. Khung hình vẽ lúc màn hình đang mờ đi không được tính, vì người chơi không thấy.
+- **Cách đo:** hai bản chạy trên cùng một máy Apple M3 Pro ngày 25/12/2026, dùng Chrome, cửa sổ 1440 × 860, mức Cao. Mỗi số là trung vị của năm lần chạy, mỗi lần mở trình duyệt mới. Khung hình vẽ lúc màn hình đang mờ đi không được tính, vì người chơi không thấy.
 - **Điều bảng này không cho biết:** Chrome chỉ làm chậm CPU, không làm chậm card đồ họa, nên hai cột chậm không thay được phép đo trên máy yếu thật.
-- **Chỗ còn yếu nhất:** chuyển sang Đà Nẵng khi CPU chậm vẫn có một khung hình khoảng 84 ms.
+- **Chỗ còn yếu nhất:** lần đổi sân bay đầu tiên sau khi mở game, ở đây là Đà Nẵng, có một khung hình khoảng 50 ms khi CPU chậm, dù chọn sân bay nào. Các lần sau dưới 30 ms.
 
 Bảng các file liên quan nằm ở [phần tiếng Anh](#where-to-look-in-the-code).
 
@@ -311,7 +311,7 @@ Game giải trí, không dùng để huấn luyện bay và không liên kết v
 
 #### 描画量を減らす
 
-- **インスタンシング**：建物、木、駐機中の機体は少数の形を共有し、まとめて描画します。建物1棟のデータは位置、大きさ、角度だけです。
+- **インスタンシング**：建物、木、駐機中の機体、橋のケーブルは少数の形を共有し、まとめて描画します。建物1棟のデータは位置、大きさ、角度だけです。
 - **区画ごとの省略**：建物は9 km、木は2.5 kmの区画に分け、視界の外の区画は丸ごと省きます。
 - **大きい建物から**：区画の中は大きい順に並べます。低い段階では先頭の一部だけを描くので、作り直さずにフレームの合間で切り替えられ、街並みの輪郭も保たれます。
 - **シャドウマップを使わない建物の影**：頂点シェーダーが建物を日差しの方向に地面へ押しつぶします。重なった影が濃くならないようステンシルバッファを使い、7 kmより先の影は省きます。本物のシャドウマップを使うのは機体だけです。
@@ -333,20 +333,20 @@ Game giải trí, không dùng để huấn luyện bay và không liên kết v
 
 #### 測定結果
 
-プレイヤーの目に入る最長のフレーム時間です。読み込みを改善する前の1.5.0と、3.0.6を比べました。60 Hzで滑らかなフレームは約17 msです。
+プレイヤーの目に入る最長のフレーム時間です。読み込みを改善する前の1.5.0と、3.0.7を比べました。60 Hzで滑らかなフレームは約17 msです。
 
-| | 1.5.0 | 3.0.6 | 1.5.0（CPU 4倍低速） | 3.0.6（CPU 4倍低速） |
+| | 1.5.0 | 3.0.7 | 1.5.0（CPU 4倍低速） | 3.0.7（CPU 4倍低速） |
 |---|---|---|---|---|
-| 羽田へ切り替え | 530 ms | 30 ms | 752 ms | 28 ms |
-| ダナンへ切り替え | 263 ms | 44 ms | 382 ms | 84 ms |
-| ノイバイへ切り替え | 262 ms | 35 ms | 381 ms | 28 ms |
-| フライト開始 | 171 ms | 19 ms | 182 ms | 32 ms |
+| 羽田へ切り替え | 530 ms | 36 ms | 752 ms | 23 ms |
+| ダナンへ切り替え | 263 ms | 40 ms | 382 ms | 52 ms |
+| ノイバイへ切り替え | 262 ms | 32 ms | 381 ms | 25 ms |
+| フライト開始 | 171 ms | 20 ms | 182 ms | 36 ms |
 
 飛行中はどちらも毎秒60フレームを保ち、21 msを超えるフレームはありませんでした。
 
-- **測定方法**：2026年12月25日、同じ Apple M3 Pro で二つのバージョンを交互に実行しました。Chrome、1440 × 860、画質「高」。数値は5回の中央値で、毎回新しいブラウザで測りました。暗転中のフレームは見えないため除いています。
+- **測定方法**：2026年12月25日、同じ Apple M3 Pro で二つのバージョンを測りました。Chrome、1440 × 860、画質「高」。数値は5回の中央値で、毎回新しいブラウザで測りました。暗転中のフレームは見えないため除いています。
 - **この表で分からないこと**：Chrome の制限で遅くなるのは CPU だけで、GPU は遅くなりません。実際の低性能機の測定に代わるものではありません。
-- **いちばん弱い点**：CPU が遅いとき、ダナンへの切り替えで約84 msのフレームがまだ1回出ます。
+- **いちばん弱い点**：CPU が遅いとき、ゲームを開いて最初の空港切り替え（この表ではダナン）で、どの空港でも約50 msのフレームが1回出ます。2回目以降は30 ms未満です。
 
 関連ファイルの一覧は[英語版](#where-to-look-in-the-code)にあります。
 
