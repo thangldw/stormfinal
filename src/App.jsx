@@ -37,6 +37,9 @@ import Menu, { conditionsOf } from "./ui/Menu.jsx";
 import Moment from "./ui/Moment.jsx";
 import Replay from "./ui/Replay.jsx";
 import Result from "./ui/Result.jsx";
+import Cruise from "./ui/Cruise.jsx";
+import { RUNWAYS as STRIPS } from "./data/runways.js";
+import { createTripJudge } from "./rules/trip-judge.js";
 import Touch from "./ui/Touch.jsx";
 
 const WINDS = { calm: {}, cross: { cross: 12 * KT, head: 6 * KT }, gust: { cross: 13 * KT, head: 9 * KT, gust: 9 * KT }, storm: { cross: 23 * KT, head: 12 * KT, gust: 10 * KT } };
@@ -52,12 +55,12 @@ function plan(o, dare) {
   return { ...f, help: helpFor(f.mission, o.help) };
 }
 /** Builds the aircraft state for the chosen flight; `approach` counts from 1 after each go-around. */
-function create(o, { seed, day, first = true, level = 1, straight = false }, approach) {
+function create(o, { seed, day, first = true, level = 1, straight = false, there = false }, approach) {
   const assist = { autothrust: o.help !== "captain", autobrake: true, groundSteer: true, director: o.help === "student" };
   if (o.mission === "ladder") return createRung(level, approach, assist);
   if (o.mission === "daily") return createDaily(day, approach, assist, straight);
-  if (o.mission) return createMission(MISSIONS.find((m) => m.id === o.mission), seed, approach, first, assist, straight);
-  const common = { runway: o.runway, seed: seed + approach, wind: WINDS[o.wind], weather: freeWeather(o.time, o.sky, o.fall, o.bolts), assist };
+  if (o.mission) return createMission(MISSIONS.find((m) => m.id === o.mission), seed, approach, first, assist, straight, there);
+  const common = { runway: o.runway, seed: seed + approach, wind: WINDS[o.wind], weather: freeWeather(o.time, o.sky, o.fall, o.bolts), assist, tower: "busy" };
   if (o.mode === "circuit" && approach === 1) return createCircuit(common);
   return o.mode === "takeoff" ? createTakeoff(common) : createLanding({ ...common, arrival: !straight && approach === 1 });
 }
@@ -74,6 +77,10 @@ function drift(s, dt) {
 }
 const systems = (s) => ({ flaps: A350.flapNames[s.flaps], gear: s.gear > 0.99 ? "DOWN" : s.gear < 0.01 ? "UP" : "···", spoiler: s.spoiler > 0.05 ? "EXT" : s.spoilerArmed ? "ARM" : "OFF", reverse: s.reverse, wind: reported(s.wind) });
 
+/** The weather of the destination in a few words. */
+const skyWords = (w, L) => [L.times[w.night ? "night" : w.time ?? "day"], w.snow ? L.falls.snow : w.rain ? L.falls.rain : L.skies.clear, w.thunder && L.bolts.thunder].filter(Boolean).map((t, i) => (i ? t.toLowerCase() : t)).join(", ");
+const told = (text, n) => (typeof text === "function" ? text(n) : text);
+
 export default function App() {
   const view = useRef(null), tip = useRef(null), panel = useRef(null), game = useRef({});
   const [progress, setProgress] = useState(() => loadProgress(store)), progressRef = useRef(progress);
@@ -85,7 +92,7 @@ export default function App() {
   });
   const [phase, setPhase] = useState("menu"), [device, setDevice] = useState(() => (isPhone() ? "touch" : "keys")), [sys, setSys] = useState({});
   const [dare, setDare] = useState(dareIn), [radio, setRadio] = useState(null);
-  const [action, setAction] = useState(null), [late, setLate] = useState(false), [callout, setCallout] = useState(null), [notice, setNotice] = useState(null), [result, setResult] = useState(null), [replay, setReplay] = useState(null), [bestTrack, setBestTrack] = useState(null);
+  const [action, setAction] = useState(null), [late, setLate] = useState(false), [callout, setCallout] = useState(null), [notice, setNotice] = useState(null), [result, setResult] = useState(null), [replay, setReplay] = useState(null), [bestTrack, setBestTrack] = useState(null), [trip, setTrip] = useState(null);
   const phaseRef = useRef(phase); phaseRef.current = phase;
   const deviceRef = useRef(device); deviceRef.current = device;
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
@@ -102,8 +109,8 @@ export default function App() {
     if (theirs === "bad") return; leave("restart"); if (changes.mission !== undefined) setOptions(chosen);
     // A new run on the ladder begins at the last checkpoint; starting over in the middle of one goes back to it too
     const rung = theirs?.level ?? level ?? startRung(phase === "menu" || !g.level ? best.ladder ?? 0 : g.level - 1);
-    Object.assign(g, { options: o, dare: theirs, level: rung, straight: theirs ? !theirs.turn : Boolean(g.direct), seed: theirs?.seed ?? Math.floor(Math.random() * 1e6), day: theirs?.day ?? dayId(Date.now()), first: theirs ? theirs.first : !best.best[o.mission], approach: theirs?.approach ?? 1, seconds: 0, clock: createClock(), rec: createRecorder(), radio: createRadio(), touches: [], ghost: theirs?.ghost ?? null, replay: null });
-    g.from = g.approach; g.s = create(o, g, g.approach); g.judge = (g.s.circuit || o.mode === "circuit" ? createCircuitJudge : g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); g.world.look(0, 0); if (tip.current) tip.current.hidden = true; const mine = g.s;
+    Object.assign(g, { options: o, dare: theirs, level: rung, straight: theirs ? !theirs.turn : Boolean(g.direct), seed: theirs?.seed ?? Math.floor(Math.random() * 1e6), day: theirs?.day ?? dayId(Date.now()), first: theirs ? theirs.first : !best.best[o.mission], approach: theirs?.approach ?? 1, there: false, seconds: 0, clock: createClock(), rec: createRecorder(), radio: createRadio(), touches: [], ghost: theirs?.ghost ?? null, replay: null });
+    g.from = g.approach; g.s = create(o, g, g.approach); g.judge = (MISSIONS.find((m) => m.id === o.mission)?.mode === "trip" ? createTripJudge : g.s.circuit || o.mode === "circuit" ? createCircuitJudge : g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); g.world.look(0, 0); if (tip.current) tip.current.hidden = true; const mine = g.s;
     metrics.begin({ mission: theirs ? "challenge" : o.mission ?? "free", help: o.help, mode: mine.circuit ? "circuit" : mine.mode, device: deviceRef.current, flown: experience(best.log.landings + best.log.takeoffs + best.log.failed) });
     if (!theirs && o.ghost && o.mission && o.mission !== "ladder") loadReplay(o.mission).then((t) => { if (t && g.s === mine && (mine.circuit ? t.head.circuit : !t.head.circuit && t.head.mode === mine.mode) && t.head.runway === mine.runway && (o.mission !== "daily" || t.meta.day === g.day)) g.ghost = JSON.stringify(t.head.route) === JSON.stringify(mine.route) ? ghostOf(t) : ghostOnFinal(t, (s) => !inPattern(s) && !joining(s)); });
     g.audio.setMuted(o.muted); g.audio.start();
@@ -122,7 +129,7 @@ export default function App() {
     commit(next); if (news.record) saveReplay(id, track);
     // The same flight as a link for somebody else, with this one as their ghost
     const link = judged.ok ? `${location.origin}${location.pathname}${DARE}${encodeChallenge({ mission, options: g.options, seed: g.seed, day: g.day, first: g.first, approach: g.approach, level: g.level, judged, track })}` : null;
-    setRadio(null); setResult({ judged, mode: s.mode, track, ladder, link, id, versus: g.dare ? judged.score - g.dare.score : null, ...news, streak: id === "daily" && judged.ok ? next.daily.streak : 0 }); setPhase("result");
+    setRadio(null); setResult({ day: g.day, judged, mode: s.mode, track, ladder, link, id, versus: g.dare ? judged.score - g.dare.score : null, ...news, streak: id === "daily" && judged.ok ? next.daily.streak : 0 }); setPhase("result");
   };
   useEffect(() => { const t = setTimeout(() => keepOffline(game.current?.world?.ready()), 1500); return () => clearTimeout(t); }, []);
   const again = () => start(result?.ladder ? { level: result.ladder.next } : {});
@@ -179,7 +186,7 @@ export default function App() {
       if (g.inputs.pad.active()) using("pad");
       const go = fresh.has(0) || fresh.has(9);
       if (p === "flying" && fresh.has(9)) a.pause(); else if (p === "paused" && go) { g.inputs.pad.clear(); setPhase("flying"); }
-      else if (p === "menu" && fresh.has(9)) a.start(); else if (p === "result" && go) a.again(); else if (p === "replay" && fresh.has(1)) a.closeReplay(); else if (p === "replay" && go) a.toggle();
+      else if (p === "cruise" && go) { g.inputs.pad.clear(); setPhase("flying"); } else if (p === "menu" && fresh.has(9)) a.start(); else if (p === "result" && go) a.again(); else if (p === "replay" && fresh.has(1)) a.closeReplay(); else if (p === "replay" && go) a.toggle();
       const [x, y] = g.inputs.pad.look(); if ((x || y || padLook) && !drag) { padLook = Boolean(x || y); g.world.look(x * 1.3, y * -0.35); }
     };
     const fly = (dt) => {
@@ -187,11 +194,15 @@ export default function App() {
       for (let n = g.clock.steps(dt); n > 0 && !s.finished; n--) {
         const now = step(s, g.controls?.(s) ?? g.inputs.read());
         g.judge.observe(s, now); g.rec.observe(s, now);
-        for (const e of now) { feel(e); if (e.type === "touchdown" || e.type === "bounce") g.touches.push(touchAt(s, e)); if (e.type === "refused") flash("note", setNotice, { text: ["refused", e.reason] }, 2600); if (e.type === "overspeed") flash("note", setNotice, { text: ["notice", "overspeed"] }, 2600); }
+        for (const e of now) { feel(e); if (e.type === "touchdown" || e.type === "bounce") g.touches.push(touchAt(s, e)); if (e.type === "order") flash("note", setNotice, { calm: e.order === "free", text: ["notice", { around: "orderAround", speed: "orderSpeed", free: "orderFree" }[e.order]], n: Math.round((s.order.speed ?? 0) / KT) }, 6000); if (e.type === "refused") flash("note", setNotice, { text: ["refused", e.reason] }, 2600); if (e.type === "overspeed") flash("note", setNotice, { text: ["notice", "overspeed"] }, 2600); }
         if (act.current.voices) for (const line of g.radio.observe(s, now)) { g.audio.radio(line); flash("radio", setRadio, line, 2200 + line.text.length * 55); }
       }
       g.audio.update(s); g.onLever?.(s.lever);
-      if (s.finished && s.goAround && !s.crashed) {
+      if (s.finished && g.judge.depart && !g.there && !s.crashed && g.judge.depart(s)) {
+        // The climb is done: jump to the other end of the flight
+        const from = s.runway; g.there = true; g.seconds += s.t; g.s = create(g.options, g, g.approach); g.rec = createRecorder(); g.radio = createRadio(); g.touches = []; g.inputs.releaseAll(); g.world.load(g.s.runway);
+        setCallout(null); setNotice(null); setRadio(null); setTrip({ from: STRIPS[from].airport, to: STRIPS[g.s.runway].airport, weather: g.s.weather }); setPhase("cruise");
+      } else if (s.finished && s.goAround && !s.crashed) {
         const good = g.judge.nextApproach(); g.approach++; g.seconds += s.t; if (s.circuit) g.ghost = null;
         g.s = create(g.options, g, g.approach); g.rec = createRecorder(); g.radio = createRadio(); g.touches = []; g.inputs.releaseAll();
         flash("note", setNotice, { calm: true, text: ["notice", good ? "goodGoAround" : "goAround"] }, 4500);
@@ -215,11 +226,11 @@ export default function App() {
       const dt = Math.min((now - last) / 1000, 0.1), p = phaseRef.current, busy = g.world.busy(); last = now;
       gamepad();
       if (p === "flying" && !g.s.finished && !isUpright() && !busy) fly(dt);
-      const back = (p === "replay" || p === "moment") && g.replay, s = back ? playBack(busy ? 0 : dt) : g.s, hub = p === "menu" || p === "logbook", from = back ? g.replay.view : hub ? "chase" : "cockpit";
+      const back = (p === "replay" || p === "moment") && g.replay, s = back ? playBack(busy ? 0 : dt) : g.s, hub = p === "menu" || p === "logbook", over = p === "cruise", from = back ? g.replay.view : hub || over ? "chase" : "cockpit";
       if (!s) return;
       if (hub && !still) { drift(s, dt); if (!drag && !touchedView) g.world.look(0.25 + Math.sin(now / 9000) * 0.45, 0); }
       const seen = back || hub || !g.ghost ? null : g.ghost.on ? g.ghost.on(g.s) : g.s.t + LEAD < g.ghost.end ? g.ghost.at(g.s.t + LEAD) : null; g.world.setGhost(seen); if (!back) g.world.setTouches(hub ? [] : g.touches);
-      g.world.setDeck(deviceRef.current !== "touch"); g.world.render(s, p === "paused" ? 0 : dt, from, hub); g.tape?.frame(view.current);
+      g.world.setDeck(deviceRef.current !== "touch"); g.world.render(s, p === "paused" ? 0 : dt, from, hub || over); g.tape?.frame(view.current);
       if (from === "cockpit" && deviceRef.current === "touch") drawInstruments(panel.current, s, deviceRef.current === "touch" && p === "flying");
     };
     raf = requestAnimationFrame(frame);
@@ -243,6 +254,7 @@ export default function App() {
       const p = phaseRef.current, a = act.current; if (p === "flying") using("keys");
       if (e.code === "Escape" || e.code === "KeyP") { if (p === "flying") a.pause(); else if (p === "paused") setPhase("flying"); else if (p === "replay" && e.code === "Escape") a.closeReplay(); else if (p === "logbook" && e.code === "Escape") setPhase("menu"); else if (p === "moment" && e.code === "Escape") a.closeMoment(); }
       if (e.code === "KeyM" && !/^(SELECT|INPUT)$/.test(e.target.tagName ?? "")) a.mute();
+      if (e.code === "Enter" && p === "cruise" && e.target.tagName !== "BUTTON") { e.preventDefault(); setPhase("flying"); }
       if (e.code === "Enter" && p === "result" && e.target.tagName !== "BUTTON") { e.preventDefault(); a.again(); }
     };
     const turnedPhone = () => { if (phaseRef.current === "flying") g.audio[isUpright() ? "quiet" : "start"](); }, upright = matchMedia("(orientation: portrait)");
@@ -273,7 +285,7 @@ export default function App() {
         {flying && <div className="corner"><button aria-pressed={!options.muted} onClick={(e) => { mute(); e.currentTarget.blur(); }}>{options.muted ? ui.unmute : ui.mute}</button><button onClick={pause}>{ui.pause}</button></div>}
         <div className="messages" aria-live="polite">
           {(flying || phase === "replay") && callout && <p className="callout">{callout}</p>}
-          {flying && notice && <p className={notice.calm ? "" : "notice"}>{notice.say ?? L[notice.text[0]][notice.text[1]]}</p>}
+          {flying && notice && <p className={notice.calm ? "" : "notice"}>{notice.say ?? told(L[notice.text[0]][notice.text[1]], notice.n)}</p>}
           {!notice && wanted && <p className="hint">{label && <kbd>{label}</kbd>}{L.actions[wanted]}</p>}
         </div>
         {flying && radio && <p className="radio" aria-live="polite"><b>{radio.who === "tower" ? ui.tower : ui.copilot}</b>{radio.text}</p>}
@@ -287,6 +299,7 @@ export default function App() {
 
       {phase === "menu" && <Menu {...{ L, setLang, progress, options, set, bestTrack, dare }} start={() => start()} watch={(t) => watch(t, "menu")} openLogbook={() => setPhase("logbook")} />}
       {phase === "logbook" && <Logbook {...{ L, progress, commit }} close={() => setPhase("menu")} />}
+      {phase === "cruise" && trip && <Cruise L={L} from={trip.from} to={trip.to} sky={skyWords(trip.weather, L)} done={() => setPhase((p) => (p === "cruise" ? "flying" : p))} />}
       {phase === "paused" && <section className="sheet"><h2>{ui.paused}</h2><button className="go" autoFocus onClick={() => setPhase("flying")}>{ui.resume}</button><div className="row"><button onClick={() => start()}>{ui.restart}</button><button onClick={() => setPhase("menu")}>{ui.menu}</button></div><details open={device !== "touch"}><summary>{ui.controls}</summary><Controls L={L} /></details></section>}
       {phase === "result" && result && <Result {...{ L, result }} flights={progress.log.landings + progress.log.takeoffs} help={game.current.options.help} title={flightTitle} again={again} moment={result.judged.ok && instant(result.track) !== null ? openMoment : null} next={nextUp && nextUp !== options.mission ? { id: nextUp, fly: () => start({ mission: nextUp }) } : null} watch={() => watch(result.track, "result")} toMenu={() => setPhase("menu")} />}
       {phase === "moment" && <Moment L={L} info={{ judged: result.judged, mode: result.mode, title: flightTitle }} api={momentApi} close={closeMoment} />}

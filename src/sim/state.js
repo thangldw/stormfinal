@@ -5,6 +5,7 @@ import { createEngine, thrust, yawMoment } from "./engines.js";
 import { managedSpeed, takeoffSpeeds } from "./performance.js";
 import { DEG, FT, G, RHO, clamp } from "./units.js";
 import { CLEAR } from "./weather.js";
+import { addTraffic } from "./traffic.js";
 import { updateWind } from "./wind.js";
 
 function base({ mass, runway = "HND34L", seed = 1, wind = {}, weather = {}, wet = Boolean(weather.wet), assist = {}, failure = null, shear = null, ilsOut = false }) {
@@ -33,7 +34,7 @@ export function trimAlpha(mass, flaps, speed, n = 1) {
   return (cl - A350.cl0[flaps]) / A350.clAlpha;
 }
 
-export function createLanding({ mass = 215000, configured = false, crab = true, engineOut = null, arrival = false, ...rest } = {}) {
+export function createLanding({ mass = 215000, configured = false, crab = true, engineOut = null, arrival = false, tower = null, ...rest } = {}) {
   const s = base({ mass, ...rest });
   const flaps = configured ? 4 : 2;
   const gamma = -3 * DEG;
@@ -67,7 +68,7 @@ export function createLanding({ mass = 215000, configured = false, crab = true, 
     s.yawTrim = -yawMoment(s.engines.map((e) => thrust(e, v)));
   }
   s.autothrust = s.assist.autothrust;
-  return s;
+  return tower ? addTraffic(s, rest.seed ?? 1, tower === "busy" && engineOut === null && !rest.shear) : s;
 }
 
 /** Moves a landing to the start of its route: level at 1,500 ft, on the first heading the controller gave. */
@@ -78,7 +79,7 @@ function beside(s, v, route) {
   s.vx = s.gs * Math.cos(c); s.vy = s.gs * Math.sin(c); s.vz = 0; s.alpha = s.theta = trimAlpha(s.mass, s.flaps, v);
 }
 
-export function createTakeoff({ mass = 270000, ...rest } = {}) {
+export function createTakeoff({ mass = 270000, tower = null, ...rest } = {}) {
   const s = base({ mass, ...rest });
   s.mode = "takeoff";
   s.x = 60;
@@ -88,7 +89,7 @@ export function createTakeoff({ mass = 270000, ...rest } = {}) {
   s.speeds = takeoffSpeeds(mass, 2);
   s.turnTo = RUNWAYS[s.runway].departureTurn * DEG; s.turning = false;
   updateWind(s, 0);
-  return s;
+  return tower ? addTraffic(s, rest.seed ?? 1, false) : s;
 }
 
 /** Takeoff, a circuit beside the runway, and a landing. Light enough to land again. */

@@ -1,16 +1,18 @@
 import { CIRCUIT_POINTS } from "../rules/circuit-judge.js";
 import { MAX_POINTS } from "../rules/judge.js";
+import { TRIP_POINTS } from "../rules/trip-judge.js";
 import { REJECT_POINTS, TAKEOFF_POINTS } from "../rules/takeoff-judge.js";
 import { KT } from "../sim/units.js";
 import vi from "./lang/vi.js";
 
+const pointsOf = (r) => (r.trip ? TRIP_POINTS : r.circuit ? CIRCUIT_POINTS : MAX_POINTS);
 const signed = (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v)}`;
 const failed = ([title, tip]) => ({ ok: false, title, tip, stars: 0, score: 0, bars: [] });
 const worst = (points, parts, among = Object.keys(points)) => among.map((k) => [k, points[k] - parts[k]]).sort((a, b) => b[1] - a[1])[0];
 const bars = (points, parts, L, detail) => Object.keys(points).map((k) => ({ key: k, name: L.parts[k], points: parts[k], max: points[k], detail: detail[k] }));
 
 function landingTip(r, L) {
-  const { tips } = L, t = r.touchdown, [part, lost] = worst(r.circuit ? CIRCUIT_POINTS : MAX_POINTS, r.parts);
+  const { tips } = L, t = r.touchdown, [part, lost] = worst(pointsOf(r), r.parts);
   if (r.bounces) return tips.bounce;
   if (lost < 12) return tips.perfect;
   if (part === "soft") return t.fpm > 180 ? tips.hard : tips.float;
@@ -23,13 +25,14 @@ function landingTip(r, L) {
 /** Title, one tip and the point breakdown for a judged landing. */
 export function landingSummary(r, L = vi) {
   if (!r.ok) return failed(L.crash[r.reason]);
-  const t = r.touchdown, points = r.circuit ? CIRCUIT_POINTS : MAX_POINTS;
+  const t = r.touchdown, points = pointsOf(r);
   return {
     ok: true, stars: r.stars, score: r.score, raw: r.raw, tip: landingTip(r, L),
     title: L.titles[t.fpm > 600 ? "hard" : t.fpm > 360 ? "firm" : t.fpm > 180 ? "good" : "soft"],
     bars: bars(points, r.parts, L, {
       soft: `${t.fpm} ${L.perMinute}`, zone: `${Math.round(t.x)} m`, centre: `${Math.abs(t.y).toFixed(1)} m`, speed: `Vapp ${signed(Math.round(r.speedError / KT))} kt`,
       stable: r.credit ? L.details.credit : `${Math.round((r.parts.stable / points.stable) * 100)}%`, procedure: L.details.steps(Math.round((r.parts.procedure / points.procedure) * 4), 4),
+      departure: r.trip ? `${r.departure}/1000` : "",
       pattern: r.pattern?.height != null ? L.details.pattern(Math.round(r.pattern.height), Math.round(r.pattern.track)) : "",
     }),
   };

@@ -45,6 +45,7 @@ export function createRadio() {
           if (!round && feet < 900 && feet > 230 && runwayInSight(s)) once("sight", "copilot", "Runway in sight");
           if (was.h / FT > 520 && feet <= 520) { const bad = Object.values(stability(s)).filter((v) => !v).length; once("gate", "copilot", bad ? "Not stable" : "Stable"); }
         }
+        if (s.traffic?.lands !== undefined && s.t > 11 && s.t < s.traffic.lands && !joining(s)) once("ahead", "tower", "Stormfinal 12, number two, traffic ahead on final", `${CALLSIGN}, number two, traffic ahead on final`);
         if (s.onGround && s.gs < 32 && s.gs > 8) once("off", "tower", "Stormfinal 12, welcome. Vacate right, contact Ground one two one decimal seven", `${CALLSIGN}, welcome. Vacate right, contact ground, one two one decimal seven`);
       }
       if (s.mode === "takeoff") {
@@ -53,6 +54,12 @@ export function createRadio() {
         if (!s.gearDown && was?.gearDown) once("gear", "copilot", "Gear up"); if (!failed && s.turning) { const to = compass(s, wantedHeading(s)), way = s.turnTo > 0 ? "right" : "left"; once("turn", "tower", `Stormfinal 12, turn ${way} heading ${String(to).padStart(3, "0")}`, `${CALLSIGN}, turn ${way}, heading ${digits(to, 3)}`); }
         if (!s.leg && !s.onGround && feet > (failed ? 700 : 1250)) once("away", "tower", failed ? "Stormfinal 12, we see you. Emergency services standing by" : "Stormfinal 12, contact Departure. Good flight", failed ? `${CALLSIGN}, emergency services standing by` : `${CALLSIGN}, contact departure. Good flight`);
         if (s.onGround && was && s.gs < 25 && was.gs >= 25) once("stop", "tower", "Stormfinal 12, roger, hold position. Assistance on the way", `${CALLSIGN}, roger, hold position. Assistance is on the way`);
+      }
+      for (const e of events) if (e.type === "order") {
+        const kt = s.order.speed ? Math.round(s.order.speed / KT) : 0;
+        if (e.order === "around") once("sent", "tower", `Stormfinal 12, go around, I say again, go around. Aircraft on ${short}`, `${CALLSIGN}, go around, I say again, go around. Aircraft on the runway`);
+        if (e.order === "speed") once("keep", "tower", `Stormfinal 12, maintain ${kt} knots or more until 4 miles, traffic behind you`, `${CALLSIGN}, maintain ${digits(kt)} knots or more until four miles, traffic behind you`);
+        if (e.order === "free") once("free", "tower", "Stormfinal 12, speed is yours, thank you", `${CALLSIGN}, speed is yours, thank you`);
       }
       if (events.some((e) => e.type === "go-around")) { once("around", "copilot", "Going around, flaps"); once("missed", "tower", "Stormfinal 12, fly runway heading, climb 3,000 feet", `${CALLSIGN}, fly runway heading, climb three thousand feet`); }
       was = { gearDown: s.gearDown, gear: s.gear, flaps: s.flaps, h: s.h, gs: s.gs }; return out;

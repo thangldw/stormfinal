@@ -33,7 +33,7 @@ export function dailyFlight(day) {
 
 export function createDaily(day, approach, assist = {}, straight = false) {
   const d = dailyFlight(day);
-  const options = { runway: d.runway, mass: d.mass, seed: d.seed + approach * 101, wind: { cross: d.cross * KT, head: d.head * KT, gust: d.gust * KT }, weather: { ...SKIES[d.sky] }, assist };
+  const options = { runway: d.runway, mass: d.mass, seed: d.seed + approach * 101, wind: { cross: d.cross * KT, head: d.head * KT, gust: d.gust * KT }, weather: { ...SKIES[d.sky] }, assist, tower: "busy" };
   if (d.mode === "takeoff") return createTakeoff({ ...options, failure: d.failure });
   return createLanding({ ...options, arrival: !straight && approach === 1, engineOut: d.engineOut, shear: approach === 1 ? d.shear : null });
 }

@@ -1,0 +1,10 @@
+{
+  // Daily leaderboard. See server/README.md for how to publish it.
+  "name": "stormfinal-board",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": false }, // no request logs: they would hold addresses of players
+  "d1_databases": [{ "binding": "DB", "database_name": "stormfinal-board", "database_id": "TO-BE-FILLED-IN" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "4180", "simple": { "limit": 12, "period": 60 } }]
+}

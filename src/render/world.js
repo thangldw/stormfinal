@@ -12,6 +12,7 @@ import { gradually } from "./gradual.js";
 import { buildHaneda } from "./haneda.js";
 import { buildNoibai } from "./noibai.js";
 import { buildJets } from "./parked.js";
+import { trafficAt } from "../sim/traffic.js";
 import { LEVELS, createGovernor, guess } from "./quality.js";
 import { loadScenery } from "./scenery.js";
 
@@ -283,6 +284,18 @@ function snowfall() {
   return group;
 }
 
+/** The other aircraft of a flight, with lights to find them in the dark and in cloud. */
+function buildTraffic() {
+  const MOST = 3, group = new THREE.Group(), fleet = buildJets([[0, 0, 0, 0.8, 5], [0, 0, 0, 0.9, 1], [0, 0, 0, 0.9, 4]], at), spots = [[-38, 0, 8, "#ffffff"], [-14, -26, 7, "#ff4030"], [-14, 26, 7, "#36e07a"], [0, 0, 9.5, "#ff2a1c"], [33, 0, 3, "#fff4dc"]];
+  const pos = new Float32Array(MOST * spots.length * 3), hue = new Float32Array(pos.length), g = new THREE.BufferGeometry(), c = new THREE.Color(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute("color", new THREE.BufferAttribute(hue, 3).setUsage(THREE.DynamicDrawUsage));
+  const lamps = new THREE.Points(g, new THREE.PointsMaterial({ size: 3.5, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); lamps.frustumCulled = false; lamps.renderOrder = 6; group.add(fleet.group, lamps);
+  return { group, show(s) {
+    const list = trafficAt(s.traffic, s.runway, s.t), dim = s.weather.night ? 1 : 0.35; group.visible = list.length > 0; fleet.count(list.length); g.setDrawRange(0, list.length * spots.length);
+    list.forEach((q, i) => { fleet.move(i, q.x, q.y, q.h, q.heading, q.pitch); spots.forEach(([f, r, u, tone], k) => { const n = (i * spots.length + k) * 3, p = at(q.x + f * Math.cos(q.heading) - r * Math.sin(q.heading), q.y + f * Math.sin(q.heading) + r * Math.cos(q.heading), q.h + u); pos.set([p.x, p.y, p.z], n); c.set(tone).multiplyScalar(k === 3 && (s.t + i * 0.4) % 1.2 > 0.16 ? 0 : dim); hue.set([c.r, c.g, c.b], n); }); });
+    g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true;
+  } };
+}
+
 /** One lightning bolt from the cloud to the ground, drawn anew for each strike. */
 function buildBolt() {
   const MOST = 90, pos = new Float32Array(MOST * 18), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -323,8 +336,8 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
   const camera = new THREE.PerspectiveCamera(48, 1, 3, 60000);
   camera.rotation.order = "YXZ";
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks(), bolt = buildBolt(), flakes = snowfall();
-  const smoke = buildSmoke(seeded, AIR); scene.add(dome, sea, fill, rain, flakes, bolt.mesh, smoke.points);
+  const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks(), bolt = buildBolt(), flakes = snowfall(), traffic = buildTraffic();
+  const smoke = buildSmoke(seeded, AIR); scene.add(dome, sea, fill, rain, flakes, traffic.group, bolt.mesh, smoke.points);
   const beam = new THREE.SpotLight("#fff2dc", 0, 900, 0.36, 0.85, 1.15); scene.add(beam, beam.target); // landing lights, night only
   const sun = new THREE.DirectionalLight("#ffe3bd", 2.6); sun.position.copy(SUN); scene.add(sun, sun.target);
   sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 260 }); sun.shadow.bias = -0.0022; sun.shadow.normalBias = 0.12; // the aircraft shades itself
@@ -510,6 +523,7 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
       if (group.userData.lamps) group.userData.lamps.visible = light.glowing > 0.3; if (group.userData.guide) group.userData.guide.visible = light.glowing > 0.3 || w.visibility < 6000;
       beam.intensity = night * 1500; beam.position.set(ey, eh - 3, -ex); beam.target.position.set(ey + 100 * sp, eh - 3 + 100 * Math.tan(s.theta - 5.5 * DEG), -(ex + 100 * cp)); beam.target.updateMatrixWorld();
       rain.material.opacity = night ? 0.1 : 0.3;
+      traffic.show(s);
       flakes.visible = w.snow > 0; if (flakes.visible) flakes.userData.update(eye, s, w.snow, night > 0); AIR.snow.value = w.snow ? 0.75 + 0.25 * w.snow : 0;
       rain.visible = w.rain > 0.05; if (rain.visible) rain.userData.update(eye, s, w.rain);
       smoke.update(s, touches, renderer.domElement.height);

@@ -14,8 +14,8 @@ import { beginner } from "./beginner.mjs";
 const mission = (id) => MISSIONS.find((m) => m.id === id);
 const judged = (s, opts) => { const j = createTakeoffJudge({ assistLevel: "captain" }); const r = flyTakeoff(s, { ...opts, onEvents: j.observe }); return { ...r, result: j.result(s) }; };
 
-test("there are eighteen missions numbered 1 to 18 with unique ids", () => {
-  assert.deepEqual(MISSIONS.map((m) => m.number), Array.from({ length: 24 }, (_, i) => i + 1)); assert.equal(new Set(MISSIONS.map((m) => m.id)).size, 24);
+test("there are thirty missions, numbered in order with unique ids", () => {
+  assert.deepEqual(MISSIONS.map((m) => m.number), Array.from({ length: 30 }, (_, i) => i + 1)); assert.equal(new Set(MISSIONS.map((m) => m.id)).size, 30);
 });
 test("the test pilot completes every mission, first time and on replays", () => {
   for (const m of MISSIONS) for (const [seed, first] of [[1, true], [2, false], [3, false], [4, false], [5, false]]) {

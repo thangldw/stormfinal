@@ -1,4 +1,5 @@
 import { createCircuit, createLanding, createTakeoff } from "../sim/state.js";
+import { freeWeather } from "./skies.js";
 import { FT, KT } from "../sim/units.js";
 
 // Titles and briefs are in src/ui/lang. Order and content follow section 7 of the design; ids are stable because best scores are stored under them.
@@ -33,6 +34,14 @@ export const MISSIONS = [
   { id: "circuit-haneda", number: 22, mode: "circuit", runway: HND, mass: 208000, wind: { head: 5 * KT }, weather: {} },
   { id: "circuit-danang", number: 23, mode: "circuit", runway: DAD, mass: 212000, wind: { cross: 8 * KT, head: 6 * KT, gust: 2 * KT }, weather: { time: "dusk", visibility: 28000 } },
   { id: "circuit-storm", number: 24, mode: "circuit", runway: HAN, mass: 218000, wind: { cross: -14 * KT, head: 8 * KT, gust: 6 * KT }, weather: { cloudBase: 2100 * FT, visibility: 14000, wet: true, rain: 0.6, thunder: true, night: true }, help: "officer" },
+  // Snow and thunder
+  { id: "snow", number: 25, mode: "landing", runway: HND, mass: 212000, wind: { cross: 7 * KT, head: 5 * KT, gust: 2 * KT }, weather: freeWeather("day", "clouds", "snow") },
+  { id: "snow-departure", number: 26, mode: "takeoff", runway: HND, mass: 272000, wind: { cross: -8 * KT, head: 5 * KT, gust: 2 * KT }, weather: freeWeather("night", "clouds", "snow") },
+  { id: "thunder", number: 27, mode: "landing", runway: DAD, mass: 216000, wind: { cross: -15 * KT, head: 8 * KT, gust: 7 * KT }, weather: freeWeather("dusk", "clouds", "downpour", "thunder"), help: "officer" },
+  // From one airport to another: takeoff, a jump over the cruise, and a landing in other weather
+  { id: "trip-danang", number: 28, mode: "trip", runway: HAN, mass: 235000, wind: { cross: 4 * KT, head: 5 * KT }, weather: {}, arrival: { runway: DAD, mass: 208000, wind: { cross: 6 * KT, head: 5 * KT, gust: 2 * KT }, weather: freeWeather("dusk", "clear", "rain") } },
+  { id: "trip-tokyo", number: 29, mode: "trip", runway: DAD, mass: 272000, wind: { cross: 7 * KT, head: 5 * KT, gust: 2 * KT }, weather: freeWeather("day", "clouds", "rain"), arrival: { runway: HND, mass: 214000, wind: { cross: -9 * KT, head: 6 * KT, gust: 3 * KT }, weather: freeWeather("night", "clouds", "snow") } },
+  { id: "trip-hanoi", number: 30, mode: "trip", runway: HND, mass: 278000, wind: { cross: -8 * KT, head: 6 * KT, gust: 3 * KT }, weather: freeWeather("dawn", "clouds", "snow"), arrival: { runway: HAN, mass: 220000, wind: { cross: 14 * KT, head: 7 * KT, gust: 6 * KT }, weather: freeWeather("night", "clouds", "rain", "thunder") }, help: "officer" },
 ];
 const HELP = ["student", "officer", "captain"];
 /** The help actually given: a hard mission can ask for less than the player chose. */
@@ -63,8 +72,10 @@ export function missionFlight(mission, seed, approach = 1, first = true) {
   return out;
 }
 
-export function createMission(mission, seed, approach, first, assist = {}, straight = false) {
-  const options = { ...missionFlight(mission, seed, approach, first), assist };
+/** `there`: a trip has reached its destination. The very first mission stays without surprises from the tower. */
+export function createMission(mission, seed, approach, first, assist = {}, straight = false, there = false) {
+  const options = { ...missionFlight(there ? { ...mission, ...mission.arrival } : mission, seed, approach, first), assist, tower: mission.id === "first" ? "quiet" : "busy" };
+  if (mission.mode === "trip" && !there) return createTakeoff(options);
   if (mission.mode === "circuit" && approach === 1) return createCircuit(options); // after a go-around only the approach is flown again
   return mission.mode === "takeoff" ? createTakeoff(options) : createLanding({ ...options, arrival: !straight && approach === 1 && turnsIn(options) });
 }

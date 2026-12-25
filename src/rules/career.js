@@ -3,7 +3,7 @@ import { MISSIONS } from "../data/missions.js";
 /** Stars needed for each rank; all but the last also open three missions. */
 export const RANK_STARS = [0, 4, 9, 15, 23, 32, 46];
 /** The groups after the ranks hold the destinations and the full circuits. */
-export const DESTINATION = 6, CIRCUITS = 7;
+export const DESTINATION = 6, CIRCUITS = 7, WEATHER = 8, TRIPS = 9;
 const needed = (group) => (group >= DESTINATION ? 4 : RANK_STARS[group]);
 export const RECENT = 12;
 

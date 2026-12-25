@@ -3,6 +3,8 @@ import { neutralControls, step } from "../src/sim/step.js";
 import { FT, KT, DEG, clamp } from "../src/sim/units.js";
 import { runwayInSight } from "../src/sim/weather.js";
 import { A350 } from "../src/data/a350.js";
+import { createTripJudge } from "../src/rules/trip-judge.js";
+import { keepingSpeed, sentAround } from "../src/sim/traffic.js";
 import { joining } from "../src/sim/circuit.js";
 import { flightDirector, nextAction } from "../src/sim/guidance.js";
 import { createTakeoffJudge } from "../src/rules/takeoff-judge.js";
@@ -13,7 +15,7 @@ import { vapp } from "../src/sim/performance.js";
 
 const GS = Math.tan(3 * DEG);
 
-export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onStep, onEvents, decide = false } = {}) {
+export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onStep, onEvents, decide = false, deaf = false, hold = false } = {}) {
   const events = [], samples = [];
   if (s.arrival) flyCircuit(s, { onEvents });
   let thr = s.lever, lastVz = s.vz, climb = 0;
@@ -22,13 +24,14 @@ export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onS
     climb += ((s.vz - lastVz) * 120 - climb) * 0.1; lastVz = s.vz;
     if (s.goAround) {
       if (s.onGround === false) { c.lever = 1; c.pitch = clamp((11 * DEG - s.theta) * 8 - s.q * 6, -1, 1); c.roll = clamp(-s.phi * 5, -1, 1); if (s.gearDown && s.vz > 1) c.gear = true; if (s.flaps === 4) c.flapsUp = true; }
-    } else if (decide && !s.onGround && s.windshear) c.toga = true;
+    } else if (!s.onGround && ((sentAround(s) && !deaf) || (decide && s.windshear))) c.toga = true;
     else if (decide && !s.onGround && s.h < 205 * FT && s.h > 150 * FT && !runwayInSight(s)) c.toga = true;
     else if (!s.onGround) {
       const agl = s.h / FT;
       if (i === 120 && !s.gearDown) c.gear = true;
       if (i === 120 * 14) c.flapsUp = false, c.flapsDown = true;
       if (i === 120 * 22) c.flapsDown = true;
+      if (hold) { c.flapsDown = s.flaps < 4 && s.x > -7300 && i % 360 === 0; if (keepingSpeed(s)) thr = Math.max(thr, s.lever); }
       if (i === 120 * 24) c.spoiler = true;
       const want = vapp(s.mass, s.headwind);
       const err = want - s.ias;
@@ -86,6 +89,10 @@ export function flyMission(mission, seed, assistLevel = "captain", first = true)
 }
 function attempt(mission, seed, assistLevel, first) {
   if (mission.mode === "takeoff") { const s = createMission(mission, seed, 1, first), j = createTakeoffJudge({ assistLevel }); flyTakeoff(s, { onEvents: j.observe }); return { result: j.result(s), approaches: 1, s }; }
+  if (mission.mode === "trip") {
+    const judge = createTripJudge({ assistLevel }), out = createMission(mission, seed, 1, first); flyTakeoff(out, { onEvents: judge.observe }); if (!judge.depart(out)) return { result: judge.result(out), approaches: 1, s: out };
+    for (let n = 1; ; n++) { const s = createMission(mission, seed, n, first, {}, false, true); flyLanding(s, { decide: true, onEvents: judge.observe }); if (s.goAround && !s.crashed && n < 5) { judge.nextApproach(); continue; } return { result: judge.result(s), approaches: n, s }; }
+  }
   const judge = (mission.mode === "circuit" ? createCircuitJudge : createJudge)({ assistLevel });
   for (let n = 1; ; n++) {
     const s = createMission(mission, seed, n, first);

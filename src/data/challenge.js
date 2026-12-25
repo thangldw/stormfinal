@@ -21,7 +21,7 @@ export function encodeChallenge({ mission, options, seed, day, first, approach, 
   const c = { v: 1, m: mission ?? 0, s: seed, a: approach, p: judged.score, r: judged.stars };
   if (!mission) c.o = [options.mode, options.runway, options.wind, options.sky, options.time, options.fall, options.bolts];
   if (mission === "daily") c.d = day; if (mission === "ladder") c.l = level; if (track.head.arrival) c.b = 1; if (first) c.f = 1; if (judged.touchdown) c.t = Math.round(judged.touchdown.fpm);
-  return `${btoa(JSON.stringify(c)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "")}.${track.head.circuit ? "" : packGhost(track)}`;
+  return `${btoa(JSON.stringify(c)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "")}.${track.head.circuit || judged.trip ? "" : packGhost(track)}`;
 }
 
 export function decodeChallenge(text) {

@@ -12,12 +12,15 @@ Stormfinal is a browser simulation of the hardest minutes of an airline flight: 
 
 ### What you can fly
 
+- **City to city**: take off from Hanoi, Đà Nẵng or Tokyo, skip the cruise and land at another airport in other weather.
+- **A tower with its own plans**: other aircraft land and depart around you, so you may be sent around at 500 ft or asked to keep your speed up.
 - **Full circuits**: take off, fly once around the airport at 1,500 ft and land again, about seven minutes in one flight.
 - **Landings that turn in**: the tower leads you to final with different headings in every flight: a slight turn, a wide one, two turns, or straight in.
-- **24 scored missions**, from a calm first landing to a night storm with no ILS. Stars raise your rank and open harder flights.
+- **30 scored missions**, from a calm first landing to a night storm with no ILS, with snow and thunder on the way. Stars raise your rank and open harder flights.
 - **Crosswind, windshear, low cloud, wet runways and engine failures.** Some flights end best with a go-around or a rejected takeoff.
 - **Storm ladder**: land again and again while the weather gets worse.
-- **Daily challenge**: the same flight for everyone, every day.
+- **Daily challenge**: the same flight for everyone, every day, with a leaderboard you can choose to join.
+- **A look back at every landing**: your path against the ideal one, and the one thing to work on next.
 - **Challenge links**: send a friend your exact flight, with your ghost to beat.
 - **Free flight** at any of the three airports, at any time of day, with weather you mix yourself: sun, cloud or fog, rain or snow, wind up to a storm, and lightning.
 - **Replays, pictures and clips** of your touchdown, plus a logbook you can export.
@@ -53,7 +56,7 @@ On a phone, hold it sideways and use the on-screen controls.
 
 A current version of Chrome, Edge, Firefox or Safari with WebGL 2. The graphics adjust to your computer; you can also choose High, Medium or Light under *Controls* in the menu. After the first visit the browser stores the whole game (about 35 MB), so it also works without a network. Your progress stays on your device.
 
-The published game sends anonymous counts to [Umami](https://umami.is): visits, which flights start, how they end, and clicks on the support links. It uses no cookies and no player id. Umami also sees the browser, screen size, language and country, as any web server does. Nothing is sent if your browser asks not to be tracked, or if you turn off *Send anonymous play counts* under *Controls*. The code is in [`src/metrics.js`](src/metrics.js).
+The published game sends anonymous counts to [Umami](https://umami.is): visits, which flights start, how they end, and clicks on the support links. It uses no cookies and no player id. The daily leaderboard sends nothing until you press *Send my score*; then it stores your display name, score, help level and touchdown rate for 30 days, and you can remove them at any time. Umami also sees the browser, screen size, language and country, as any web server does. Nothing is sent if your browser asks not to be tracked, or if you turn off *Send anonymous play counts* under *Controls*. The code is in [`src/metrics.js`](src/metrics.js).
 
 ### Smooth on modest computers
 
@@ -144,7 +147,11 @@ Stormfinal mô phỏng những phút khó nhất của một chuyến bay: cất
 
 - **Bay trọn vòng**: cất cánh, bay một vòng quanh sân bay ở 1.500 ft rồi hạ cánh lại, khoảng bảy phút trong một chuyến.
 - **Lượn vào hạ cánh**: đài đưa hướng bay khác nhau ở mỗi chuyến: lượn nhẹ, lượn rộng, lượn hai lần hoặc vào thẳng.
-- **24 nhiệm vụ chấm điểm**, từ lần hạ cánh đầu tiên lúc lặng gió đến đêm bão không có ILS.
+- **30 nhiệm vụ chấm điểm**, từ lần hạ cánh đầu tiên lúc lặng gió đến đêm bão không có ILS, có cả tuyết và giông.
+- **Bay giữa các thành phố**: cất cánh ở Hà Nội, Đà Nẵng hoặc Tokyo, tua nhanh đoạn bay bằng rồi hạ cánh ở sân bay khác, thời tiết khác.
+- **Đài có kế hoạch riêng**: quanh bạn có máy bay khác lên xuống, nên có lúc bạn phải bay lại ở 500 ft hoặc giữ tốc độ theo yêu cầu.
+- **Phân tích sau khi hạ cánh**: đường bay của bạn so với đường chuẩn, và một điều nên sửa ở lần sau.
+- **Bảng xếp hạng hằng ngày**, chỉ gửi điểm khi bạn bấm nút.
 - **Gió ngang, windshear, mây thấp, đường ướt, hỏng động cơ.** Có chuyến phải biết bay lại hoặc dừng cất cánh đúng lúc.
 - **Leo bão, thử thách hằng ngày**, và link thách đấu để bạn bè bay lại đúng chuyến của bạn.
 - **Bay tự do với thời tiết tự ghép**: nắng, mây hoặc sương mù, mưa hoặc tuyết, gió đến cấp bão, kèm sấm chớp.
@@ -152,7 +159,7 @@ Stormfinal mô phỏng những phút khó nhất của một chuyến bay: cất
 
 Có ba mức trợ giúp cho người mới đến người đã quen. Chơi bằng bàn phím, tay cầm hoặc điện thoại xoay ngang. Đồ họa tự điều chỉnh theo máy. Sau lần mở đầu tiên, game chơi được cả khi mất mạng.
 
-Game gửi số liệu ẩn danh qua Umami: lượt mở, chuyến nào được bay, kết thúc ra sao và lượt bấm ủng hộ. Không dùng cookie, không định danh người chơi. Bạn có thể tắt trong mục *Cách điều khiển* ở menu.
+Game gửi số liệu ẩn danh qua Umami: lượt mở, chuyến nào được bay, kết thúc ra sao và lượt bấm ủng hộ. Không dùng cookie, không định danh người chơi. Bảng xếp hạng chỉ nhận tên hiển thị và điểm khi bạn bấm *Gửi điểm*, giữ 30 ngày, và bạn xóa được bất cứ lúc nào. Bạn có thể tắt trong mục *Cách điều khiển* ở menu.
 
 ### Chạy mượt trên máy yếu
 
@@ -184,6 +191,10 @@ Stormfinal は、旅客機の離陸と着陸のシミュレーションゲーム
 - **採点付きの24ミッション**：無風の初着陸から、ILS が使えない嵐の夜まで。
 - **横風、ウインドシア、低い雲、濡れた滑走路、エンジン故障**：復行や離陸中止の判断も試されます。
 - **嵐のはしご、デイリーチャレンジ**、同じ便を友だちに送れるチャレンジリンク。
+- **都市間の飛行**：ハノイ、ダナン、東京を離陸し、巡航を省略して、天気の違う別の空港に着陸します。
+- **状況で変わる管制**：ほかの飛行機も離着陸するため、復行や速度維持を指示されることがあります。
+- **着陸の振り返り**：理想の経路との差と、次の課題を一つ示します。
+- **今日のランキング**：ボタンを押したときだけスコアを送ります。
 - **天気を自由に組み合わせる自由飛行**：晴れ、くもり、霧、雨、雪、嵐の風、雷。
 - **リプレイ**、接地の瞬間の写真と動画。
 

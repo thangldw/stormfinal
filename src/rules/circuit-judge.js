@@ -22,7 +22,7 @@ export function createCircuitJudge({ assistLevel }) {
     result(s) {
       const r = landing.result(s); if (!r.ok) return r;
       const parts = Object.fromEntries(Object.entries(r.parts).map(([k, v]) => [k, Math.round(v * 0.8)])); parts.pattern = Math.round(CIRCUIT_POINTS.pattern * (n ? share / n : 0));
-      const raw = Object.values(parts).reduce((a, b) => a + b, 0), score = Math.round(raw * ASSIST_FACTOR[assistLevel]);
+      const raw = Object.values(parts).reduce((a, b) => a + b, 0) - (r.fine ?? 0), score = Math.round(raw * ASSIST_FACTOR[assistLevel]);
       return { ...r, circuit: true, parts, raw, score, stars: starsFor(true, score), pattern: { height: n ? height / n : null, track: n ? track / n : null } };
     },
   };

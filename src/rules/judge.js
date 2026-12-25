@@ -1,6 +1,7 @@
 import { vapp } from "../sim/performance.js";
 import { stability } from "../sim/stability.js";
 import { FT, KT, clamp } from "../sim/units.js";
+import { sentAround, speedKept } from "../sim/traffic.js";
 import { MINIMUM, runwayInSight } from "../sim/weather.js";
 
 export const ASSIST_FACTOR = { student: 0.7, officer: 0.85, captain: 1 };
@@ -47,7 +48,7 @@ export function createJudge({ assistLevel }) {
         if (e.type === "touchdown") { a.touchdown = e; a.armed = s.spoilerArmed; a.flapsFull = s.flaps === 4; a.gear = s.gear > 0.99; }
         if (e.type === "bounce") a.bounces++;
         if (e.type === "tail-strike") a.tail = true;
-        if (e.type === "go-around") a.justified = Boolean(a.before?.unstable || a.before?.blind || a.before?.shear);
+        if (e.type === "go-around") a.justified = Boolean(sentAround(s) || a.before?.unstable || a.before?.blind || a.before?.shear);
       }
       if (s.reversePos > 0.9) a.reversed = true;
     },
@@ -61,8 +62,9 @@ export function createJudge({ assistLevel }) {
       if (a.blind) return fail("no-sight");
       const t = a.touchdown;
       const parts = scoreParts({ fpm: t.fpm, x: t.x, y: t.y, speedError: a.speedError, stable: a.warned ? 0 : credit ? 1 : a.time ? a.met / a.time : 0, procedure: [a.gear, a.flapsFull, a.armed, a.reversed].filter(Boolean).length });
-      const raw = Object.values(parts).reduce((p, q) => p + q, 0), score = Math.round(raw * ASSIST_FACTOR[assistLevel]);
-      return { ok: true, score, raw, stars: starsFor(true, score), parts, touchdown: t, speedError: a.speedError, bounces: a.bounces, credit, reason: null };
+      const kept = speedKept(s), fine = kept === null ? 0 : Math.round(40 * (1 - clamp(kept * 1.25, 0, 1)));
+      const raw = Math.max(0, Object.values(parts).reduce((p, q) => p + q, 0) - fine), score = Math.round(raw * ASSIST_FACTOR[assistLevel]);
+      return { ok: true, score, raw, stars: starsFor(true, score), parts, touchdown: t, speedError: a.speedError, bounces: a.bounces, credit, reason: null, ...(kept !== null && { kept, fine }) };
     },
   };
 }

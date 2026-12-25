@@ -1,3 +1,4 @@
+import { sentAround, towerOrders } from "./traffic.js";
 import { A350 } from "../data/a350.js";
 import { RUNWAYS } from "../data/runways.js";
 import { advance } from "./circuit.js";
@@ -239,6 +240,7 @@ export function step(s, c) {
   s.gs = Math.hypot(s.vx, s.vy);
   s.strut = clamp(-s.h, 0, A350.strutTravel);
 
+  towerOrders(s, DT, events);
   if (advance(s)) events.push({ type: "leg", leg: s.leg });
   if (s.leg === "final") s.psi = wrap(s.psi); // a whole turn has been flown
   contact(s, hBefore, sinkBefore, overRunway, events);
@@ -263,6 +265,7 @@ function contact(s, hBefore, sink, onRunway, events) {
   if (s.h < 0 && !s.onGround) {
     const fpm = Math.round(-sink / FPM);
     if (!onRunway) return crash(s, s.x < 0 ? "short" : s.x > RUNWAYS[s.runway].length ? "overrun" : "off-runway", events);
+    if (s.mode === "landing" && sentAround(s)) return crash(s, "occupied", events); // somebody is still on the runway
     if (s.gear < 0.99) return crash(s, "gear-up", events);
     if (fpm > 1100) return crash(s, "impact", events);
     if (Math.abs(s.phi) > 9 * DEG) return crash(s, "wing-strike", events);

@@ -41,5 +41,5 @@ export function buildJets(list, at) {
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, "YXZ"), s = new THREE.Vector3(), hue = new THREE.Color();
   const move = (i, x, y, h, heading, pitch = 0) => { const k = list[i][3] ?? 1; q.setFromEuler(e.set(pitch, -heading, 0)); m.compose(p.copy(at(x, y, h)), q, s.setScalar(k)); a.setMatrixAt(i, m); b.setMatrixAt(i, m); m.compose(p.copy(at(x, y, h > 60 ? -40 : 0.15)), q.setFromEuler(e.set(0, -heading, 0)), s.setScalar(k)); c.setMatrixAt(i, m); for (const o of [a, b, c]) o.instanceMatrix.needsUpdate = true; };
   list.forEach(([x, y, heading, , tone = i], i) => { move(i, x, y, 0, heading); b.setColorAt(i, hue.set(TAILS[tone % TAILS.length])); });
-  return { group, move, shade: c.material };
+  return { group, move, count(n) { for (const o of [a, b, c]) o.count = n; }, shade: c.material };
 }

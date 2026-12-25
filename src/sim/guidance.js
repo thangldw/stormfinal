@@ -4,6 +4,7 @@ import { A350 } from "../data/a350.js";
 import { courseOf, inPattern, joining, patternAction, patternDirector } from "./circuit.js";
 import { managedSpeed } from "./performance.js";
 import { runwayInSight, MINIMUM } from "./weather.js";
+import { keepingSpeed, sentAround } from "./traffic.js";
 import { stability } from "./stability.js";
 import { DEG, FT, KT, clamp } from "./units.js";
 
@@ -67,11 +68,13 @@ export function nextAction(s) {
     if (!s.reverse && s.gs > 75 * KT) return "reverse";
     return s.assist.autobrake ? "keepCentre" : "brake";
   }
+  if (sentAround(s)) return "sentAround";
   if (s.h > 60 * FT && s.h <= MINIMUM && !runwayInSight(s)) return "goAround";
   if (s.h > 60 * FT && s.h < 450 * FT) { const q = stability(s); if (!q.config || Object.values(q).filter((v) => !v).length >= 2) return "goAround"; }
   if (s.h < 35 * FT) return s.lever > 0.05 ? "flareIdle" : "flareHold";
   if (s.h < 55 * FT) return "flareReady";
   if (!s.gearDown) return "gearDown";
+  if (keepingSpeed(s) && s.flaps < 4) return "keepSpeed";
   if (s.flaps < 3) return "flaps3";
   if (s.flaps < 4) return "flapsFull";
   if (!s.spoilerArmed) return "armSpoiler";
@@ -86,5 +89,5 @@ export function overdue(s, action) {
   if (TURNS.includes(action)) return true; // the tower says it once; there are no guidance bars to show it
   if (inPattern(s) && (action === "gearDown" || action === "flaps3")) return s.leg === "base";
   if (action in LATE_BELOW) return s.h < LATE_BELOW[action] * FT;
-  return ["goAround", "windshear", "escape", "reject", "climbThrust", "gearUp", "goAroundPitch", "slow", "fast", "flapsUp", "idle", "engineOutGround"].includes(action);
+  return ["goAround", "sentAround", "keepSpeed", "windshear", "escape", "reject", "climbThrust", "gearUp", "goAroundPitch", "slow", "fast", "flapsUp", "idle", "engineOutGround"].includes(action);
 }

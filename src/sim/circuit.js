@@ -7,7 +7,8 @@ export const PATTERN = { height: 1500 * FT, turnAt: 700 * FT, offset: 4500, base
 // The way a landing is led in: the controller picks other headings in every flight. `course` is the angle from the runway, `x`, `y` the corner where that heading ends.
 const lead = (turn) => 1400 * Math.tan(Math.abs(turn) / 2) + 350; // metres before a corner at which the turn begins
 const far = ({ x, y, course }, metres) => ({ x: x - metres * Math.cos(course), y: y - metres * Math.sin(course) });
-function dice(seed) { let h = Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1); return () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), h | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** Repeatable random numbers for the plan of a flight; the gusts have their own. */
+export function dice(seed) { let h = Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1); return () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), h | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /**
  * The controller's plan for a landing, the same for the same seed: null for straight in, else `{ side, start, vector, base }`; `vector` is null when one turn is enough.
  * In a strong crosswind the aircraft comes from the side that gives a headwind until the turn.
@@ -77,7 +78,7 @@ export function patternAction(s) {
   if (s.leg === "crosswind" || PATTERN.height - s.h > 60) return s.leg === "final" ? null : "climbPattern";
   if (s.leg === "downwind" && s.x < 0 && !s.gearDown) return "gearDown";
   if (s.leg === "vector") return "holdHeading";
-  if (s.leg === "base" && s.gearDown && s.flaps < 3) return "flaps3";
+  if (s.leg === "base" && s.gearDown && s.flaps < 3 && s.order?.type !== "speed") return "flaps3"; // the tower is about to ask for speed
   return s.leg === "final" ? null : s.leg === "base" ? "holdBase" : "holdDownwind";
 }
 
