@@ -45,11 +45,88 @@ On a phone, hold it sideways and use the on-screen controls.
 
 ### What you need
 
-A current version of Chrome, Edge, Firefox or Safari with WebGL 2. The graphics adjust to your computer, and the flight itself is equally hard on every machine. After the first visit the browser stores the whole game (about 40 MB), so it also works offline.
+A current version of Chrome, Edge, Firefox or Safari with WebGL 2. The graphics adjust to your computer ([how](#performance)). After the first visit the browser stores the whole game (about 40 MB), so it also works offline.
 
 ### Privacy
 
 Your progress stays on your device. The published game sends anonymous counts to [Umami](https://umami.is): visits, which flights start, how they end, and clicks on the support links. There are no cookies and no player id. Umami also sees the browser, screen size, language and country, as any web server does. Nothing is sent if your browser asks not to be tracked, or if you turn off *Send anonymous play counts* under *Controls*. The code is in [`src/metrics.js`](src/metrics.js).
+
+### Performance
+
+An airport here has about 70,000 buildings, ground photos up to 4096 px wide and a working flight deck, and it all has to run in a browser tab. Three rules shape the work:
+
+- **The flight never changes, only the picture.** The flight model runs at a fixed 120 steps per second, apart from the drawing. A slow computer gets a simpler picture, not an easier or harder flight.
+- **Smooth comes before sharp.** Detail that is hard to notice in flight goes first, and resolution goes last.
+- **No picture waits for a long job.** Loading is cut into small pieces, or done outside the main thread.
+
+#### The graphics adjust themselves
+
+1. **First guess.** On the first visit the game picks a level from the graphics chip, memory and CPU cores. After that it starts from the level that worked last time.
+2. **Measuring.** It averages frame times over 1.5-second windows and leaves out the slowest 10%, so one hitch from another program does not count as a slow computer.
+3. **Stepping down.** Below about 49 frames per second it goes down one of eight steps, or two at once below 35.
+4. **Stepping up.** It goes back up only after about four smooth seconds on the menu or result screen, never in flight, and never to a step that was already too slow. This stops it from flickering between two levels.
+5. **Knowing when to stop.** If simpler pictures bring no gain, the limit is somewhere else, such as a 30 Hz power saver. The game then gives the better picture back.
+
+You can also fix the level under *Controls* in the menu.
+
+| | High | Medium | Light |
+|---|---|---|---|
+| Sharpness (pixel ratio, at most) | 2 to 1.5 | 1.25 to 1 | 1 to 0.6 |
+| Buildings away from the airport | 100% | 55% | 25%, bulkiest first |
+| Building shadows (not on phones) | Yes | Yes | No |
+| Trees | 100% | 100% | 60% |
+| Ground photos, at most | Full size | Full size | 2048 px |
+| Aircraft shadow map | 2048 px | 1024 px | Off |
+| Noise layers in the shaders | 5 | 4 | 3 |
+| Cockpit screens | Normal rate | Normal rate | At most every second frame |
+
+Phones also get their own limits: at most about 24,000 buildings, a third of the trees, fewer parked aircraft and ground photos of 2048 px.
+
+#### Less to draw
+
+- **Instancing.** Buildings, trees and parked aircraft share a few shapes and are drawn in batches, not one by one. Each building is only a position, a size and an angle.
+- **Culling by block.** Buildings are sorted into blocks of 9 km and trees into blocks of 2.5 km. Blocks outside the view are skipped whole.
+- **Bulkiest first.** Inside each block the buildings are sorted by bulk. A lower level just draws a shorter part of the list, so it can change between two frames without rebuilding anything, and the skyline keeps its shape.
+- **Building shadows without a shadow map.** The vertex shader flattens each building along the sunlight onto the ground, and the stencil buffer keeps overlapping shadows from getting darker. Shadows are skipped beyond 7 km. Only the aircraft uses a real shadow map, in a tight box around it.
+- **Simple trees far away**, where the difference is a pixel or two.
+
+#### No hitches while loading
+
+- **Small photos first.** Each airport opens with about 1 MB of ground photos. The sharp ones replace them afterwards, nearest to the runway first.
+- **Photos decoded in a Web Worker**, so unpacking a large picture never blocks the game.
+- **Photos sent in strips.** Uploading a 4096 × 4096 photo in one go would freeze the picture for about a tenth of a second. It goes to the graphics card half a million pixels at a time instead.
+- **Scenery built in slices.** The builder is a generator that stops after about 4 ms of each frame and carries on in the next. While the picture is faded out it takes longer slices.
+- **Shaders compiled ahead**, in the background where the browser supports it. The cockpit and the aircraft are prepared while the menu is open.
+- **The first frames are drawn unseen**, behind a short fade, because they are the slow ones.
+- **One airport at a time in graphics memory.** The old one is freed before the new one is built.
+
+#### Later visits
+
+A service worker keeps the game and all three airports in the browser, about 40 MB, one file at a time once the first airport is on screen. Later visits read them from the device and work offline. A new release downloads only what changed: the scenery has its own version and stays when only the code is new.
+
+#### Measured
+
+The longest frame a player could see, before and after the loading work, measured on an Apple M3 Pro with version 1.6.0:
+
+| | Before | After | Before, CPU slowed 4× | After, CPU slowed 4× |
+|---|---|---|---|---|
+| Switch to Haneda | 505 ms | 34 ms | 925 ms | 76 ms |
+| Switch to Đà Nẵng | 262 ms | 36 ms | 913 ms | under 25 ms |
+| Switch to Nội Bài | 250 ms | under 25 ms | 528 ms | 32 ms |
+| Start a flight | 179 ms | under 25 ms | 374 ms | 38 ms |
+
+The slowed columns use Chrome's CPU throttling, which does not slow the graphics chip, so they do not stand for a real low-end computer.
+
+#### Where to look in the code
+
+| File | What it does |
+|---|---|
+| [`quality.js`](src/render/quality.js) | Levels, the first guess and the frame-time governor |
+| [`gradual.js`](src/render/gradual.js) | Long jobs in slices, photos in strips |
+| [`photos.js`](src/render/photos.js) | The photo worker and early requests |
+| [`scenery.js`](src/render/scenery.js) | Blocks, instancing, building shadows, small photos then sharp ones |
+| [`world.js`](src/render/world.js) | Switching airports, compiling shaders ahead |
+| [`sw.js`](src/sw.js) | Offline storage |
 
 ### For developers
 
@@ -72,8 +149,6 @@ npm run release                # commit the build to the local gh-pages branch; 
 | `src/render` | The 3D world, aircraft and flight deck |
 | `src/ui` | Menus and texts; a test keeps the three languages complete |
 | `scripts/scenery` | Python scripts that download the open data and build `public/scenery` |
-
-How it stays smooth: [`quality.js`](src/render/quality.js) measures frame times and moves between eight levels of detail, [`gradual.js`](src/render/gradual.js) builds scenery in slices of about 4 ms, and [`photos.js`](src/render/photos.js) decodes photos in a Web Worker.
 
 ### Support and feedback
 
@@ -98,11 +173,77 @@ Bạn tự tay lái những phút khó nhất của một chuyến bay: cất c�
 - **Thử thách hằng ngày, leo bão và link thách đấu**, để bạn bè bay lại đúng chuyến của bạn.
 - **Xem lại từng lần hạ cánh**: đường bay so với đường chuẩn, một điều nên sửa, và ảnh hoặc clip để lưu.
 
-Có ba mức trợ giúp, từ nhắc từng bước đến tự bay hoàn toàn. Chơi bằng bàn phím, tay cầm hoặc điện thoại xoay ngang. Đồ họa tự chỉnh theo máy. Sau lần mở đầu tiên, game chơi được cả khi mất mạng.
+Có ba mức trợ giúp, từ nhắc từng bước đến tự bay hoàn toàn. Chơi bằng bàn phím, tay cầm hoặc điện thoại xoay ngang. Đồ họa [tự chỉnh theo máy](#tối-ưu-hiệu-năng). Sau lần mở đầu tiên, game chơi được cả khi mất mạng.
 
 **Riêng tư:** tiến trình chơi chỉ lưu trên máy bạn. Game gửi số liệu ẩn danh qua Umami: lượt mở, chuyến nào được bay, kết thúc ra sao và lượt bấm ủng hộ. Không dùng cookie, không định danh người chơi. Bạn có thể tắt trong mục *Cách điều khiển* ở menu.
 
 **Ủng hộ:** nếu bạn thấy vui, hãy [mời tôi ly cà phê qua Ko-fi](https://ko-fi.com/thangldw), hoặc bấm hình ly cà phê trong game để lấy mã QR ngân hàng. Gặp lỗi thì [báo ở đây](https://github.com/thangldw/stormfinal/issues).
+
+### Tối ưu hiệu năng
+
+Mỗi sân bay có khoảng 70.000 tòa nhà, ảnh mặt đất rộng tới 4096 px và một buồng lái hoạt động, tất cả chạy trong một tab trình duyệt. Có ba nguyên tắc:
+
+- **Chuyến bay không đổi, chỉ hình ảnh thay đổi.** Mô hình bay luôn chạy 120 bước mỗi giây, tách khỏi phần vẽ. Máy yếu thấy hình đơn giản hơn, còn độ khó vẫn như nhau.
+- **Mượt trước, nét sau.** Chi tiết khó nhận ra khi đang bay bị bớt trước, độ phân giải giảm sau cùng.
+- **Không khung hình nào phải chờ việc nặng.** Việc tải cảnh được chia nhỏ hoặc làm ngoài luồng chính.
+
+#### Đồ họa tự điều chỉnh
+
+1. **Đoán ban đầu.** Lần đầu mở, game chọn mức theo card đồ họa, bộ nhớ và số nhân CPU. Các lần sau bắt đầu từ mức đã chạy ổn.
+2. **Đo.** Game lấy trung bình thời gian khung hình trong từng cửa sổ 1,5 giây và bỏ 10% khung chậm nhất, nên một lần khựng do chương trình khác không bị coi là máy yếu.
+3. **Giảm.** Dưới khoảng 49 hình/giây thì giảm một trong tám nấc, dưới 35 thì giảm hai nấc một lúc.
+4. **Tăng.** Chỉ tăng lại sau khoảng bốn giây chạy mượt ở menu hoặc màn kết quả, không bao giờ giữa chuyến bay, và không quay về nấc đã từng quá chậm. Nhờ vậy hình không nhảy qua lại giữa hai mức.
+5. **Biết dừng.** Nếu giảm hình mà không nhanh hơn thì nguyên nhân nằm ở chỗ khác, ví dụ chế độ tiết kiệm pin khóa 30 Hz. Khi đó game trả lại hình đẹp hơn.
+
+Bạn cũng có thể tự chọn mức trong mục *Cách điều khiển* ở menu.
+
+| | Cao | Vừa | Nhẹ |
+|---|---|---|---|
+| Độ nét (tỉ lệ điểm ảnh, tối đa) | 2 đến 1,5 | 1,25 đến 1 | 1 đến 0,6 |
+| Nhà ở xa sân bay | 100% | 55% | 25%, giữ khối lớn trước |
+| Bóng nhà (không có trên điện thoại) | Có | Có | Không |
+| Cây | 100% | 100% | 60% |
+| Ảnh mặt đất, tối đa | Cỡ đầy đủ | Cỡ đầy đủ | 2048 px |
+| Shadow map của máy bay | 2048 px | 1024 px | Tắt |
+| Số lớp nhiễu trong shader | 5 | 4 | 3 |
+| Màn hình buồng lái | Bình thường | Bình thường | Nhiều nhất hai khung hình một lần |
+
+Điện thoại có thêm giới hạn riêng: tối đa khoảng 24.000 tòa nhà, một phần ba số cây, ít máy bay đỗ hơn và ảnh mặt đất 2048 px.
+
+#### Vẽ ít hơn
+
+- **Vẽ theo lô (instancing).** Nhà, cây và máy bay đỗ dùng chung vài hình khối và được vẽ cả lô, không vẽ từng cái. Mỗi tòa nhà chỉ gồm vị trí, kích thước và góc xoay.
+- **Bỏ qua theo khu.** Nhà được chia thành khu 9 km, cây thành khu 2,5 km. Khu nằm ngoài tầm nhìn bị bỏ qua cả khu.
+- **Khối lớn trước.** Trong mỗi khu, nhà được xếp theo độ lớn. Mức thấp chỉ vẽ phần đầu danh sách, nên đổi mức được ngay giữa hai khung hình mà không phải dựng lại, và đường chân trời thành phố vẫn giữ dáng.
+- **Bóng nhà không cần shadow map.** Vertex shader ép từng tòa nhà xuống mặt đất theo hướng nắng, còn stencil buffer giữ cho bóng chồng nhau không bị đậm thêm. Quá 7 km thì không vẽ bóng. Chỉ máy bay dùng shadow map thật, trong một khung nhỏ quanh nó.
+- **Cây ở xa dùng hình đơn giản**, vì chỉ khác nhau một hai điểm ảnh.
+
+#### Không khựng khi tải cảnh
+
+- **Ảnh nhẹ trước.** Mỗi sân bay mở ra với khoảng 1 MB ảnh mặt đất. Ảnh nét thay vào sau, bắt đầu từ gần đường băng.
+- **Giải nén ảnh trong Web Worker**, nên mở ảnh lớn không chặn game.
+- **Gửi ảnh theo dải.** Đẩy một ảnh 4096 × 4096 lên card đồ họa trong một lần sẽ làm hình đứng khoảng một phần mười giây. Game gửi mỗi lần nửa triệu điểm ảnh.
+- **Dựng cảnh từng lát.** Phần dựng cảnh là một generator, dừng sau khoảng 4 ms mỗi khung hình rồi làm tiếp ở khung sau. Lúc màn hình đang mờ đi thì lát dài hơn.
+- **Biên dịch shader từ trước**, chạy nền nếu trình duyệt hỗ trợ. Buồng lái và máy bay được chuẩn bị ngay khi menu đang mở.
+- **Vài khung hình đầu được vẽ kín** sau một lần mờ ngắn, vì đó là những khung chậm nhất.
+- **Mỗi lúc chỉ một sân bay trong bộ nhớ đồ họa.** Sân bay cũ được giải phóng trước khi dựng sân bay mới.
+
+#### Các lần mở sau
+
+Service worker lưu game và cả ba sân bay vào trình duyệt, khoảng 40 MB, tải từng file một sau khi sân bay đầu tiên đã hiện. Các lần sau đọc thẳng từ máy và chơi được khi mất mạng. Cảnh có phiên bản riêng, nên khi bản mới chỉ đổi mã thì không phải tải lại cảnh.
+
+#### Kết quả đo
+
+Khung hình lâu nhất người chơi có thể thấy, trước và sau khi tối ưu phần tải, đo trên Apple M3 Pro ở bản 1.6.0:
+
+| | Trước | Sau | Trước, CPU chậm 4 lần | Sau, CPU chậm 4 lần |
+|---|---|---|---|---|
+| Chuyển sang Haneda | 505 ms | 34 ms | 925 ms | 76 ms |
+| Chuyển sang Đà Nẵng | 262 ms | 36 ms | 913 ms | dưới 25 ms |
+| Chuyển sang Nội Bài | 250 ms | dưới 25 ms | 528 ms | 32 ms |
+| Bắt đầu bay | 179 ms | dưới 25 ms | 374 ms | 38 ms |
+
+Hai cột chậm dùng tính năng làm chậm CPU của Chrome. Tính năng này không làm chậm card đồ họa, nên không thay được phép đo trên máy yếu thật. Bảng các file liên quan nằm ở [phần tiếng Anh](#where-to-look-in-the-code).
 
 Game giải trí, không dùng để huấn luyện bay và không liên kết với Airbus hay hãng bay nào.
 
@@ -119,10 +260,76 @@ Game giải trí, không dùng để huấn luyện bay và không liên kết v
 - **デイリーチャレンジ、嵐のはしご、チャレンジリンク**：友だちに同じ便を送り、記録に挑んでもらえます。
 - **着陸の振り返り**：理想の経路との差と次の課題を示します。写真や動画も保存できます。
 
-補助は3段階。キーボード、ゲームパッド、横向きのスマートフォンで遊べます。画質は機器に合わせて自動で調整され、一度開けばオフラインでも遊べます。
+補助は3段階。キーボード、ゲームパッド、横向きのスマートフォンで遊べます。画質は機器に合わせて[自動で調整](#パフォーマンスの最適化)され、一度開けばオフラインでも遊べます。
 
 **プライバシー**：進行状況は端末内にのみ保存されます。匿名の利用回数（訪問、始めた便とその結果、応援リンクのクリック）を Umami に送ります。Cookie やプレイヤーの識別子は使いません。メニューの「操作方法」でオフにできます。
 
 **応援**：楽しんでいただけたら、[Ko-fi でコーヒー1杯の応援](https://ko-fi.com/thangldw)をお願いします。不具合は[こちら](https://github.com/thangldw/stormfinal/issues)へお知らせください。
+
+### パフォーマンスの最適化
+
+空港ごとに約7万棟の建物、最大4096 pxの地上写真、動作する操縦席があり、そのすべてをブラウザのタブ一つで動かします。方針は三つです。
+
+- **変わるのは画質だけで、飛行は変わりません。** 飛行モデルは描画とは別に、常に毎秒120ステップで動きます。遅い機器では絵が簡単になりますが、難しさは同じです。
+- **鮮明さより滑らかさを優先します。** 飛行中に気づきにくい細部から減らし、解像度は最後に下げます。
+- **重い処理で描画を待たせません。** 読み込みは細かく分けるか、メインスレッドの外で行います。
+
+#### 画質の自動調整
+
+1. **最初の推定**：初回は GPU、メモリ、CPU のコア数から画質を選びます。次回からは、前回うまく動いた段階で始めます。
+2. **測定**：1.5秒ごとにフレーム時間を平均します。遅いほうの10%は除くため、ほかのソフトによる一瞬の引っかかりでは画質を下げません。
+3. **下げる**：毎秒約49フレームを下回ると8段階のうち1段階、35を下回ると一度に2段階下げます。
+4. **上げる**：メニューか結果画面で約4秒滑らかに動いたときだけ上げ（飛行中は上げません）、遅すぎた段階には戻しません。二つの段階を行き来するのを防ぐためです。
+5. **見切り**：画質を下げても速くならなければ、原因は別にあります（省電力の30 Hz制限など）。その場合は元の画質に戻します。
+
+メニューの「操作方法」で画質を固定することもできます。
+
+| | 高 | 中 | 軽い |
+|---|---|---|---|
+| 解像度（ピクセル比の上限） | 2～1.5 | 1.25～1 | 1～0.6 |
+| 空港から離れた建物 | 100% | 55% | 25%（大きい順） |
+| 建物の影（スマートフォンではなし） | あり | あり | なし |
+| 木 | 100% | 100% | 60% |
+| 地上写真の上限 | 原寸 | 原寸 | 2048 px |
+| 機体のシャドウマップ | 2048 px | 1024 px | なし |
+| シェーダーのノイズの層 | 5 | 4 | 3 |
+| 操縦席の画面 | 通常 | 通常 | 多くても2フレームに1回 |
+
+スマートフォンには別の上限もあります。建物は約24,000棟まで、木は3分の1、駐機中の機体は少なめ、地上写真は2048 pxです。
+
+#### 描画量を減らす
+
+- **インスタンシング**：建物、木、駐機中の機体は少数の形を共有し、まとめて描画します。建物1棟のデータは位置、大きさ、角度だけです。
+- **区画ごとの省略**：建物は9 km、木は2.5 kmの区画に分け、視界の外の区画は丸ごと省きます。
+- **大きい建物から**：区画の中は大きい順に並べます。低い段階では先頭の一部だけを描くので、作り直さずにフレームの合間で切り替えられ、街並みの輪郭も保たれます。
+- **シャドウマップを使わない建物の影**：頂点シェーダーが建物を日差しの方向に地面へ押しつぶします。重なった影が濃くならないようステンシルバッファを使い、7 kmより先の影は省きます。本物のシャドウマップを使うのは機体だけです。
+- **遠くの木は簡単な形**にします。違いは1～2ピクセルです。
+
+#### 読み込み中に引っかからない工夫
+
+- **軽い写真を先に**：空港は約1 MBの地上写真で表示を始め、滑走路に近いものから高精細な写真に置き換えます。
+- **写真の展開は Web Worker で**行い、ゲームを止めません。
+- **写真は帯状に分けて転送**：4096 × 4096の写真を一度に GPU へ送ると、画面が約0.1秒止まります。そこで50万ピクセルずつ送ります。
+- **風景は少しずつ組み立てる**：処理はジェネレーターで書かれ、1フレームにつき約4 msで中断し、次のフレームで続けます。画面が暗転している間は長めに進めます。
+- **シェーダーは事前にコンパイル**：対応ブラウザではバックグラウンドで行います。操縦席と機体はメニューの表示中に準備します。
+- **最初の数フレームは見せない**：いちばん遅いフレームなので、短い暗転の間に描きます。
+- **GPU メモリに置く空港は一つだけ**：次の空港を組み立てる前に、前の空港を解放します。
+
+#### 2回目以降
+
+最初の空港が表示された後、Service Worker がゲームと三つの空港（約40 MB）を1ファイルずつブラウザに保存します。次回からは端末から読み込み、オフラインでも遊べます。風景は独立したバージョンを持つので、コードだけの更新では再ダウンロードしません。
+
+#### 測定結果
+
+プレイヤーの目に入りうる最長のフレーム時間です。読み込みの改善前後を、バージョン1.6.0、Apple M3 Pro で測りました。
+
+| | 改善前 | 改善後 | 改善前（CPU 4倍低速） | 改善後（CPU 4倍低速） |
+|---|---|---|---|---|
+| 羽田へ切り替え | 505 ms | 34 ms | 925 ms | 76 ms |
+| ダナンへ切り替え | 262 ms | 36 ms | 913 ms | 25 ms未満 |
+| ノイバイへ切り替え | 250 ms | 25 ms未満 | 528 ms | 32 ms |
+| フライト開始 | 179 ms | 25 ms未満 | 374 ms | 38 ms |
+
+低速の列は Chrome の CPU 制限によるもので、GPU は遅くなりません。実際の低性能機の測定に代わるものではありません。関連ファイルの一覧は[英語版](#where-to-look-in-the-code)にあります。
 
 娯楽用のゲームです。飛行訓練には使用できません。Airbus および航空会社とは関係ありません。
