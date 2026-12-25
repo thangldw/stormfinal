@@ -106,16 +106,22 @@ A service worker keeps the game and all three airports in the browser, about 40 
 
 #### Measured
 
-The longest frame a player could see, before and after the loading work, measured on an Apple M3 Pro with version 1.6.0:
+The longest frame a player can see, in version 1.5.0 (before the loading work) and in 3.0.6. At 60 Hz a smooth frame takes about 17 ms.
 
-| | Before | After | Before, CPU slowed 4× | After, CPU slowed 4× |
+| | 1.5.0 | 3.0.6 | 1.5.0, CPU slowed 4× | 3.0.6, CPU slowed 4× |
 |---|---|---|---|---|
-| Switch to Haneda | 505 ms | 34 ms | 925 ms | 76 ms |
-| Switch to Đà Nẵng | 262 ms | 36 ms | 913 ms | under 25 ms |
-| Switch to Nội Bài | 250 ms | under 25 ms | 528 ms | 32 ms |
-| Start a flight | 179 ms | under 25 ms | 374 ms | 38 ms |
+| Switch to Haneda | 530 ms | 30 ms | 752 ms | 28 ms |
+| Switch to Đà Nẵng | 263 ms | 44 ms | 382 ms | 84 ms |
+| Switch to Nội Bài | 262 ms | 35 ms | 381 ms | 28 ms |
+| Start a flight | 171 ms | 19 ms | 182 ms | 32 ms |
 
-The slowed columns use Chrome's CPU throttling, which does not slow the graphics chip, so they do not stand for a real low-end computer.
+In flight both versions held 60 frames per second, with no frame longer than 21 ms.
+
+- **How it was measured:** both versions side by side on an Apple M3 Pro on 25 December 2026, in Chrome at 1440 × 860 on the High level. Each number is the median of five runs, each in a fresh browser. Frames drawn while the picture is faded out are not counted, because nobody sees them.
+- **What it does not show:** Chrome's CPU throttling does not slow the graphics chip, so the slowed columns do not stand for a real low-end computer.
+- **Weakest spot:** switching to Đà Nẵng on a slowed CPU still has one frame of about 84 ms.
+
+If the game stutters on your computer, please [report it](https://github.com/thangldw/stormfinal/issues) with the name of your graphics chip.
 
 #### Where to look in the code
 
@@ -234,16 +240,22 @@ Service worker lưu game và cả ba sân bay vào trình duyệt, khoảng 40 M
 
 #### Kết quả đo
 
-Khung hình lâu nhất người chơi có thể thấy, trước và sau khi tối ưu phần tải, đo trên Apple M3 Pro ở bản 1.6.0:
+Khung hình lâu nhất người chơi có thể thấy, ở bản 1.5.0 (trước khi tối ưu phần tải) và bản 3.0.6. Ở 60 Hz, một khung hình mượt mất khoảng 17 ms.
 
-| | Trước | Sau | Trước, CPU chậm 4 lần | Sau, CPU chậm 4 lần |
+| | 1.5.0 | 3.0.6 | 1.5.0, CPU chậm 4 lần | 3.0.6, CPU chậm 4 lần |
 |---|---|---|---|---|
-| Chuyển sang Haneda | 505 ms | 34 ms | 925 ms | 76 ms |
-| Chuyển sang Đà Nẵng | 262 ms | 36 ms | 913 ms | dưới 25 ms |
-| Chuyển sang Nội Bài | 250 ms | dưới 25 ms | 528 ms | 32 ms |
-| Bắt đầu bay | 179 ms | dưới 25 ms | 374 ms | 38 ms |
+| Chuyển sang Haneda | 530 ms | 30 ms | 752 ms | 28 ms |
+| Chuyển sang Đà Nẵng | 263 ms | 44 ms | 382 ms | 84 ms |
+| Chuyển sang Nội Bài | 262 ms | 35 ms | 381 ms | 28 ms |
+| Bắt đầu bay | 171 ms | 19 ms | 182 ms | 32 ms |
 
-Hai cột chậm dùng tính năng làm chậm CPU của Chrome. Tính năng này không làm chậm card đồ họa, nên không thay được phép đo trên máy yếu thật. Bảng các file liên quan nằm ở [phần tiếng Anh](#where-to-look-in-the-code).
+Trong lúc bay, cả hai bản đều giữ 60 hình/giây và không có khung hình nào quá 21 ms.
+
+- **Cách đo:** chạy xen kẽ hai bản trên cùng một máy Apple M3 Pro ngày 25/12/2026, dùng Chrome, cửa sổ 1440 × 860, mức Cao. Mỗi số là trung vị của năm lần chạy, mỗi lần mở trình duyệt mới. Khung hình vẽ lúc màn hình đang mờ đi không được tính, vì người chơi không thấy.
+- **Điều bảng này không cho biết:** Chrome chỉ làm chậm CPU, không làm chậm card đồ họa, nên hai cột chậm không thay được phép đo trên máy yếu thật.
+- **Chỗ còn yếu nhất:** chuyển sang Đà Nẵng khi CPU chậm vẫn có một khung hình khoảng 84 ms.
+
+Bảng các file liên quan nằm ở [phần tiếng Anh](#where-to-look-in-the-code).
 
 Game giải trí, không dùng để huấn luyện bay và không liên kết với Airbus hay hãng bay nào.
 
@@ -321,15 +333,21 @@ Game giải trí, không dùng để huấn luyện bay và không liên kết v
 
 #### 測定結果
 
-プレイヤーの目に入りうる最長のフレーム時間です。読み込みの改善前後を、バージョン1.6.0、Apple M3 Pro で測りました。
+プレイヤーの目に入る最長のフレーム時間です。読み込みを改善する前の1.5.0と、3.0.6を比べました。60 Hzで滑らかなフレームは約17 msです。
 
-| | 改善前 | 改善後 | 改善前（CPU 4倍低速） | 改善後（CPU 4倍低速） |
+| | 1.5.0 | 3.0.6 | 1.5.0（CPU 4倍低速） | 3.0.6（CPU 4倍低速） |
 |---|---|---|---|---|
-| 羽田へ切り替え | 505 ms | 34 ms | 925 ms | 76 ms |
-| ダナンへ切り替え | 262 ms | 36 ms | 913 ms | 25 ms未満 |
-| ノイバイへ切り替え | 250 ms | 25 ms未満 | 528 ms | 32 ms |
-| フライト開始 | 179 ms | 25 ms未満 | 374 ms | 38 ms |
+| 羽田へ切り替え | 530 ms | 30 ms | 752 ms | 28 ms |
+| ダナンへ切り替え | 263 ms | 44 ms | 382 ms | 84 ms |
+| ノイバイへ切り替え | 262 ms | 35 ms | 381 ms | 28 ms |
+| フライト開始 | 171 ms | 19 ms | 182 ms | 32 ms |
 
-低速の列は Chrome の CPU 制限によるもので、GPU は遅くなりません。実際の低性能機の測定に代わるものではありません。関連ファイルの一覧は[英語版](#where-to-look-in-the-code)にあります。
+飛行中はどちらも毎秒60フレームを保ち、21 msを超えるフレームはありませんでした。
+
+- **測定方法**：2026年12月25日、同じ Apple M3 Pro で二つのバージョンを交互に実行しました。Chrome、1440 × 860、画質「高」。数値は5回の中央値で、毎回新しいブラウザで測りました。暗転中のフレームは見えないため除いています。
+- **この表で分からないこと**：Chrome の制限で遅くなるのは CPU だけで、GPU は遅くなりません。実際の低性能機の測定に代わるものではありません。
+- **いちばん弱い点**：CPU が遅いとき、ダナンへの切り替えで約84 msのフレームがまだ1回出ます。
+
+関連ファイルの一覧は[英語版](#where-to-look-in-the-code)にあります。
 
 娯楽用のゲームです。飛行訓練には使用できません。Airbus および航空会社とは関係ありません。
