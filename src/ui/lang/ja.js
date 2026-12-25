@@ -46,7 +46,7 @@ export default {
     "trip-tokyo": ["ダナンから東京へ", "雨のダナンを出発し、雪の夜の羽田へ。二つの空港、二つの天気です。"],
     "trip-hanoi": ["東京からハノイへ", "夜明けの雪の羽田を出発し、横風と雷雨の夜のノイバイへ。案内は少なめ。"],
   },
-  support: { button: "応援する", title: "コーヒー1杯の応援", text: "Stormfinal は個人が作っている、無料で広告のないゲームです。コーヒー1杯のご支援が、次の空港を作る時間になります。", vietnam: "ベトナム国内の銀行振込", bankAlt: "銀行振込用の VietQR コード", bankNote: "ベトナムの銀行アプリまたは ShopeePay で読み取れます。", bankPhone: "QRコードを保存し、銀行アプリまたは ShopeePay で画像を選んでください。", save: "QRコードを保存", world: "Ko-fi・GitHub", kofiAlt: "Ko-fi のページを開くQRコード", kofi: "Ko-fi で応援する", free: "ご支援は任意です。ゲームに制限はなく、ご支援の有無で内容は変わりません。", close: "閉じる", line: "見事なフライトでした。楽しんでいただけたら、作者にコーヒーを1杯いかがですか。", give: "コーヒーをおごる", mute: "今後表示しない" },
+  support: { title: "コーヒーで応援する", text: "Stormfinal は個人が作っている、無料で広告のないゲームです。コーヒー1杯のご支援が、次の空港を作る時間になります。", vietnam: "ベトナム国内", bankAlt: "銀行振込用の VietQR コード", bankNote: "ベトナムの銀行アプリまたは ShopeePay で読み取れます。", bankPhone: "QRコードを保存し、銀行アプリまたは ShopeePay で画像を選んでください。", save: "QRコードを保存", world: "Ko-fi", kofiAlt: "Ko-fi のページを開くQRコード", kofiNote: "海外からは Ko-fi でご支援いただけます。", kofi: "Ko-fi を開く", thanks: "金額はご自由にどうぞ。", close: "閉じる", line: "見事なフライトでした。楽しんでいただけたら、作者にコーヒーを1杯いかがですか。", give: "コーヒーをおごる", mute: "今後表示しない" },
   actions: {
     gearDown: "ギアを下げる", flaps3: "フラップ 3", flapsFull: "フラップ FULL", armSpoiler: "スポイラーをセット",
     followBars: "PFD の緑のバーに合わせる", lookOut: "滑走路を見て3°を保つ", slow: "速すぎます。推力を減らす", fast: "遅すぎます。推力を足す",

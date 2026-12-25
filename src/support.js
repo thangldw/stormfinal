@@ -1,7 +1,7 @@
 // When the result screen may mention support. The two keys are shared with the author's other apps on the same
 // site, so one reminder a day and one "don't remind me" count for all of them.
 const DAY = "thangldw-support:last-prompt-day", MUTED = "thangldw-support:prompt-muted";
-export const KOFI = "https://ko-fi.com/thangldw", SPONSORS = "https://github.com/sponsors/thangldw";
+export const KOFI = "https://ko-fi.com/thangldw";
 
 const read = (store, key) => { try { return store.getItem(key); } catch { return "blocked"; } };
 const write = (store, key, value) => { try { store.setItem(key, value); } catch { /* storage is blocked: never asks */ } };
