@@ -76,6 +76,7 @@ export function createTakeoff({ mass = 270000, ...rest } = {}) {
   s.onGround = true; s.noseDown = true; s.touched = true;
   s.spoilerArmed = true;
   s.speeds = takeoffSpeeds(mass, 2);
+  s.turnTo = RUNWAYS[s.runway].departureTurn * DEG; s.turning = false;
   updateWind(s, 0);
   return s;
 }

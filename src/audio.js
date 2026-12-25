@@ -1,7 +1,7 @@
 import { clamp } from "./sim/units.js";
 
 // Everything is synthesised; height calls use the browser's own English voice when it has one.
-const SPOKEN = { 1000: "one thousand", 500: "five hundred", 100: "one hundred", 50: "fifty", 40: "forty", 30: "thirty", 20: "twenty", 10: "ten", MINIMUM: "minimum", RETARD: "retard", V1: "vee one", ROTATE: "rotate", SPOILERS: "spoilers", "REVERSE GREEN": "reverse green", "SEVENTY KNOTS": "seventy knots", "ONE HUNDRED": "one hundred", "POSITIVE CLIMB": "positive climb", WINDSHEAR: "windshear, windshear, windshear" };
+const SPOKEN = { 1000: "one thousand", 500: "five hundred", 100: "one hundred", 50: "fifty", 40: "forty", 30: "thirty", 20: "twenty", 10: "ten", MINIMUM: "minimum", RETARD: "retard", V1: "vee one", ROTATE: "rotate", SPOILERS: "spoilers", "REVERSE GREEN": "reverse green", "SEVENTY KNOTS": "seventy knots", "ONE HUNDRED": "one hundred", "POSITIVE CLIMB": "positive climb", "TURN RIGHT": "turn right", "TURN LEFT": "turn left", WINDSHEAR: "windshear, windshear, windshear" };
 
 /** Radio and crew speak one after the other; height calls go first. */
 const WAIT = 7000;

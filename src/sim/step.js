@@ -13,6 +13,7 @@ export const neutralControls = () => ({
 
 const STRUT_K = 7.7e6; // N/m, both main legs
 const STRUT_C = 1.6e6; // N s/m
+const TURN_ABOVE = 500 * FT;
 const HEIGHT_CALLS = [1000, 500, 100, 50, 40, 30, 20, 10];
 
 /** Interpolate a per-flap table at a fractional flap position. */
@@ -243,6 +244,15 @@ export function step(s, c) {
   return events;
 }
 
+/** A departure ends on the new heading, or higher up if the turn was never flown. */
+function climbedOut(s) {
+  if (s.mode !== "takeoff" && !s.goAround) return false;
+  if (s.engines.some((e) => e.failed)) return s.h > 800 * FT;
+  if (s.mode !== "takeoff") return s.h > 1500 * FT;
+  return s.h > 3500 * FT || (s.h > 1500 * FT && onHeading(s));
+}
+export const onHeading = (s) => Math.abs(s.psi - s.turnTo) < 6 * DEG;
+
 const end = (s, events, type, extra = {}) => { s.finished = true; events.push({ type, ...extra }); };
 function crash(s, reason, events) { s.crashed = reason; end(s, events, "crash", { reason }); }
 
@@ -284,6 +294,8 @@ function callouts(s, hBefore, events) {
     if (s.ias > s.speeds.v1) say("V1");
     if (s.ias > s.speeds.vr) say("ROTATE");
     if (s.lifted && s.h > 8 && s.vz > 1) say("POSITIVE CLIMB");
+    // With both engines the departure turns; with one it goes straight ahead.
+    if (s.lifted && s.h > TURN_ABOVE && !s.engines.some((e) => e.failed)) { s.turning = true; say(s.turnTo > 0 ? "TURN RIGHT" : "TURN LEFT"); }
   }
   const over = s.ias > A350.vfe[s.flaps] + 4 * KT || (s.gear > 0.05 && s.ias > A350.vle + 4 * KT);
   if (over && !s.overspeed) events.push({ type: "overspeed" });
@@ -297,7 +309,7 @@ function outcome(s, rw, events) {
     if (s.x > rw.length + 60) return crash(s, "overrun", events);
     const rolling = s.mode === "landing" ? s.gs < 60 * KT : s.lever < 0.05 && s.called["ONE HUNDRED"] && s.gs < 3 * KT;
     if (rolling && s.touched) return end(s, events, "stopped");
-  } else if (s.h > (s.engines.some((e) => e.failed) ? 800 : 1500) * FT && (s.mode === "takeoff" || s.goAround)) return end(s, events, "climbed");
+  } else if (climbedOut(s)) return end(s, events, "climbed");
   else if (s.mode === "landing" && !s.goAround && !s.touched && s.x > rw.length) return end(s, events, "missed");
-  if (Math.abs(s.y) > 2500 || s.h < -3) crash(s, s.h < -3 ? "impact" : "lost", events);
+  if (Math.abs(s.y) > (s.turning ? 9000 : 2500) || s.h < -3) crash(s, s.h < -3 ? "impact" : "lost", events);
 }

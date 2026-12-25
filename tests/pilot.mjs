@@ -53,7 +53,7 @@ export function flyLanding(s, { flare = true, brake = 0.5, maxSeconds = 260, onS
   return { events, samples, touchdown: events.find((e) => e.type === "touchdown") };
 }
 
-export function flyTakeoff(s, { abortAt = null, rudderHelp = true, maxSeconds = 220, decide = true, onEvents } = {}) {
+export function flyTakeoff(s, { abortAt = null, rudderHelp = true, maxSeconds = 220, decide = true, noTurn = false, onEvents } = {}) {
   const events = [];
   let abort = false;
   for (let i = 0; i < maxSeconds * 120; i++) {
@@ -68,7 +68,7 @@ export function flyTakeoff(s, { abortAt = null, rudderHelp = true, maxSeconds = 
       if (!s.onGround && s.h > 15 && s.gearDown) c.gear = true;
     }
     if (rudderHelp) c.rudder = clamp(-s.y * 0.04 - s.vy * 0.2 - s.psi * 5 - s.r * 4, -1, 1);
-    if (!s.onGround) c.roll = clamp(-s.phi * 5, -1, 1);
+    if (!s.onGround) c.roll = s.turning && !noTurn && !abort ? flightDirector(s).roll : clamp(-s.phi * 5, -1, 1);
     const now = step(s, c); onEvents?.(s, now);
     for (const e of now) events.push({ ...e, t: s.t });
     if (s.finished) break;

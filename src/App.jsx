@@ -4,6 +4,7 @@ import { challengeIn, encodeChallenge } from "./data/challenge.js";
 import { createDaily, dayId } from "./data/daily.js";
 import { createRung, ladderFlight, pointsNeeded, startRung } from "./data/ladder.js";
 import { MISSIONS, createMission, helpFor } from "./data/missions.js";
+import { freeWeather } from "./data/skies.js";
 import { LEAD, ghostOf } from "./ghost.js";
 import { createInputs } from "./input/inputs.js";
 import { createClock } from "./loop.js";
@@ -37,7 +38,6 @@ import Result from "./ui/Result.jsx";
 import Touch from "./ui/Touch.jsx";
 
 const WINDS = { calm: {}, cross: { cross: 12 * KT, head: 6 * KT }, gust: { cross: 13 * KT, head: 9 * KT, gust: 9 * KT }, storm: { cross: 23 * KT, head: 12 * KT, gust: 10 * KT } };
-const SKIES = { clear: {}, dawn: { time: "dawn", visibility: 24000 }, dusk: { time: "dusk", visibility: 26000 }, rain: { cloudBase: 1100 * FT, visibility: 5200, wet: true, rain: 0.8 }, low: { cloudBase: 330 * FT, visibility: 2600, wet: true, rain: 0.1 }, night: { night: true, visibility: 18000 } };
 const store = { getItem: (k) => window.localStorage.getItem(k), setItem: (k, v) => window.localStorage.setItem(k, v) };
 const isPhone = () => matchMedia("(pointer: coarse)").matches;
 const isUpright = () => isPhone() && matchMedia("(orientation: portrait)").matches;
@@ -55,14 +55,13 @@ function create(o, { seed, day, first = true, level = 1 }, approach) {
   if (o.mission === "ladder") return createRung(level, approach, assist);
   if (o.mission === "daily") return createDaily(day, approach, assist);
   if (o.mission) return createMission(MISSIONS.find((m) => m.id === o.mission), seed, approach, first, assist);
-  const common = { runway: o.runway, seed: seed + approach, wind: WINDS[o.wind], weather: SKIES[o.sky], assist };
+  const common = { runway: o.runway, seed: seed + approach, wind: WINDS[o.wind], weather: freeWeather(o.time, o.sky), assist };
   return o.mode === "takeoff" ? createTakeoff(common) : createLanding(common);
 }
 const reported = ({ cross, head }) => `WIND ${head || cross ? `${head >= 0 ? "HEAD" : "TAIL"} ${Math.round(Math.abs(head) / KT)}  ${cross > 0 ? "R" : "L"} ${Math.round(Math.abs(cross) / KT)}` : "CALM"}`;
-/** An aircraft to look at behind the menu, in the airport and weather of the selected flight, always below the cloud; night flights wait at dusk. */
+/** An aircraft to look at behind the menu, in the airport and weather of the selected flight, always below the cloud, at the same time of day. */
 function preview(o, dare, level) {
   const s = create(plan(o, dare), { seed: 1, day: dare?.day ?? dayId(Date.now()), level: dare?.level ?? level }, 1);
-  if (s.weather.night) s.weather = { ...s.weather, night: false, time: "dusk", visibility: 26000 };
   if (s.mode === "landing") { s.h = Math.min(260, s.weather.cloudBase * 0.6); s.x = AIM_X - s.h / Math.tan(3 * DEG); s.gear = 1; s.from = { x: s.x, h: s.h }; }
   return s;
 }
@@ -79,7 +78,7 @@ export default function App() {
   const [lang, setLangState] = useState(() => chooseLang(progress.settings.lang, navigator.languages)), L = LANGS[lang];
   const [options, setOptions] = useState(() => {
     const { help, invert, muted, ghost, voices, graphics, counts } = progress.settings;
-    return { counts: counts !== false, graphics: CHOICES.includes(graphics) ? graphics : "auto", ghost: ghost !== false, voices: voices !== false, mission: dareIn() ? "challenge" : nextMission(progress.best).id, mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", help: Object.hasOwn(ASSIST_FACTOR, help ?? "") ? help : "student", invert: invert === true, muted: muted === true };
+    return { counts: counts !== false, graphics: CHOICES.includes(graphics) ? graphics : "auto", ghost: ghost !== false, voices: voices !== false, mission: dareIn() ? "challenge" : nextMission(progress.best).id, mode: "landing", runway: "HND34L", wind: "calm", sky: "clear", time: "day", help: Object.hasOwn(ASSIST_FACTOR, help ?? "") ? help : "student", invert: invert === true, muted: muted === true };
   });
   const [phase, setPhase] = useState("menu"), [device, setDevice] = useState(() => (isPhone() ? "touch" : "keys")), [sys, setSys] = useState({});
   const [dare, setDare] = useState(dareIn), [radio, setRadio] = useState(null);
@@ -251,11 +250,11 @@ export default function App() {
   }, []);
 
   // Behind the menu: the selected flight, seen from outside.
-  const { mission, mode, runway, wind, sky } = options;
+  const { mission, mode, runway, wind, sky, time } = options;
   useEffect(() => {
     if (phase !== "menu" && phase !== "logbook") return;
-    const g = game.current; g.s = preview({ mission: dare === "bad" && mission === "challenge" ? null : mission, mode, runway, wind, sky, help: "captain" }, dare === "bad" ? null : dare, startRung(progressRef.current.ladder ?? 0)); g.world.load(g.s.runway);
-  }, [phase, mission, mode, runway, wind, sky, dare]);
+    const g = game.current; g.s = preview({ mission: dare === "bad" && mission === "challenge" ? null : mission, mode, runway, wind, sky, time, help: "captain" }, dare === "bad" ? null : dare, startRung(progressRef.current.ladder ?? 0)); g.world.load(g.s.runway);
+  }, [phase, mission, mode, runway, wind, sky, time, dare]);
   const deckNames = useRef(null); deckNames.current = L.ui.deck;
   const { ui } = L, flying = phase === "flying", touch = device === "touch" && (flying || phase === "paused");
   const level = game.current.options?.help, wanted = flying && action && (level === "student" || (level === "officer" && late)) ? action : null;

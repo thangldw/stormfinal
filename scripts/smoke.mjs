@@ -72,7 +72,11 @@ const takeoff = async () => {
   await p.waitForTimeout(400); await p.screenshot({ path: "work/takeoff.png" }); await p.keyboard.down("w"); await p.waitForTimeout(3000); await p.evaluate(() => { window.stormfinal.s.vx = 50; });
   await p.waitForFunction(() => window.stormfinal.s.ias > window.stormfinal.s.speeds.vr, null, { timeout: 60000 }); await p.keyboard.up("w"); await p.keyboard.down("ArrowUp");
   await p.waitForFunction(() => window.stormfinal.s.theta > 0.17 || window.stormfinal.s.finished, null, { timeout: 20000 }); await p.keyboard.up("ArrowUp"); await p.waitForFunction(() => window.stormfinal.s.h > 10, null, { timeout: 20000 }); await p.keyboard.press("g"); await p.screenshot({ path: "work/climb.png" }); await p.evaluate(() => { window.stormfinal.s.h = 200; });
-  await p.waitForFunction(() => window.stormfinal.s.h > 300, null, { timeout: 40000 }); await p.keyboard.down("s"); await p.waitForTimeout(500); await p.keyboard.up("s");
+  await p.waitForFunction(() => window.stormfinal.s.turning, null, { timeout: 40000 }); await p.keyboard.down("s"); await p.waitForTimeout(500); await p.keyboard.up("s");
+  // The departure turn at Nội Bài is to the right: bank, then roll out on the new heading
+  await p.keyboard.down("ArrowRight"); await p.waitForFunction(() => window.stormfinal.s.phi > 0.35, null, { timeout: 20000 }); await p.keyboard.up("ArrowRight");
+  await p.waitForFunction(() => window.stormfinal.s.psi > window.stormfinal.s.turnTo - 0.17, null, { timeout: 40000 }); await p.keyboard.down("ArrowLeft"); await p.waitForFunction(() => window.stormfinal.s.phi < 0.02, null, { timeout: 20000 }); await p.keyboard.up("ArrowLeft");
+  await p.evaluate(() => { window.stormfinal.s.h = 480; });
   await p.waitForSelector(".result", { timeout: 40000 }); await p.screenshot({ path: "work/takeoff-result.png" }); console.log("takeoff:", (await p.locator(".result").innerText()).replace(/\n+/g, " | ")); assert.ok(await p.locator(".result.ok").count()); assert.equal(await p.locator(".bars li").count(), 5);
 };
 // Mission 9: the engine fails before V1; the prompt says to stop, and stopping is scored and saved.

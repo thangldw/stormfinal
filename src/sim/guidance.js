@@ -16,7 +16,8 @@ export function flightDirector(s) {
     const forSpeed = clamp(12.5 + (s.ias - target) / KT * 0.5 + s.iasRate / KT * 1.2, 4, s.windshear ? 17.5 : most) * DEG;
     // Never trade the last few metres for speed: a slow climb comes first.
     const pitch = Math.max(forSpeed, Math.min(s.theta + ((s.h < 12 ? 1 : 0.3) - s.vz) * 1.6 * DEG, 11.5 * DEG));
-    return { pitch: clamp((pitch - s.theta) * 9 - s.q * 6, -1, 1), roll: clamp((clamp((clamp(-s.y * 0.04, -5, 5) - s.vy) * 1.2 * DEG, -0.2, 0.2) - s.phi) * 6 - s.p * 1.5, -1, 1) };
+    const bank = s.turning ? clamp((s.turnTo - s.psi) * 1.4, -22 * DEG, 22 * DEG) : clamp((clamp(-s.y * 0.04, -5, 5) - s.vy) * 1.2 * DEG, -0.2, 0.2);
+    return { pitch: clamp((pitch - s.theta) * 9 - s.q * 6, -1, 1), roll: clamp((bank - s.phi) * 6 - s.p * 1.5, -1, 1) };
   }
   if (s.h < 45 * FT || s.ilsOut) return null;
   const height = (AIM_X - s.x) * Math.tan(3 * DEG) - s.h;
@@ -43,7 +44,9 @@ export function nextAction(s) {
     if (failed && s.lever < 0.99) return "setThrust";
     if (s.gearDown) return s.h > 8 ? "gearUp" : "holdPitch";
     if (!failed && s.h > 800 * FT && s.lever > 0.9) return "climbThrust";
-    return s.flaps > 0 && s.h > 60 && s.ias > A350.vfe[s.flaps] - 15 * KT ? "flapsUp" : "climb";
+    if (s.flaps > 0 && s.h > 60 && s.ias > A350.vfe[s.flaps] - 15 * KT) return "flapsUp";
+    if (s.turning && !failed && Math.abs(s.turnTo - s.psi) > 12 * DEG) return s.turnTo > 0 ? "turnRight" : "turnLeft";
+    return s.turning && Math.abs(s.phi) > 5 * DEG ? "rollOut" : "climb";
   }
   if (s.windshear) return s.goAround ? "escape" : "windshear";
   if (s.goAround) {
