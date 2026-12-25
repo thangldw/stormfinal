@@ -120,8 +120,7 @@ dialog.support { width: min(540px, calc(100vw - 28px)); max-height: calc(100dvh 
 .support img { width: 100%; max-width: 190px; height: auto; aspect-ratio: 1; object-fit: contain; padding: 8px; border-radius: 10px; background: #fff; } .support section p { margin: 0; font-size: 14px; } .support section a { color: var(--ink); font-size: 14px; text-underline-offset: 3px; } .support section a.give { width: 100%; padding: 10px; border-radius: 10px; background: var(--go); color: var(--go-ink); font-size: 15px; font-weight: 700; text-decoration: none; } .support .fine { margin: 18px 0 0; font-size: 13px; }
 @media (max-width: 640px) { .hub header { column-gap: 8px; } .hub h1 { font-size: 22px; } .hub select { width: 104px; padding-inline: 6px; } .support-open span { display: none; } .support .ways { gap: 14px; } .support .inside { padding: 18px 16px; } } .support .held { display: none; } @media (pointer: coarse) { .support :is(.kofi, .far) { display: none; } .support .held { display: block; } } /* a phone cannot scan its own screen */
 
-.brand { display: flex; flex-direction: column; } .brand a { font-size: 13px; line-height: 1.4; color: var(--dim); text-decoration: none; white-space: nowrap; } .brand a:hover { color: #fff; text-decoration: underline; }
-@media (max-width: 640px) { .brand { display: contents; } .brand a { order: 2; } .hub .rank { width: auto; min-width: 0; flex: 1 1 90px; margin: 0; } .hub .rank meter { min-width: 0; flex: 0 1 120px; } } @media (max-height: 480px) { .brand { flex-direction: row; align-items: baseline; gap: 10px; } }
+@media (max-width: 640px) { .hub .rank { width: auto; min-width: 0; flex: 1 1 90px; margin: 0; } .hub .rank meter { min-width: 0; flex: 0 1 120px; } }
 
 /* Flights as pictures, lying on the scenery */
 .hub .missions { overflow: auto; align-self: start; max-height: 100%; display: grid; gap: 14px; margin-top: -12px; padding: 6px 8px 14px; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 6px, #000 calc(100% - 16px), transparent); }
@@ -144,7 +143,7 @@ dialog.support { width: min(540px, calc(100vw - 28px)); max-height: calc(100dvh 
 .sheet, .card, .moment, dialog.support { border: 0; border-radius: 16px; box-shadow: 0 6px 24px #0f1f4a33; } .result { border-top: 7px solid var(--good); } .result.bad { border-top-color: var(--bad); }
 :is(.sheet, .card, .moment) .stars .on { color: #f5a800; } :is(.hub, .sheet) .go { border-radius: 12px; } .hub .go:disabled { background: var(--track); }
 :is(.hub, .sheet) .choice label { border-width: 2px; border-radius: 99px; } .hub .choice label.off { color: #6c789b; }
-.hub header { --track: #a9bcdc; background: linear-gradient(#ffffffe0, #ffffff94 62%, transparent); border: 0; padding-bottom: 20px; } .hub header :is(button, select) { border: 0; border-radius: 99px; background: #fff; } .hub header button:hover { background: #ffe58f; } .hub header dialog button { background: var(--shell-2); } .brand a:hover { color: #15245c; } :is(.hub, .sheet) .heart { color: #f2427f; }
+.hub header { --track: #a9bcdc; background: linear-gradient(#ffffffe0, #ffffff94 62%, transparent); border: 0; padding-bottom: 20px; } .hub header :is(button, select) { border: 0; border-radius: 99px; background: #fff; } .hub header button:hover { background: #ffe58f; } .hub header dialog button { background: var(--shell-2); } :is(.hub, .sheet) .heart { color: #f2427f; }
 :is(.phase-menu, .phase-logbook) .loading { background: #fff; color: #15245c; } :is(.phase-menu, .phase-logbook) .loading i { border-color: #d5dfee; border-top-color: #f5a800; }
 @media (max-height: 480px) { .hub header { padding-bottom: 10px; } }
 @media (max-width: 640px) { .hub header { padding-bottom: 14px; } }

@@ -114,7 +114,7 @@ export default {
     rankUp: (rank) => `${rank}に昇格`, opened: (n) => `新しいミッション${n}件が解放`, watch: "リプレイを見る", watchBest: "ベストフライトを見る", noReplay: "このブラウザにはそのフライトの記録がありません。",
     logbook: "フライト記録", close: "閉じる", flights: "フライト数", landings: "安全な着陸", takeoffs: "安全な離陸", goArounds: "復行", failed: "失敗", average: "平均の接地", softest: "最も滑らか", time: "飛行時間", longest: "最長の連続日数", days: (n) => `${n}日`, recent: "最近のフライト", none: "まだフライトがありません。飛んだらまた見に来てください。", notOk: "失敗",
     export: "記録を書き出す", import: "記録を読み込む", imported: "記録を統合し、よい方の結果を残しました。", badFile: "Stormfinal の記録ファイルではありません。", backup: "ファイルに書き出すと別の端末に移せます。リプレイは含まれません。",
-    mute: "音を消す", unmute: "音を出す", pause: "一時停止", play: "再生", language: "言語", timeLeft: (t) => `残り${t}`, freeAbout: "条件は自由", home: "thangldw.github.io に戻る", loading: "空港を読み込み中…", outside: "操縦席の外の景色", panel: "飛行計器", rotate: "スマートフォンを横向きにしてください",
+    mute: "音を消す", unmute: "音を出す", pause: "一時停止", play: "再生", language: "言語", timeLeft: (t) => `残り${t}`, freeAbout: "条件は自由", loading: "空港を読み込み中…", outside: "操縦席の外の景色", panel: "飛行計器", rotate: "スマートフォンを横向きにしてください",
     views: { cockpit: "操縦席", chase: "機外", tower: "管制塔" }, view: "視点", position: "フライト内の位置", height: "高度", sink: "昇降率", dragLook: "景色をドラッグすると見回せます。",
     stick: "操縦桿", rudder: "ラダー", thrust: "推力",
     keys: { pitch: "機首上げ / 下げ", roll: "左 / 右に傾ける", rudder: "ラダー", thrust: "推力を上げる / 下げる", flaps: "フラップ 出す / 戻す", gear: "ギア", spoiler: "スポイラーをセット", reverse: "逆噴射", brake: "ブレーキ", toga: "復行 (TOGA)", mute: "音のオン / オフ", look: "見回す", pause: "一時停止" }, keyboard: "キーボード", gamepad: "ゲームパッド", mouse: "ドラッグ", leftStick: "左スティック", rightStick: "右スティック",

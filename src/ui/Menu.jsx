@@ -13,7 +13,6 @@ import { Choice, Controls, Stars, number } from "./bits.jsx";
 
 // Credits these data sets ask for. Full list and links in NOTICE.
 const SOURCES = ["Contains modified Copernicus Sentinel data 2024, 2025, 2026", "Aerial photos of Haneda: 国土地理院 (GSI Japan), 全国最新写真（シームレス）, edited", "© OpenStreetMap contributors, ODbL", "Buildings: Overture Maps Foundation, with OpenStreetMap, Microsoft and Google data, ODbL", "Heights: Terrain Tiles (SRTM, GMTED2010 courtesy of USGS; ETOPO1 courtesy of NOAA)", "Runways: OurAirports"];
-const HOME = "https://thangldw.github.io/";
 const entries = (o) => Object.entries(o), HELP = ["student", "officer", "captain"], ALL_STARS = MISSIONS.length * 3;
 
 /** One line about the wind and sky of a rung of the storm ladder. */
@@ -43,7 +42,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
   return (
     <section className="hub">
       <header>
-        <div className="brand"><h1>Stormfinal</h1><a href={HOME} aria-label={ui.home}><span aria-hidden="true">←</span> thangldw.github.io</a></div><Rank best={best} L={L} />
+        <h1>Stormfinal</h1><Rank best={best} L={L} />
         <SupportButton L={L} /><button onClick={openLogbook}>{ui.logbook}</button>
         <select aria-label={ui.language} value={L.code} onChange={(e) => setLang(e.target.value)}>{entries(LANGS).map(([key, l]) => <option key={key} value={key}>{l.name}</option>)}</select>
       </header>
