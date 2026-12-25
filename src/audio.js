@@ -1,14 +1,15 @@
+import { thunderBetween } from "./sim/lightning.js";
 import { clamp } from "./sim/units.js";
 
 // Everything is synthesised; height calls use the browser's own English voice when it has one.
-const SPOKEN = { 1000: "one thousand", 500: "five hundred", 100: "one hundred", 50: "fifty", 40: "forty", 30: "thirty", 20: "twenty", 10: "ten", MINIMUM: "minimum", RETARD: "retard", V1: "vee one", ROTATE: "rotate", SPOILERS: "spoilers", "REVERSE GREEN": "reverse green", "SEVENTY KNOTS": "seventy knots", "ONE HUNDRED": "one hundred", "POSITIVE CLIMB": "positive climb", "TURN RIGHT": "turn right", "TURN LEFT": "turn left", WINDSHEAR: "windshear, windshear, windshear" };
+const SPOKEN = { 1000: "one thousand", 500: "five hundred", 100: "one hundred", 50: "fifty", 40: "forty", 30: "thirty", 20: "twenty", 10: "ten", MINIMUM: "minimum", RETARD: "retard", V1: "vee one", ROTATE: "rotate", SPOILERS: "spoilers", "REVERSE GREEN": "reverse green", "SEVENTY KNOTS": "seventy knots", "ONE HUNDRED": "one hundred", "POSITIVE CLIMB": "positive climb", WINDSHEAR: "windshear, windshear, windshear" };
 
 /** Radio and crew speak one after the other; height calls go first. */
 const WAIT = 7000;
 
 export function createAudio() {
   const Context = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, n = null, muted = false, voice = null, voices = [], lines = [], talking = null, tap = null, quietNow = true, lastTouch = 0;
+  let ctx = null, n = null, muted = false, voice = null, voices = [], lines = [], talking = null, tap = null, quietNow = true, lastTouch = 0, heard = 0;
 
   const pickVoice = () => { const all = window.speechSynthesis?.getVoices?.() ?? []; voice = all.find((v) => /en[-_](GB|US)/.test(v.lang) && v.localService) ?? all.find((v) => v.lang.startsWith("en")) ?? null;
     // Real voices only: macOS also lists singing and robot ones
@@ -40,6 +41,13 @@ export function createAudio() {
     const s = ctx.createBufferSource(); s.buffer = n.buffer; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq;
     const g = ctx.createGain(); g.gain.setValueAtTime(gain, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + seconds);
     s.connect(f).connect(g).connect(n.out); s.start(0, Math.random()); s.stop(ctx.currentTime + seconds);
+  }
+  /** Thunder: a crack when it is near, and a roll that swells and fades. */
+  function thunder({ km }) {
+    const near = clamp(1.2 - km / 8, 0.25, 1), t = ctx.currentTime; if (km < 3) burst(1500, 0.35, 0.5 * near, "bandpass");
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = n.buffer; s.loop = true; f.type = "lowpass"; f.frequency.setValueAtTime(90 + 170 * near, t); f.frequency.exponentialRampToValueAtTime(55, t + 4);
+    g.gain.setValueAtTime(0.001, t); [[0.12, 1], [0.7, 0.45], [1.3, 0.8], [2.2, 0.35], [2.9, 0.5]].forEach(([at, v]) => g.gain.linearRampToValueAtTime(2.2 * near * v, t + at)); g.gain.exponentialRampToValueAtTime(0.001, t + 5.5);
+    s.connect(f).connect(g).connect(n.out); s.start(t, Math.random()); s.stop(t + 5.6);
   }
   function chime(freqs, gap = 0.16) {
     freqs.forEach((q, i) => { const t = ctx.currentTime + i * gap, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45); o.connect(g).connect(n.out); o.start(t); o.stop(t + 0.5); });
@@ -73,6 +81,7 @@ export function createAudio() {
     start() { safely(() => { if (!Context) return; prepare(); if (!n) build(); ctx.resume(); quietNow = false; set(n.out.gain, muted ? 0 : 0.8, 0.3); }); },
     update(s) {
       if (!n || quietNow) return; if (!muted) safely(converse);
+      if (s.weather.thunder && !muted && s.t > heard && s.t - heard < 1) for (const one of thunderBetween(heard, s.t)) safely(() => thunder(one)); heard = s.t;
       safely(() => {
         const [a, b] = s.engines.map((e) => e.n1 / 100), power = (a ** 2 + b ** 2) / 2, rev = s.reversePos, q = clamp(s.ias / 90, 0, 1.6) ** 2;
         set(n.roar.g, 0.16 + power * 0.5 + rev * power * 0.8); set(n.roar.f, 170 + power * 420 + rev * 260);

@@ -61,7 +61,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
             <Choice label={ui.runway} options={entries(L.runways)} value={options.runway} onChange={(runway) => set({ runway })} />
             <Choice label={ui.wind} options={entries(L.winds)} value={options.wind} onChange={(wind) => set({ wind })} />
             <Choice label={ui.timeOfDay} options={entries(L.times)} value={options.time} onChange={(time) => set({ time })} />
-            <Choice label={ui.weather} options={["clear", "rain", "low"].map((k) => [k, L.skies[k]])} value={options.sky} onChange={(sky) => set({ sky })} />
+            <Choice label={ui.weather} options={["clear", "rain", "storm", "low"].map((k) => [k, L.skies[k]])} value={options.sky} onChange={(sky) => set({ sky })} />
           </div>}
           <Choice label={ui.helpLevel} options={entries(L.help).map(([k, [name]]) => [k, name, helpFor(flown, k) !== k])} value={help} onChange={(help) => set({ help })} />
           <p className="note">{L.help[help][1]} {ui.factor(number(L, ASSIST_FACTOR[help]))}{helpFor(flown, HELP[0]) !== HELP[0] && ` ${ui.helpCapped}`}</p>

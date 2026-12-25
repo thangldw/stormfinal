@@ -4,7 +4,7 @@ export default {
   ranks: ["Học viên", "Cơ phó", "Cơ phó chính", "Cơ trưởng", "Huấn luyện viên", "Phi công thử nghiệm", "Huyền thoại bão"],
   modes: { landing: "Hạ cánh", takeoff: "Cất cánh" },
   winds: { calm: "Lặng gió", cross: "Gió ngang 12 kt", gust: "Gió giật 15–25 kt", storm: "Bão 25 kt, giật mạnh" },
-  skies: { clear: "Trời đẹp", haze: "Mù nhẹ", rain: "Mưa", low: "Mây thấp", night: "Đêm", nightRain: "Đêm mưa", dawn: "Bình minh", dusk: "Hoàng hôn" },
+  skies: { storm: "Giông sét", clear: "Trời đẹp", haze: "Mù nhẹ", rain: "Mưa", low: "Mây thấp", night: "Đêm", nightRain: "Đêm mưa", dawn: "Bình minh", dusk: "Hoàng hôn" },
   times: { day: "Ban ngày", dawn: "Bình minh", dusk: "Hoàng hôn", night: "Đêm" },
   help: {
     student: ["Học viên", "Tự giữ tốc độ, vạch dẫn đường và nhắc từng bước."],

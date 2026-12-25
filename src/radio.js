@@ -1,5 +1,6 @@
 import { RUNWAYS } from "./data/runways.js";
 import { FT, KT, DEG } from "./sim/units.js";
+import { compass, wantedHeading } from "./sim/guidance.js";
 import { runwayInSight } from "./sim/weather.js";
 import { stability } from "./sim/stability.js";
 
@@ -36,7 +37,8 @@ export function createRadio() {
       if (s.mode === "takeoff") {
         if (s.t > 0.8) cleared("for takeoff"); if (s.gs > 8) once("read", "copilot", "Thrust set");
         const failed = s.engines.some((e) => e.failed); if (!s.onGround && s.vz > 2 && feet > 60) once("up", "copilot", failed ? "Positive climb, engine out" : "Positive climb");
-        if (!s.gearDown && was?.gearDown) once("gear", "copilot", "Gear up"); if (!s.onGround && feet > 700) once("away", "tower", failed ? "Stormfinal 12, we see you. Emergency services standing by" : "Stormfinal 12, contact Departure. Good flight", failed ? `${CALLSIGN}, emergency services standing by` : `${CALLSIGN}, contact departure. Good flight`);
+        if (!s.gearDown && was?.gearDown) once("gear", "copilot", "Gear up"); if (!failed && s.turning) { const to = compass(s, wantedHeading(s)), way = s.turnTo > 0 ? "right" : "left"; once("turn", "tower", `Stormfinal 12, turn ${way} heading ${String(to).padStart(3, "0")}`, `${CALLSIGN}, turn ${way}, heading ${digits(to, 3)}`); }
+        if (!s.onGround && feet > (failed ? 700 : 1250)) once("away", "tower", failed ? "Stormfinal 12, we see you. Emergency services standing by" : "Stormfinal 12, contact Departure. Good flight", failed ? `${CALLSIGN}, emergency services standing by` : `${CALLSIGN}, contact departure. Good flight`);
         if (s.onGround && was && s.gs < 25 && was.gs >= 25) once("stop", "tower", "Stormfinal 12, roger, hold position. Assistance on the way", `${CALLSIGN}, roger, hold position. Assistance is on the way`);
       }
       if (events.some((e) => e.type === "go-around")) { once("around", "copilot", "Going around, flaps"); once("vector", "tower", "Stormfinal 12, fly runway heading, climb 3,000 feet", `${CALLSIGN}, fly runway heading, climb three thousand feet`); }

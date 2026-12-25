@@ -295,7 +295,7 @@ function callouts(s, hBefore, events) {
     if (s.ias > s.speeds.vr) say("ROTATE");
     if (s.lifted && s.h > 8 && s.vz > 1) say("POSITIVE CLIMB");
     // With both engines the departure turns; with one it goes straight ahead.
-    if (s.lifted && s.h > TURN_ABOVE && !s.engines.some((e) => e.failed)) { s.turning = true; say(s.turnTo > 0 ? "TURN RIGHT" : "TURN LEFT"); }
+    if (s.lifted && s.h > TURN_ABOVE && !s.engines.some((e) => e.failed)) s.turning = true;
   }
   const over = s.ias > A350.vfe[s.flaps] + 4 * KT || (s.gear > 0.05 && s.ias > A350.vle + 4 * KT);
   if (over && !s.overspeed) events.push({ type: "overspeed" });

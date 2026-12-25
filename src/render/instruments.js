@@ -1,8 +1,8 @@
 import { A350 } from "../data/a350.js";
 import { AIM_X, RUNWAYS } from "../data/runways.js";
-import { flightDirector, ilsDeviation } from "../sim/guidance.js";
+import { compass, flightDirector, ilsDeviation, wantedHeading } from "../sim/guidance.js";
 import { targetSpeed, vls } from "../sim/performance.js";
-import { DEG, FPM, FT, KT, clamp } from "../sim/units.js";
+import { DEG, FPM, FT, KT, clamp, wrap } from "../sim/units.js";
 
 const C = { green: "#3ddc6d", cyan: "#4fd8f0", amber: "#ffab2e", red: "#ff4434", magenta: "#f07af0", white: "#eef2f4", grey: "#7b858d", yellow: "#ffe14a", sky: "#2f8fd6", earth: "#7d5130", tape: "#40484f" };
 const FONT = "'B612 Mono', monospace";
@@ -85,7 +85,8 @@ function pfd(g, s) {
   // Heading
   const hdg = RUNWAYS[s.runway].headingMag + s.psi / DEG;
   clip(g, cx - 78, 268, 156, 32, () => { g.fillStyle = C.tape; g.fillRect(cx - 78, 268, 156, 32); for (let h = Math.floor(hdg - 18); h < hdg + 18; h++) { if (h % 5) continue; const x = cx + (h - hdg) * 4.6; line(g, C.white, 1.4, x, 268, x, 268 + (h % 10 ? 5 : 9)); if (h % 10 === 0) text(g, String(((h + 360) % 360) / 10).padStart(2, "0"), x, 286, 12, C.white, "center"); }
-    const track = cx + (Math.atan2(s.vy, Math.max(s.vx, 1)) - s.psi) / DEG * 4.6; if (s.gs > 20) diamond(g, track, 275, 4.5, C.green); });
+    const track = cx + wrap(Math.atan2(s.vy, s.vx) - s.psi) / DEG * 4.6; if (s.gs > 20) diamond(g, track, 275, 4.5, C.green);
+    const aim = wantedHeading(s); if (aim !== null) { const off = wrap(aim - s.psi) / DEG, x = cx + clamp(off * 4.6, -72, 72); g.fillStyle = C.cyan; g.beginPath(); g.moveTo(x, 277); g.lineTo(x - 6, 268); g.lineTo(x + 6, 268); g.fill(); if (Math.abs(off) > 15) text(g, String(compass(s, aim)).padStart(3, "0"), cx + Math.sign(off) * 58, 290, 13, C.cyan, "center"); } });
   line(g, C.yellow, 3, cx, 262, cx, 274);
   // Mode line
   line(g, C.grey, 1, 110, 8, 110, 34); line(g, C.grey, 1, 206, 8, 206, 34); line(g, C.grey, 1, 288, 8, 288, 34);

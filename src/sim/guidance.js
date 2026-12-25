@@ -1,4 +1,4 @@
-import { AIM_X } from "../data/runways.js";
+import { AIM_X, RUNWAYS } from "../data/runways.js";
 export { ilsDeviation } from "./ils.js";
 import { A350 } from "../data/a350.js";
 import { managedSpeed } from "./performance.js";
@@ -29,6 +29,11 @@ export function flightDirector(s) {
     roll: clamp((bankWant - s.phi) * 6 - s.p * 1.5, -1, 1),
   };
 }
+
+/** The heading to fly now, as an angle from the runway, or null when there is none to follow. */
+export const wantedHeading = (s) => (s.turning ? s.turnTo : null);
+/** Magnetic heading, 1 to 360, for an angle from the runway. */
+export const compass = (s, psi) => ((Math.round(RUNWAYS[s.runway].headingMag + psi / DEG) - 1 + 720) % 360) + 1;
 
 /** The next thing the pilot flying should do, as a key into the UI strings. */
 export function nextAction(s) {

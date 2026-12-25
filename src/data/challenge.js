@@ -5,7 +5,7 @@ import { RUNWAYS } from "./runways.js";
 
 // A flight that fits in a link: the same wind, weather and failures, the score to beat, and the sender's flight as a ghost.
 // The link comes from outside, so everything in it is checked. Scores in it are friendly claims, not proof.
-export const FREE = { mode: ["landing", "takeoff"], runway: Object.keys(RUNWAYS), wind: ["calm", "cross", "gust", "storm"], sky: ["clear", "rain", "low"], time: ["day", "dawn", "dusk", "night"] };
+export const FREE = { mode: ["landing", "takeoff"], runway: Object.keys(RUNWAYS), wind: ["calm", "cross", "gust", "storm"], sky: ["clear", "rain", "storm", "low"], time: ["day", "dawn", "dusk", "night"] };
 // Links made before the time of day had its own choice carry it in place of the weather.
 const separate = (o) => (o.length !== 4 ? o : FREE.time.includes(o[3]) ? [...o.slice(0, 3), "clear", o[3]] : [...o, "day"]);
 const whole = (v, most) => Number.isInteger(v) && v >= 0 && v <= most;

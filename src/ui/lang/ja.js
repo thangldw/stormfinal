@@ -4,7 +4,7 @@ export default {
   ranks: ["訓練生", "副操縦士", "上級副操縦士", "機長", "教官", "テストパイロット", "嵐の伝説"],
   modes: { landing: "着陸", takeoff: "離陸" },
   winds: { calm: "無風", cross: "横風 12 kt", gust: "突風 15–25 kt", storm: "嵐 25 kt、強い突風" },
-  skies: { clear: "快晴", haze: "薄いもや", rain: "雨", low: "低い雲", night: "夜", nightRain: "雨の夜", dawn: "夜明け", dusk: "夕焼け" },
+  skies: { storm: "雷雨", clear: "快晴", haze: "薄いもや", rain: "雨", low: "低い雲", night: "夜", nightRain: "雨の夜", dawn: "夜明け", dusk: "夕焼け" },
   times: { day: "昼", dawn: "夜明け", dusk: "夕暮れ", night: "夜" },
   help: {
     student: ["訓練生", "速度は自動で維持。誘導バーが出て、手順を一つずつ案内します。"],

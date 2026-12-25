@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { A350 } from "../data/a350.js";
 import { RUNWAYS } from "../data/runways.js";
+import { flashAt } from "../sim/lightning.js";
 import { DEG, clamp } from "../sim/units.js";
 import { visibilityAt } from "../sim/weather.js";
 import { buildAircraft } from "./aircraft.js";
@@ -31,7 +32,8 @@ const TIMES = {
 };
 const HAZE = new THREE.Color("#c9d3dc");
 const CLEAR_HAZE = new THREE.Color("#c9d3dc"), STORM_HAZE = new THREE.Color("#8f989f"), CLOUD = new THREE.Color("#b9c0c5"), NIGHT_HAZE = new THREE.Color("#23242a"), NIGHT_CLOUD = new THREE.Color("#20262d");
-const AIR = { sun: { value: SUN }, haze: { value: HAZE }, density: { value: 0.000052 }, overcast: { value: 0 }, inside: { value: 0 }, night: { value: 0 }, golden: { value: 0 }, glowing: { value: 0 }, time: { value: 0 }, octaves: { value: 5 }, landed: { value: 0 } }; // shared by every hand-written shader
+const AIR = { sun: { value: SUN }, haze: { value: HAZE }, density: { value: 0.000052 }, overcast: { value: 0 }, inside: { value: 0 }, night: { value: 0 }, golden: { value: 0 }, glowing: { value: 0 }, time: { value: 0 }, octaves: { value: 5 }, landed: { value: 0 }, flash: { value: new THREE.Vector4() } }; // shared by every hand-written shader
+const FLASH = new THREE.Color("#b9c6e6");
 const LAMP = { px: { value: 1 }, gain: { value: 1 } }; // screen density and night boost, shared by all lights
 const PAPI_X = 470; // where a pilot's eye on the glide path meets the ground
 
@@ -55,7 +57,7 @@ function sky() {
     side: THREE.BackSide, depthTest: false, depthWrite: false,
     uniforms: AIR,
     vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); }`,
-    fragmentShader: `varying vec3 d; uniform vec3 sun, haze; uniform float overcast, inside, night, golden; ${NOISE} ${TINTED}
+    fragmentShader: `varying vec3 d; uniform vec3 sun, haze; uniform float overcast, inside, night, golden; uniform vec4 flash; ${NOISE} ${TINTED}
       void main(){ vec3 n = normalize(d); float h = max(n.y, 0.0);
         // Clear air: deep blue overhead, paler and warmer toward the horizon and the sun
         float s = max(dot(n, sun), 0.0), low = exp(-h * 7.0);
@@ -73,6 +75,7 @@ function sky() {
           vec2 g = n.xz/(n.y + 0.35)*70.0, id = floor(g); float k = hash(id); vec2 o = vec2(hash(id + 7.0), hash(id + 19.0))*0.6 + 0.2;
           c += vec3(0.85,0.9,1.0) * step(0.955, k) * (0.25 + (k - 0.955)*16.0) * smoothstep(0.11, 0.0, length(fract(g) - o)) * smoothstep(0.05, 0.3, h); }
         if (overcast > 0.0) { vec3 grey = haze * (0.86 + 0.26*(h > 0.02 ? fbm(uv*1.6) : 0.5)); c = mix(c, mix(haze, grey, smoothstep(0.02, 0.2, h)*(1.0-inside)), overcast); }
+        if (flash.w > 0.0) { float near = max(dot(n, flash.xyz), 0.0); c += vec3(0.62,0.70,1.0) * flash.w * (0.05 + 0.55*pow(near, 5.0)*(h > 0.02 ? 0.45 + fbm(uv*2.2) : 0.9)); } // the cloud lights up from inside
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -261,6 +264,32 @@ function rainStreaks() {
   return lines;
 }
 
+/** One lightning bolt from the cloud to the ground, drawn anew for each strike. */
+function buildBolt() {
+  const MOST = 90, pos = new Float32Array(MOST * 18), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: "#e6ecff", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false; mesh.renderOrder = 7; mesh.visible = false; let drawn = null;
+  const draw = (n, top, wide) => {
+    const rnd = seeded(n * 97 + 13); for (let i = 0; i < 4; i++) rnd(); let count = 0;
+    const branch = (x, y, end, w, lean, steps) => {
+      const drop = (y - end) / steps;
+      for (let i = 0; i < steps && count < MOST; i++) {
+        const nx = x + (rnd() - 0.5 + lean) * drop * 1.3, ny = y - drop, a = w * (1 - i / steps * 0.6), b = w * (1 - (i + 1) / steps * 0.6);
+        pos.set([x - a, y, 0, x + a, y, 0, nx + b, ny, 0, x - a, y, 0, nx + b, ny, 0, nx - b, ny, 0], count++ * 18);
+        if (w === wide && i > 2 && rnd() < 0.3) branch(nx, ny, ny * (0.25 + rnd() * 0.4), w * 0.45, rnd() < 0.5 ? -0.7 : 0.7, 6);
+        x = nx; y = ny;
+      }
+    };
+    branch(0, top, 0, wide, 0, 22); g.setDrawRange(0, count * 6); g.attributes.position.needsUpdate = true;
+  };
+  return { mesh, show(flash, eye, weather, hidden) {
+    mesh.visible = Boolean(flash) && !hidden; if (!mesh.visible) { drawn = null; return; }
+    const d = flash.km * 1000;
+    if (drawn !== flash.n) { drawn = flash.n; draw(flash.n, Math.min(weather.cloudBase, 1500) + 60, d * 0.0011); mesh.position.set(eye.x + Math.sin(flash.azimuth) * d, 0, eye.z - Math.cos(flash.azimuth) * d); mesh.rotation.y = -flash.azimuth; }
+    mesh.material.opacity = Math.min(1, flash.power * 1.3) * Math.exp(-d / (weather.visibility * 1.6));
+  } };
+}
+
 const FADE = 180; // ms, as in styles.css
 const TOWER = { HND34L: [1000, 820, 112], HAN11R: [1660, 660, 94], DAD35R: [1867, 289, 52] }; // eye of the outside observer
 
@@ -275,8 +304,8 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
   const camera = new THREE.PerspectiveCamera(48, 1, 3, 60000);
   camera.rotation.order = "YXZ";
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks();
-  const smoke = buildSmoke(seeded, AIR); scene.add(dome, sea, fill, rain, smoke.points);
+  const dome = sky(), sea = water(), fill = new THREE.HemisphereLight("#cfe0f2", "#6e7358", 1.7), rain = rainStreaks(), bolt = buildBolt();
+  const smoke = buildSmoke(seeded, AIR); scene.add(dome, sea, fill, rain, bolt.mesh, smoke.points);
   const beam = new THREE.SpotLight("#fff2dc", 0, 900, 0.36, 0.85, 1.15); scene.add(beam, beam.target); // landing lights, night only
   const sun = new THREE.DirectionalLight("#ffe3bd", 2.6); sun.position.copy(SUN); scene.add(sun, sun.target);
   sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 260 }); sun.shadow.bias = -0.0022; sun.shadow.normalBias = 0.12; // the aircraft shades itself
@@ -309,7 +338,7 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
   function setHour(name, heading) {
     const t = TIMES[name], key = `${name}${heading}`; if (key === hour) return; hour = key;
     if (t.azimuth === undefined) SUN.set(-0.62, 0.3, -0.72).normalize(); else { const a = (t.azimuth - heading) * DEG, e = t.height * DEG; SUN.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }
-    CLEAR_HAZE.set(t.haze); HAZE.copy(CLEAR_HAZE); AIR.golden.value = t.golden; AIR.overcast.value = AIR.inside.value = AIR.night.value = 0; sun.color.set(t.sun); fill.color.set(t.golden ? "#b4bcd4" : "#cfe0f2"); renderer.toneMappingExposure = t.expose;
+    CLEAR_HAZE.set(t.haze); HAZE.copy(CLEAR_HAZE); AIR.golden.value = t.golden; AIR.overcast.value = AIR.inside.value = AIR.night.value = AIR.flash.value.w = 0; sun.color.set(t.sun); fill.color.set(t.golden ? "#b4bcd4" : "#cfe0f2"); renderer.toneMappingExposure = t.expose;
     const old = mirror; mirror = pmrem.fromScene(studio, 0, 0.1, 100); jet.group.traverse((o) => { if (o.material?.envMap) o.material.envMap = mirror.texture; }); cockpit.scene.environment = mirror.texture; old.dispose();
   }
   /** Places the camera for an outside view and returns its height. */
@@ -450,11 +479,15 @@ export function createWorld(canvas, { reducedMotion = false, graphics = "auto", 
       HAZE.copy(CLEAR_HAZE).lerp(STORM_HAZE, dull * (w.rain > 0.5 ? 1 : 0.35)).lerp(CLOUD, inCloud * 0.6);
       const night = w.night ? 1 : 0; AIR.night.value = night;
       if (night) HAZE.copy(NIGHT_HAZE).lerp(NIGHT_CLOUD, inCloud);
+      // Lightning: the air, the cloud and the ground light up for a moment. Left out for players who asked for less motion.
+      const flash = w.thunder && !reducedMotion ? flashAt(s.t) : null, blaze = flash?.power ?? 0;
+      if (flash) { HAZE.lerp(FLASH, blaze * (night ? 0.3 : 0.35)); AIR.flash.value.set(Math.sin(flash.azimuth) * 0.95, 0.3, -Math.cos(flash.azimuth) * 0.95, blaze); } else AIR.flash.value.w = 0;
+      bolt.show(flash, eye, w, inCloud > 0.5);
       scene.fog.color.copy(HAZE); AIR.density.value = scene.fog.density = 1.73 / seen; AIR.overcast.value = Math.max(dull, inCloud);
       AIR.inside.value = inCloud; const { far } = group.userData; if (far) { far.visible = seen > 15000; far.material.color.setScalar(night ? 0.03 : 1); }
       AIR.glowing.value = Math.max(light.glowing, AIR.overcast.value * 0.25); sun.intensity = light.power * (1 - 0.93 * AIR.overcast.value); fill.intensity = light.fill - 0.25 * dull;
       const shine = night ? 0.03 : 0.6 - 0.3 * AIR.overcast.value; jet.group.traverse((o) => { if (o.material?.envMap) o.material.envMapIntensity = shine; });
-      if (night) { sun.intensity = 0.06; fill.intensity = 0.2; }
+      if (night) { sun.intensity = 0.06; fill.intensity = 0.2; } fill.intensity += blaze * 1.1;
       if (group.userData.lamps) group.userData.lamps.visible = light.glowing > 0.3; if (group.userData.guide) group.userData.guide.visible = light.glowing > 0.3 || w.visibility < 6000;
       beam.intensity = night * 1500; beam.position.set(ey, eh - 3, -ex); beam.target.position.set(ey + 100 * sp, eh - 3 + 100 * Math.tan(s.theta - 5.5 * DEG), -(ex + 100 * cp)); beam.target.updateMatrixWorld();
       rain.material.opacity = night ? 0.1 : 0.3;

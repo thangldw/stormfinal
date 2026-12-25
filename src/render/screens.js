@@ -1,6 +1,7 @@
 import { A350 } from "../data/a350.js";
 import { AIM_X, RUNWAYS } from "../data/runways.js";
 import { managedSpeed, targetSpeed } from "../sim/performance.js";
+import { compass, wantedHeading } from "../sim/guidance.js";
 import { DEG, FT, KT, clamp } from "../sim/units.js";
 import { C, clip, engine, line, pfd, text } from "./instruments.js";
 
@@ -20,7 +21,7 @@ function navigation(g, s) {
     line(g, C.yellow, 3, cx, cy - R - 11, cx, cy - R + 3);
     const put = (x, y) => { const dx = (x - s.x) / 1852, dy = (y - s.y) / 1852, c = Math.cos(s.psi), q = Math.sin(s.psi); return [cx + (dy * c - dx * q) * k, cy - (dx * c + dy * q) * k]; };
     clip(g, 0, 28, 200, 182, () => { g.setLineDash([6, 5]); line(g, s.mode === "landing" ? C.magenta : C.green, 1.8, ...put(-22000, 0), ...put(s.mode === "landing" ? 0 : 22000, 0)); g.setLineDash([]); line(g, C.white, 5, ...put(0, 0), ...put(rw.length, 0)); });
-    const track = Math.atan2(s.vy, Math.max(s.vx, 1)) - s.psi; if (s.gs > 20) line(g, C.green, 1.6, cx, cy - 10, cx + Math.sin(track) * R, cy - Math.cos(track) * R);
+    const track = Math.atan2(s.vy, s.vx) - s.psi; if (s.gs > 20) line(g, C.green, 1.6, cx, cy - 10, cx + Math.sin(track) * R, cy - Math.cos(track) * R);
     line(g, C.yellow, 3, cx - 13, cy, cx + 13, cy); line(g, C.yellow, 3, cx, cy - 8, cx, cy + 16); line(g, C.yellow, 3, cx - 6, cy + 13, cx + 6, cy + 13);
   });
   const head = Math.round(-s.wind.x / KT), cross = Math.round(Math.abs(s.wind.y) / KT), from = (rw.headingMag + Math.atan2(-s.wind.y, -s.wind.x) / DEG + 720) % 360, total = Math.round(Math.hypot(head, cross));
@@ -95,5 +96,5 @@ export function performance(g, s) {
 /** The windows on the flight control unit, 640 x 70. */
 export function autopilotWindows(g, s) {
   g.fillStyle = "#101418"; g.fillRect(0, 0, 640, 70); const rw = airport(s), window = (x, w, label, value) => { text(g, label, x + w / 2, 10, 11, "#c7d2da", "center"); g.fillStyle = "#050708"; g.fillRect(x, 20, w, 44); text(g, value, x + w / 2, 43, 30, "#e9f4ff", "center"); };
-  window(20, 110, "SPD", String(Math.round((s.mode === "landing" ? targetSpeed(s) : s.speeds.v2) / KT)).padStart(3, "0")); window(150, 110, "HDG", String(Math.round(rw.headingMag)).padStart(3, "0")); window(330, 150, "ALT", s.mode === "landing" ? "03000" : "05000"); window(500, 120, "V/S", "-----");
+  window(20, 110, "SPD", String(Math.round((s.mode === "landing" ? targetSpeed(s) : s.speeds.v2) / KT)).padStart(3, "0")); window(150, 110, "HDG", String(compass(s, wantedHeading(s) ?? 0)).padStart(3, "0")); window(330, 150, "ALT", s.mode === "landing" ? "03000" : "05000"); window(500, 120, "V/S", "-----");
 }

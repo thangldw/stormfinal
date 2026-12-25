@@ -4,7 +4,7 @@ export default {
   ranks: ["Cadet", "First Officer", "Senior First Officer", "Captain", "Instructor", "Test pilot", "Storm legend"],
   modes: { landing: "Landing", takeoff: "Takeoff" },
   winds: { calm: "Calm", cross: "12 kt crosswind", gust: "Gusting 15–25 kt", storm: "Storm 25 kt, strong gusts" },
-  skies: { clear: "Clear", haze: "Light haze", rain: "Rain", low: "Low cloud", night: "Night", nightRain: "Rainy night", dawn: "Dawn", dusk: "Sunset" },
+  skies: { storm: "Thunderstorm", clear: "Clear", haze: "Light haze", rain: "Rain", low: "Low cloud", night: "Night", nightRain: "Rainy night", dawn: "Dawn", dusk: "Sunset" },
   times: { day: "Day", dawn: "Dawn", dusk: "Dusk", night: "Night" },
   help: {
     student: ["Cadet", "Speed is held for you, with guidance bars and a prompt for every step."],
