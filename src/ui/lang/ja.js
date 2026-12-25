@@ -111,7 +111,7 @@ export default {
     locked: (n) => `星${n}個、または前のグループの完了が必要`, starsOf: (n, of) => `星 ${n}/${of}`, toNext: (n, rank) => `あと星${n}個で${rank}`, topRank: "最高ランクに到達",
     noSave: "ブラウザが保存をブロックしているため、ページを閉じると記録が消えます。", controls: "操作方法", fine: "娯楽用のゲームで、飛行訓練には使えません。Airbus とは関係ありません。",
     paused: "一時停止中", resume: "再開", restart: "最初から", menu: "メニューへ", again: "もう一度飛ぶ", change: "別のフライトを選ぶ", next: (title) => `次へ: ${title}`, record: "自己ベスト", raw: (raw, x) => `元の得点 ${raw} に、補助レベルの ${x} をかけています。`,
-    rankUp: (rank) => `${rank}に昇格`, opened: (n) => `新しいミッション${n}件が解放`, watch: "リプレイを見る", watchBest: "ベストフライトを見る", noReplay: "このブラウザにはそのフライトの記録がありません。",
+    rankUp: (rank) => `${rank}に昇格`, opened: (n) => `新しいミッション${n}件が解放`, watch: "リプレイを見る", watchBest: "ベストフライトを見る",
     logbook: "フライト記録", close: "閉じる", flights: "フライト数", landings: "安全な着陸", takeoffs: "安全な離陸", goArounds: "復行", failed: "失敗", average: "平均の接地", softest: "最も滑らか", time: "飛行時間", longest: "最長の連続日数", days: (n) => `${n}日`, recent: "最近のフライト", none: "まだフライトがありません。飛んだらまた見に来てください。", notOk: "失敗",
     export: "記録を書き出す", import: "記録を読み込む", imported: "記録を統合し、よい方の結果を残しました。", badFile: "Stormfinal の記録ファイルではありません。", backup: "ファイルに書き出すと別の端末に移せます。リプレイは含まれません。",
     mute: "音を消す", unmute: "音を出す", pause: "一時停止", play: "再生", language: "言語", timeLeft: (t) => `残り${t}`, freeAbout: "条件は自由", loading: "空港を読み込み中…", outside: "操縦席の外の景色", panel: "飛行計器", rotate: "スマートフォンを横向きにしてください",
