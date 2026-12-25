@@ -1,6 +1,7 @@
 // The daily leaderboard. Nothing is sent until the player presses the button; the id is a random number kept in this browser.
-// Empty until the server is published: then the game shows no leaderboard at all.
-export const BOARD = import.meta.env?.VITE_BOARD ?? "";
+// An empty address hides the leaderboard. A new address also has to go into the content policy of the page.
+const HOME = "thangldw.github.io", LIVE = "https://stormfinal-board.bizroll-game.workers.dev"; // copies on other addresses have none; for a trial, build with VITE_BOARD
+export const BOARD = import.meta.env?.VITE_BOARD ?? (globalThis.location?.hostname === HOME ? LIVE : "");
 const KEY = "stormfinal-board";
 
 export function createBoard({ base, store, send, random }) {
