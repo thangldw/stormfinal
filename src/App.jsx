@@ -55,7 +55,7 @@ function plan(o, dare) {
   return { ...f, help: helpFor(f.mission, o.help) };
 }
 /** Builds the aircraft state for the chosen flight; `approach` counts from 1 after each go-around. */
-function create(o, { seed, day, first = true, level = 1, straight = false, there = false }, approach) {
+function create(o, { seed, day, first = true, level = 1, straight, there = false }, approach) {
   const assist = { autothrust: o.help !== "captain", autobrake: true, groundSteer: true, director: o.help === "student" };
   if (o.mission === "ladder") return createRung(level, approach, assist);
   if (o.mission === "daily") return createDaily(day, approach, assist, straight);
@@ -109,7 +109,7 @@ export default function App() {
     if (theirs === "bad") return; leave("restart"); if (changes.mission !== undefined) setOptions(chosen);
     // A new run on the ladder begins at the last checkpoint; starting over in the middle of one goes back to it too
     const rung = theirs?.level ?? level ?? startRung(phase === "menu" || !g.level ? best.ladder ?? 0 : g.level - 1);
-    Object.assign(g, { options: o, dare: theirs, level: rung, straight: theirs ? !theirs.turn : Boolean(g.direct), seed: theirs?.seed ?? Math.floor(Math.random() * 1e6), day: theirs?.day ?? dayId(Date.now()), first: theirs ? theirs.first : !best.best[o.mission], approach: theirs?.approach ?? 1, there: false, seconds: 0, clock: createClock(), rec: createRecorder(), radio: createRadio(), touches: [], ghost: theirs?.ghost ?? null, replay: null });
+    Object.assign(g, { options: o, dare: theirs, level: rung, straight: theirs ? !theirs.turn : g.direct || undefined /* the mission decides */, seed: theirs?.seed ?? Math.floor(Math.random() * 1e6), day: theirs?.day ?? dayId(Date.now()), first: theirs ? theirs.first : !best.best[o.mission], approach: theirs?.approach ?? 1, there: false, seconds: 0, clock: createClock(), rec: createRecorder(), radio: createRadio(), touches: [], ghost: theirs?.ghost ?? null, replay: null });
     g.from = g.approach; g.s = create(o, g, g.approach); g.judge = (MISSIONS.find((m) => m.id === o.mission)?.mode === "trip" ? createTripJudge : g.s.circuit || o.mode === "circuit" ? createCircuitJudge : g.s.mode === "takeoff" ? createTakeoffJudge : createJudge)({ assistLevel: o.help }); g.world.load(g.s.runway); g.world.look(0, 0); if (tip.current) tip.current.hidden = true; const mine = g.s;
     metrics.begin({ mission: theirs ? "challenge" : o.mission ?? "free", help: o.help, mode: mine.circuit ? "circuit" : mine.mode, device: deviceRef.current, flown: experience(best.log.landings + best.log.takeoffs + best.log.failed) });
     if (!theirs && o.ghost && o.mission && o.mission !== "ladder") loadReplay(o.mission).then((t) => { if (t && g.s === mine && (mine.circuit ? t.head.circuit : !t.head.circuit && t.head.mode === mine.mode) && t.head.runway === mine.runway && (o.mission !== "daily" || t.meta.day === g.day)) g.ghost = JSON.stringify(t.head.route) === JSON.stringify(mine.route) ? ghostOf(t) : ghostOnFinal(t, (s) => !inPattern(s) && !joining(s)); });

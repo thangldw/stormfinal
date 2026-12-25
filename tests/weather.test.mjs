@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BOLTS, FALLS, SKIES, TIMES, freeWeather } from "../src/data/skies.js";
+import { BOLTS, FALLS, PRESETS, SKIES, TIMES, freeWeather, presetOf, randomSky } from "../src/data/skies.js";
 import { createLanding, createTakeoff } from "../src/sim/state.js";
 import { LANGS } from "../src/ui/lang/index.js";
 import { KT } from "../src/sim/units.js";
@@ -24,4 +24,10 @@ for (const runway of ["HND34L", "HAN11R", "DAD35R"]) test(`${runway}: snow is sl
 });
 test("a blizzard with storm wind can be landed in", () => {
   let ok = 0; for (let seed = 1; seed <= 8; seed++) { const s = createLanding({ seed, wind: WIND.storm, weather: freeWeather("day", "clouds", "blizzard", "thunder") }); flyLanding(s); if (!s.crashed) ok++; } assert.ok(ok >= 5, `${ok} of 8`);
+});
+test("a quick pick names every layer, and random stays within what free flight knows", () => {
+  const layers = ["wind", "time", "sky", "fall", "bolts"];
+  for (const [id, p] of Object.entries(PRESETS)) { assert.deepEqual(Object.keys(p), layers); assert.equal(presetOf({ mode: "landing", ...p }), id); for (const L of Object.values(LANGS)) assert.ok(L.presets[id] && L.presets.random); }
+  for (const r of [0, 0.5, 0.999]) { const o = randomSky(() => r); assert.deepEqual(Object.keys(o), layers); for (const L of Object.values(LANGS)) assert.ok(L.winds[o.wind] && L.times[o.time] && L.skies[o.sky] && L.falls[o.fall] && L.bolts[o.bolts]); }
+  assert.equal(presetOf({ ...PRESETS.sunshower, wind: "gust" }), null); assert.ok(!freeWeather("day", "clear", "rain").cloudBase); assert.ok(freeWeather("night", "clouds", "downpour", "thunder").thunder);
 });

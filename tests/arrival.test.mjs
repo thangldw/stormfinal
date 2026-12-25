@@ -43,7 +43,7 @@ test("another way in: the ghost waits on final", () => {
 test("the arrival starts in balance", () => { const s = createLanding({ seed: TWO, assist, arrival: true }); for (let i = 0; i < 1200; i++) step(s, neutralControls()); assert.ok(Math.abs(s.h - 1500 * FT) < 60 * FT, `${s.h / FT}`); });
 for (const seed of [ONE, TWO, NONE]) test(`a beginner on the keyboard can fly it in, plan ${seed}`, () => { const s = createLanding({ seed, assist: { autothrust: true, autobrake: true, groundSteer: true }, arrival: true }), { touchdown } = beginner(s); assert.ok(touchdown && !s.crashed, `${s.crashed} ${s.x} ${s.y}`); });
 test("missions turn in at first, and start lined up after a go-around or without any guidance", () => {
-  const of = (id, n = 1) => createMission(MISSIONS.find((m) => m.id === id), TWO, n, true); assert.ok(of("first").arrival); assert.ok(of("visual").arrival); assert.ok(!of("first", 2).arrival); assert.ok(!of("stormfinal").arrival); assert.ok(!of("departure").arrival); assert.ok(!createDaily("2027-01-01", 2).arrival);
+  const of = (id, n = 1) => createMission(MISSIONS.find((m) => m.id === id), TWO, n, true); assert.ok(of("heavy").arrival); assert.ok(!of("first").arrival); assert.ok(createMission(MISSIONS[0], TWO, 1, true, {}, false).arrival, "a challenge flown before 3.0.2 keeps its turns"); assert.ok(of("visual").arrival); assert.ok(!of("visual", 2).arrival); assert.ok(!of("stormfinal").arrival); assert.ok(!of("departure").arrival); assert.ok(!createDaily("2027-01-01", 2).arrival);
 });
 test("the tower leads onto final, and the flight fits in a link; old links start lined up", () => {
   const s = createLanding({ seed: TWO, assist, arrival: true }), r = createRadio(), rec = createRecorder(), said = [];

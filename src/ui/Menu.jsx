@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { dailyFlight, dayId } from "../data/daily.js";
 import { ladderFlight, pointsNeeded, startRung } from "../data/ladder.js";
 import { MISSIONS, helpFor } from "../data/missions.js";
-import { SKIES } from "../data/skies.js";
+import { PRESETS, SKIES, presetOf, randomSky } from "../data/skies.js";
 import { RANK_STARS, rankOf, streakOn, totalStars } from "../rules/career.js";
 import { ASSIST_FACTOR } from "../rules/judge.js";
 import { LANGS } from "./lang/index.js";
@@ -60,6 +60,7 @@ export default function Menu({ L, setLang, progress, options, set, start, openLo
             : id ? <p className="brief">{L.missions[id][1]}</p> : <div className="free">
             <Choice label={ui.flight} options={entries(L.modes)} value={options.mode} onChange={(mode) => set({ mode })} />
             <Choice label={ui.runway} options={entries(L.runways)} value={options.runway} onChange={(runway) => set({ runway })} />
+            <Choice label={ui.quick} options={entries(L.presets)} value={presetOf(options)} onChange={(id) => set(PRESETS[id] ?? randomSky())} />
             <Choice label={ui.wind} options={entries(L.winds)} value={options.wind} onChange={(wind) => set({ wind })} />
             <Choice label={ui.timeOfDay} options={entries(L.times)} value={options.time} onChange={(time) => set({ time })} />
             <Choice label={ui.weather} options={Object.keys(SKIES).map((k) => [k, L.skies[k]])} value={options.sky} onChange={(sky) => set({ sky })} />

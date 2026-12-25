@@ -73,7 +73,7 @@ export function missionFlight(mission, seed, approach = 1, first = true) {
 }
 
 /** `there`: a trip has reached its destination. The very first mission stays without surprises from the tower. */
-export function createMission(mission, seed, approach, first, assist = {}, straight = false, there = false) {
+export function createMission(mission, seed, approach, first, assist = {}, straight = mission.id === "first", there = false) { // the very first landing is just the landing: no turns onto final
   const options = { ...missionFlight(there ? { ...mission, ...mission.arrival } : mission, seed, approach, first), assist, tower: mission.id === "first" ? "quiet" : "busy" };
   if (mission.mode === "trip" && !there) return createTakeoff(options);
   if (mission.mode === "circuit" && approach === 1) return createCircuit(options); // after a go-around only the approach is flown again
